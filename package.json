@@ -1,0 +1,51 @@
+{
+  "name": "dsh-clapperboard",
+  "version": "0.4.2",
+  "license": "MIT",
+  "repository": {"type":"git", "url":"git+https://github.com/balue8246-maker/dsh-clapperboard.git"},
+  "homepage": "https://github.com/balue8246-maker/dsh-clapperboard",
+  "keywords": ["dsh-plugin", "storyboard", "video", "deepseek-harness"],
+  "dependencies": { "popost": "4.6.31" },
+  "private": true,
+  "type": "module",
+  "description": "Clapperboard: a film board inside DeepSeek Harness. Start a film with a director, circle changes on the frame, rearrange shots, and compare cuts.",
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "NOTICE",
+    "index.js",
+    "client.js",
+    "host",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "skill/SKILL.md",
+    "skill/references",
+    "skill/scripts",
+    "skill/templates",
+    "skill/taste/README.md",
+    "skill/taste/looks.json",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/INSTALL.md",
+    "docs/preview.svg",
+    "!**/__pycache__",
+    "!**/*.pyc",
+    "!**/.DS_Store"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-sidebar", "@deepseek-ai/dsh-api-session-controller", "@deepseek-ai/dsh-client-ui-session", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-chat", "@deepseek-ai/dsh-client-ui-sidebar-right", "@deepseek-ai/dsh-client-ui-workspace", "@deepseek-ai/dsh-client-ui-input-trigger"]
+    }
+  }
+}

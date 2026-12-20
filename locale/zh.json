@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Clapperboard",
+    "description": "在 Mac 上拆参考片，用自己的图试三个开场，圈出要改的地方，再对照前后两版。本地试拍不需要生成密钥。向导演发送内容、调用生成服务或读取外链时可能向第三方传输内容并计费。片库位于 DSH 数据目录和 ~/Clapperboard/，卸载后保留。换角度首次使用会下载约 94 MB 模型。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

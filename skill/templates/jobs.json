@@ -1,0 +1,11 @@
+{
+ "_about": "按能力写任务（kind=能力），供应商由本机配置 routes 决定；要指定就写 provider（适配器 id，或 codex-cli@<主机>）。以 _ 开头的键会被 gen.py 忽略。旧 kind（image / codex-image / seedance / h3）还认，等于固定供应商。",
+ "open-a":  {"kind": "img.gen", "prompt": "<只写主体本身，不写构图规则>", "size": "1536x1024", "quality": "medium"},
+ "open-ref":{"kind": "img.ref", "prompt": "<要改成什么>", "refs": ["plates/open-a-locked.png"], "size": "1536x1024"},
+ "forge":   {"kind": "vid.i2v", "prompt": "static camera, locked-off tripod shot. <主体动作>", "first_frame": "plates/forge-locked.png", "duration": 5, "ratio": "16:9", "generate_audio": false},
+ "bridge":  {"kind": "vid.flf", "prompt": "<从首帧到尾帧的动作>", "first_frame": "plates/bridge-a.png", "last_frame": "plates/bridge-b.png", "duration": 5},
+ "ink":     {"kind": "vid.t2v", "prompt": "<整段画面描述>", "duration": 5, "ratio": "16:9"},
+ "gu-solo": {"kind": "aud.music", "prompt": "<单件乐器独奏：乐器、速度 BPM、情绪；不写合奏>", "duration": 30},
+ "gong":    {"kind": "aud.sfx", "prompt": "<一个声音事件：材质、远近、长短>", "duration": 3},
+ "hands":   {"kind": "h3", "prompt": "<主体动作>；5 秒内快切 3–6 刀；不露脸", "first_frame": "plates/hands-locked.png", "duration": 5, "resolution": "2K"}
+}

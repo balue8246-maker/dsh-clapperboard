@@ -1,0 +1,39 @@
+{
+  "_about": "CodeToVideo 本机配置示例。真配置放 ~/.config/codetovideo/config.json（doctor.py --init 生成）；项目根目录的 ctv.json 可覆盖其中的键。以 _ 开头的键只是说明。key 的值永远不写进这里，只写 env 文件的路径。",
+  "env_files": [
+    "~/.config/codetovideo/keys.env"
+  ],
+  "_env_files": "依次读取的 env 文件（每行 NAME=value 或 export NAME=value）；进程环境变量优先。",
+  "hosts": {},
+  "_hosts": "可选：别的机器怎么执行命令。run=远端执行前缀（后面接一段单引号命令）；rsync_e=rsync -e 的值；env=远端命令前 export 的变量；scratch=远端临时目录根。路由写 codex-cli@gpu-box 就到那台跑 codex 出图。",
+  "routes": {
+    "img.gen": [
+      "openai:image",
+      "ark:seedream",
+      "codex-cli"
+    ],
+    "img.ref": [
+      "openai:image",
+      "codex-cli"
+    ],
+    "vid.i2v": [
+      "ark:seedance"
+    ],
+    "vid.flf": [
+      "ark:seedance"
+    ],
+    "vid.t2v": [
+      "ark:seedance"
+    ],
+    "aud.music": [
+      "openrouter:lyria",
+      "elevenlabs:music"
+    ],
+    "aud.sfx": [
+      "elevenlabs:sfx"
+    ]
+  },
+  "_routes": "每项能力的供应商顺序（适配器 id，可带 @主机）。gen.py 取第一个 key 齐、适配器已实现的；doctor.py --init 按 tested > implemented > 目录顺序自动排。",
+  "paths": {},
+  "_paths": "可选：本地工具位置（ACE-Step 等），doctor 会去查。"
+}

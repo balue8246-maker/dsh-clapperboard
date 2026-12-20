@@ -1,0 +1,12 @@
+{
+  "fps": 24,
+  "size": [1920, 1080],
+  "audio": {"music": null, "keep_clip_audio": true},
+  "base": {"version": "v05", "video": "out/v05.mp4", "timeline": "out/timeline_v05.json"},
+  "color_match": {"on": true},
+  "clips": [
+    {"id": "k1", "src": "out/v05.mp4", "in": 0, "out": 48, "from": "v05"},
+    {"id": "k2", "src": "out/v01.mp4", "in": 48, "out": 96, "from": "v01"},
+    {"id": "g1", "src": "out/v05.mp4", "in": 120, "out": 144, "from": "v05", "hold": 12}
+  ]
+}

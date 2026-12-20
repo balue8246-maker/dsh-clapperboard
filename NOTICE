@@ -1,0 +1,246 @@
+Clapperboard — third-party notices
+=================================
+
+The MIT license in LICENSE covers Clapperboard's own code. Third-party
+materials retain their respective licenses. This file distinguishes code
+adapted in this distribution from software and models obtained separately.
+
+1. China — zahT3
+----------------
+
+zahT3 (2026). China: code, prompts and tutorial for a 24-second film, V9.15.
+https://github.com/zahT3/china
+https://github.com/zahT3/china/blob/8051bd96e34cbc9b0f625d3605fd921e8055bba5/LICENSE
+
+Clapperboard adapts the following MIT-licensed Python code from the
+china-v5-claude directory:
+
+  gen/v5b_grade.py         Color grading in skill/scripts/print.py
+  v98.py                   FFmpeg raw-video pipe pattern in skill/scripts/_media.py
+  gen/ark.py               skill/scripts/providers/ark.py
+  audio/v10/lyria_request.py
+                           skill/scripts/providers/openrouter.py
+
+The director guide adapts the workflow to Clapperboard's review steps,
+visual constraints and versioned edits. The original workflow and other
+upstream documentation are licensed under CC BY 4.0, not the code license:
+https://github.com/zahT3/china/blob/8051bd96e34cbc9b0f625d3605fd921e8055bba5/general-workflow.md
+https://creativecommons.org/licenses/by/4.0/
+The upstream film and its contact sheet (CC BY-NC 4.0) are not included.
+
+MIT License
+
+Copyright (c) 2026 zahT3
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. OpenVideoHarness
+-------------------
+
+https://github.com/ZLHad/OpenVideoHarness
+https://github.com/ZLHad/OpenVideoHarness/blob/v0.12.0/LICENSE
+
+The flash-cut, isolated-frame and color-tag checks in skill/scripts/check.py
+are adapted from the check command in bin/vh and from tools/isoframes.py.
+
+MIT License
+
+Copyright (c) 2026 ZLHad and the OpenVideoHarness contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+3. dsh-design-studio 2.10.0
+---------------------------
+
+https://github.com/OrderG-X/dsh-design-studio
+https://unpkg.com/dsh-design-studio@2.10.0/LICENSE
+
+The chat composer's reference insertion pattern in client/src/30-chat.js
+and the generated client.js is based on dsh-design-studio.
+
+MIT License
+
+Copyright (c) 2026 OrderG-X
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+4. Space Grotesk — wordmark
+---------------------------
+
+The Clapperboard wordmark in client/src/05-mark.js and client.js uses
+outlines made from Space Grotesk Bold (700). No font file is bundled.
+The following notice and license are for the source font.
+https://github.com/google/fonts/blob/main/ofl/spacegrotesk/OFL.txt
+
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+5. Separately obtained software and models
+-----------------------------------------
+
+Popost 4.6.31 — Copyright © 2026 CLIPCAT AI LTD
+https://www.npmjs.com/package/popost/v/4.6.31
+https://unpkg.com/popost@4.6.31/LICENSE
+https://unpkg.com/popost@4.6.31/THIRD_PARTY_NOTICES
+
+Clapperboard declares popost as an external npm dependency. The series
+feature calls its locally installed CLI. Neither Popost nor its dependencies
+are bundled in the Clapperboard package. The Popost License is the Apache
+License 2.0 with additional terms that take precedence. It is not covered
+by Clapperboard's MIT license. Preserve existing user-facing Popost names,
+logos and copyright notices. Offering Popost or a derivative as a hosted
+service to outside parties, even for free, or supplying it for commercial
+gain requires written permission from CLIPCAT AI LTD. See the linked license
+for the full terms, including the distinction between software and outputs.
+Components such as GSAP and fonts supplied through Popost retain their own
+licenses; consult its THIRD_PARTY_NOTICES before redistributing project files.
+
+Depth Anything V2 Small — Apache License 2.0
+https://huggingface.co/depth-anything/Depth-Anything-V2-Small
+https://huggingface.co/onnx-community/depth-anything-v2-small-ONNX/tree/c3b67641fd837b2368757101311e5d21e511441e
+https://www.apache.org/licenses/LICENSE-2.0
+
+The depth feature downloads the ONNX conversion at runtime. No model weights
+are included in this distribution.
+
+External tools such as FFmpeg and ffprobe, Python dependencies and services
+used with Clapperboard remain subject to their respective licenses or terms.

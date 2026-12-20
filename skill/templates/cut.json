@@ -1,0 +1,17 @@
+{
+ "version": "v01",
+ "fps": 24,
+ "size": [1920, 1080],
+ "print": {"grade": true, "soften": 0.4, "grain": 0.035, "grain_seed": 7},
+ "lens": {"vignette": 0.12, "ca": 0.5},
+ "shots": [
+  {"id": "s01", "src": "gen/river.mp4", "kind": "gen-video", "in": 6, "frames": 40, "motion": "model", "form": "pass",
+   "note": "纸船离岸，镜头沿河跟随"},
+  {"id": "s02", "src": "gen/map.mp4", "kind": "gen-video", "in": 18, "frames": 52, "motion": "model",
+   "layers": [{"src": "code/out/s02_ui/", "blend": "over", "opacity": 1.0}], "form": "pass",
+   "note": "岸边导览屏留空，程序跟踪四角贴入航线图，保留前景遮挡"},
+  {"id": "s03", "src": "code/out/s03/", "kind": "code", "frames": 20, "motion": "info", "form": "pass",
+   "note": "航线图逐步点亮沿途站点"}
+ ],
+ "audio": {"src": "audio/score.wav", "offset": 0}
+}

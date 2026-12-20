@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="A Clapperboard board: a film frame with a red circle drawn on it, a note card, and a film strip below with one shot highlighted">
+  <defs>
+    <linearGradient id="cb-sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f3557"/>
+      <stop offset="0.55" stop-color="#55749c"/>
+      <stop offset="1" stop-color="#e9ae82"/>
+    </linearGradient>
+    <linearGradient id="cb-warm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2c4a6b"/>
+      <stop offset="1" stop-color="#d8996c"/>
+    </linearGradient>
+    <linearGradient id="cb-cool" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f5257"/>
+      <stop offset="1" stop-color="#86a9a4"/>
+    </linearGradient>
+    <linearGradient id="cb-dusk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#453c63"/>
+      <stop offset="1" stop-color="#cf8b83"/>
+    </linearGradient>
+    <clipPath id="cb-frame-clip">
+      <rect x="36" y="44" width="330" height="186" rx="10"/>
+    </clipPath>
+  </defs>
+
+  <!-- the dark stage the board always sits on -->
+  <rect x="14" y="14" width="612" height="272" rx="20" fill="#15171d" stroke="#383c49" stroke-width="1.5"/>
+
+  <!-- the film frame -->
+  <g clip-path="url(#cb-frame-clip)">
+    <rect x="36" y="44" width="330" height="186" fill="url(#cb-sky)"/>
+    <circle cx="286" cy="94" r="34" fill="#ffe0b0" opacity="0.92"/>
+    <path d="M36 196 C92 158 132 170 184 190 C226 206 268 176 302 170 C330 165 350 182 366 188 L366 230 L36 230 Z" fill="#22314a"/>
+    <path d="M36 214 C96 192 150 206 194 212 C252 220 298 204 366 214 L366 230 L36 230 Z" fill="#182338"/>
+    <rect x="70" y="78" width="46" height="64" rx="4" fill="#101a2c" opacity="0.5"/>
+    <path d="M70 78 L116 78 L116 142 L70 142 Z" fill="none" stroke="#f4cf9d" stroke-width="3" opacity="0.55"/>
+    <!-- a little desk lamp in the scene, the thing being circled -->
+    <path d="M232 184 L232 152 M232 152 L258 152 L270 132 L246 124 Z" fill="#2b2a35" stroke="#f6cf8a" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="266" cy="128" r="9" fill="#ffe7a8"/>
+  </g>
+  <rect x="36" y="44" width="330" height="186" rx="10" fill="none" stroke="#f3e6cc" stroke-width="2" opacity="0.85"/>
+
+  <!-- the hand-drawn red circle on the frame -->
+  <path d="M210 112 C232 92 276 88 302 104 C328 120 332 156 308 174 C280 194 230 190 208 168 C192 150 194 124 212 112 C222 105 236 103 250 104"
+        fill="none" stroke="#ff4f3a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- a note card with a thumbnail and a sentence -->
+  <rect x="388" y="42" width="214" height="96" rx="12" fill="#f6f2e8" stroke="#d5ccbb" stroke-width="1.5"/>
+  <rect x="400" y="54" width="56" height="38" rx="5" fill="url(#cb-warm)"/>
+  <path d="M400 82 L420 72 L436 82 L448 75 L456 82 L456 86 L400 92 Z" fill="#1e2c42" opacity="0.55"/>
+  <rect x="466" y="58" width="122" height="8" rx="4" fill="#8e8779"/>
+  <rect x="466" y="74" width="104" height="8" rx="4" fill="#c3bcae"/>
+  <rect x="466" y="90" width="82" height="8" rx="4" fill="#c3bcae"/>
+  <circle cx="568" cy="114" r="13" fill="#2f9d6c"/>
+  <path d="M562 114 L566 118 L575 109" fill="none" stroke="#f7f6f1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- the lamp and its suggestion dot -->
+  <circle cx="590" cy="62" r="11" fill="#2a2d37"/>
+  <circle cx="590" cy="62" r="5" fill="#ffcf5c"/>
+  <circle cx="604" cy="50" r="6" fill="#ffcf5c"/>
+  <circle cx="604" cy="50" r="2.6" fill="#8a4b17"/>
+
+  <!-- the film strip: shots, one picked out -->
+  <g>
+    <rect x="36" y="244" width="80" height="28" rx="6" fill="url(#cb-cool)"/>
+    <rect x="124" y="244" width="80" height="28" rx="6" fill="url(#cb-warm)"/>
+    <rect x="212" y="244" width="80" height="28" rx="6" fill="url(#cb-dusk)"/>
+    <rect x="300" y="244" width="80" height="28" rx="6" fill="url(#cb-cool)"/>
+    <rect x="388" y="244" width="80" height="28" rx="6" fill="url(#cb-warm)"/>
+    <rect x="476" y="244" width="80" height="28" rx="6" fill="url(#cb-dusk)"/>
+    <rect x="124" y="244" width="80" height="28" rx="6" fill="none" stroke="#ff4f3a" stroke-width="2.5"/>
+    <path d="M164 239 L164 277" fill="none" stroke="#fff4dc" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="164" cy="238" r="4.5" fill="#fff4dc"/>
+  </g>
+</svg>

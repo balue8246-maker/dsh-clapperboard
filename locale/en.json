@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Clapperboard",
+    "description": "Study local clips and try three different openings with your own images on macOS. Circle a frame and compare versions. The local trial runs without a generation key. Cloud models and public link reads can send content to third parties and incur charges. Films stay in the DSH data directory and ~/Clapperboard/ after uninstall. Angle can download a ~94 MB depth model.",
+    "detail": "docs/DETAIL.md"
+  }
+}

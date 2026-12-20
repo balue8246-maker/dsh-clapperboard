@@ -1,0 +1,98 @@
+{
+ "_about": "导演探问用的「样子」表：每一种样子给一句提示词，并在七个方向上记 0..1 的位置（算远近、找邻居、做插值）。改表后要复核：far 一轮两两最小距离不得小于表里两两距离的中位数。",
+ "axes": {
+  "realism": {"low": "抽象图形", "high": "接近实拍"},
+  "volume": {"low": "平面", "high": "立体/厚涂"},
+  "line": {"low": "无线或细线", "high": "粗线"},
+  "warmth": {"low": "冷", "high": "暖"},
+  "grain": {"low": "干净", "high": "颗粒/手作纹理"},
+  "detail": {"low": "简", "high": "繁"},
+  "colorful": {"low": "黑白/素淡", "high": "颜色鲜艳"}
+ },
+ "looks": [
+  {
+   "id": "photo",
+   "name": "实拍感",
+   "prompt": "电影实拍照片，自然光线和真实材质，浅景深",
+   "axes": {"realism": 1.0, "volume": 0.7, "line": 0.0, "warmth": 0.35, "grain": 0.28, "detail": 1.0, "colorful": 0.6}
+  },
+  {
+   "id": "flat_toon",
+   "name": "手绘平涂",
+   "prompt": "手绘二维动画，平涂色块，清晰勾线",
+   "axes": {"realism": 0.3, "volume": 0.15, "line": 0.65, "warmth": 0.7, "grain": 0.35, "detail": 0.32, "colorful": 0.79}
+  },
+  {
+   "id": "impasto",
+   "name": "厚涂",
+   "prompt": "厚涂油画，可见厚重笔触和颜料堆叠",
+   "axes": {"realism": 0.3, "volume": 1.0, "line": 0.3, "warmth": 0.75, "grain": 0.7, "detail": 0.5, "colorful": 0.71}
+  },
+  {
+   "id": "toy3d",
+   "name": "三维卡通",
+   "prompt": "三维卡通渲染，圆润造型，柔和棚拍光",
+   "axes": {"realism": 0.45, "volume": 0.85, "line": 0.15, "warmth": 0.65, "grain": 0.0, "detail": 0.4, "colorful": 0.74}
+  },
+  {
+   "id": "clay",
+   "name": "定格黏土",
+   "prompt": "定格黏土动画，手捏质感，带指纹和细微瑕疵",
+   "axes": {"realism": 0.56, "volume": 0.77, "line": 0.09, "warmth": 0.66, "grain": 0.75, "detail": 0.4, "colorful": 0.6}
+  },
+  {
+   "id": "graphic",
+   "name": "纯图形",
+   "prompt": "纯几何图形，纯色大色块，没有多余细节",
+   "axes": {"realism": 0.12, "volume": 0.1, "line": 0.07, "warmth": 0.6, "grain": 0.02, "detail": 0.0, "colorful": 0.89}
+  },
+  {
+   "id": "lineart",
+   "name": "线稿",
+   "prompt": "黑白线稿，干净清晰的线条，白底，不上色",
+   "axes": {"realism": 0.01, "volume": 0.0, "line": 0.75, "warmth": 0.57, "grain": 0.0, "detail": 0.35, "colorful": 0.05}
+  },
+  {
+   "id": "pixel",
+   "name": "像素",
+   "prompt": "像素画，明显方块像素格，有限色板",
+   "axes": {"realism": 0.0, "volume": 0.25, "line": 0.34, "warmth": 0.48, "grain": 0.05, "detail": 0.4, "colorful": 0.75}
+  },
+  {
+   "id": "watercolor",
+   "name": "水彩",
+   "prompt": "水彩晕染，透明叠色，纸面渗化边缘",
+   "axes": {"realism": 0.41, "volume": 0.4, "line": 0.27, "warmth": 0.7, "grain": 0.85, "detail": 0.25, "colorful": 0.69}
+  },
+  {
+   "id": "film",
+   "name": "胶片感",
+   "prompt": "老胶片质感，粗颗粒，偏暖褪色，轻微漏光",
+   "axes": {"realism": 0.76, "volume": 0.6, "line": 0.0, "warmth": 0.74, "grain": 0.8, "detail": 0.52, "colorful": 0.55}
+  },
+  {
+   "id": "ink",
+   "name": "水墨",
+   "prompt": "中国水墨画，浓淡墨色晕开，宣纸留白",
+   "axes": {"realism": 0.4, "volume": 0.35, "line": 0.7, "warmth": 0.55, "grain": 0.57, "detail": 0.45, "colorful": 0.15}
+  },
+  {
+   "id": "papercut",
+   "name": "剪纸",
+   "prompt": "剪纸拼贴，纸片层叠，边缘利落，带纸张纹理",
+   "axes": {"realism": 0.35, "volume": 0.55, "line": 0.05, "warmth": 0.5, "grain": 0.5, "detail": 0.55, "colorful": 0.7}
+  },
+  {
+   "id": "neon",
+   "name": "霓虹",
+   "prompt": "霓虹灯管发光轮廓，深色背景，高饱和荧光色",
+   "axes": {"realism": 0.3, "volume": 0.35, "line": 0.9, "warmth": 0.25, "grain": 0.3, "detail": 0.5, "colorful": 1.0}
+  },
+  {
+   "id": "woodcut",
+   "name": "版画",
+   "prompt": "木刻版画，粗粝刀痕，黑白强对比",
+   "axes": {"realism": 0.45, "volume": 0.1, "line": 0.82, "warmth": 0.55, "grain": 1.0, "detail": 0.55, "colorful": 0.06}
+  }
+ ]
+}

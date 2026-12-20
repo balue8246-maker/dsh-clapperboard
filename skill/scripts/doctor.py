@@ -1,0 +1,659 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""doctor.py — CodeToVideo 开工第 0 步：按能力自检，报缺口；--init 生成本机路由配置。
+
+用法：
+  doctor.py [--film promo[,3d,voice,ui,code]] [--need cap1,cap2] [--probe] [--host <配置里的主机>] [--verbose] [--json out.json]
+  doctor.py --init [--env-file F]... [--hosts-json '<JSON>'|文件] [--taste 名] [--force] [--config PATH]
+
+判断按能力类型：一项能力只要有任一可用供应商就算「有」（当前路由 + 备用），同类别的没配不算缺口；
+  「部分」= 有供应商但缺关键子能力（写清缺什么、影响哪步、有没有绕法）；
+  「缺」= 一个能用的都没有，才列进缺口，并给 2–3 个可选供应商（配什么变量、去哪拿、适配器状态）。
+退出码：0 = 必配能力齐（建议级缺口照样列出）；2 = 有必配缺口（promo 要的先配好再开工；只是 voice 等附加片型带进来的，
+片子用不到就去掉那一项重跑）；1 = 用法或环境错误。
+
+--probe   只打 capabilities.json 白名单里的免费 GET（列模型 / 查账户 / 本地 health），而且只在有 key 时打；
+          可选 Mopass 网关只查询模型列表，不探测生成权限。
+--host    本地项（ffmpeg、uv、字体、blender、node、codex 登录、whisper 权重、ACE-Step、ComfyUI）改在配置 hosts.<名> 上检测
+          （通过 hosts.<名>.run 执行一小段只读检测脚本）；key 和 API 供应商仍按本机。
+          路由里写了 codex-cli@<主机> 的，不加 --host 也会去那台查一下 codex 登录。参考片转写只在本机执行。
+--verbose 每项能力下列出所有供应商的明细：状态、key 变量有没有、探测结果、最近一次实测。
+--init    按检测结果写本机配置（默认 ~/.config/codetovideo/config.json；已存在就只打印 diff，--force 才覆盖）。
+          路由排序：tested > implemented > 目录顺序。env 文件、主机靠参数给（技能不内置任何一台机器的私有配置）。
+输出不含任何 key 的值：只写变量名和「有/没有」。
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import contextlib
+import io
+import difflib
+import json
+import re
+import shlex
+import socket
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+try:
+    import fcntl  # noqa: F401
+except ImportError:
+    raise SystemExit('这一版只支持 Mac。这台电脑是 Windows，暂时用不了。') from None
+import gen  # noqa: E402
+from _env import KEY_HELP, add_env_file_argument, child_env, config_env_files, load_env  # noqa: E402
+from providers.common import MOPASS_SETUP, key_for, mopass_origin  # noqa: E402
+from providers.mopass import access_tag  # noqa: E402
+from providers.common import (RUNNABLE, STATUS_RANK, alternatives, effective_status,  # noqa: E402
+                              env_status, expand_film, free_get, label, load_catalog, load_config,
+                              missing_paths, parse_route, read_verified, route_entries, verified_path,
+                              verified_record)
+
+ACE_GUESSES = ["~/.local/share/ace-step/ACE-Step-1.5", "~/ACE-Step-1.5", "~/ACE-Step", "~/ace-step", "~/code/ACE-Step-1.5", "~/src/ACE-Step-1.5",
+               "~/opt/ACE-Step-1.5", "~/scratch/ACE-Step-1.5"]
+FONT_GUESSES = ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                "/System/Library/Fonts/STHeiti Medium.ttc", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+                "/Library/Fonts/Arial Unicode.ttf", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"]
+FF_FILTERS = ["drawtext", "subtitles", "ass", "loudnorm", "ebur128", "xfade"]
+FF_ENCODERS = ["libx264", "prores", "prores_ks", "prores_videotoolbox", "h264_videotoolbox", "hevc_videotoolbox"]
+WHISPER_GUESSES = ["~/models/whisper-large-v3-turbo"]   # mlx 格式权重目录（refscan / asr.py 用）
+PER_HOST_NEEDS = ("codex_login", "acestep")
+
+
+# ------------------------------------------------------------------ 本地项检测（同一段脚本，本机或远端跑）
+def detect_script(cfg: dict | None) -> str:
+    ace = [((cfg or {}).get("paths") or {}).get("acestep")] + ACE_GUESSES
+    ace = [a.replace("~", "$HOME", 1) if a.startswith("~") else a for a in ace if a]
+    ace_arr = " ".join(f'"{a}"' if a.startswith("$HOME") else shlex.quote(a) for a in ace)
+    fonts = " ".join(shlex.quote(f) for f in FONT_GUESSES)
+    wm = [((cfg or {}).get("paths") or {}).get("whisper_model")] + [h.get("whisper_model") for h in
+                                                                    ((cfg or {}).get("hosts") or {}).values()] + WHISPER_GUESSES
+    wm = list(dict.fromkeys(x for x in wm if x))
+    wm_arr = " ".join(f'"{x.replace("~", "$HOME", 1)}"' if x.startswith("~") else shlex.quote(x) for x in wm)
+    return "\n".join([
+        "export PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/bin:$PATH",
+        "p(){ printf '%s=%s\\n' \"$1\" \"$2\"; }",
+        "p host \"$(hostname -s 2>/dev/null || hostname)\"",
+        "F=$(command -v ffmpeg); p ffmpeg \"$F\"",
+        "if [ -n \"$F\" ]; then",
+        "  p ffmpeg_ver \"$(ffmpeg -version 2>/dev/null | head -1 | awk '{print $3}')\"",
+        "  FL=\" $(ffmpeg -hide_banner -filters 2>/dev/null | awk '{print $2}' | tr '\\n' ' ') \"",
+        "  EN=\" $(ffmpeg -hide_banner -encoders 2>/dev/null | awk '{print $2}' | tr '\\n' ' ') \"",
+        f"  o=''; for f in {' '.join(FF_FILTERS)}; do case \"$FL\" in *\" $f \"*) o=\"$o$f,\";; esac; done; p ff_filters \"$o\"",
+        f"  o=''; for e in {' '.join(FF_ENCODERS)}; do case \"$EN\" in *\" $e \"*) o=\"$o$e,\";; esac; done; p ff_encoders \"$o\"",
+        "fi",
+        "p uv \"$(command -v uv)\"",
+        'for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$(command -v google-chrome)"; do [ -x "$c" ] && { p chrome yes; break; }; done',
+        "PY=$(command -v python3); p python3 \"$PY\"",
+        "if [ -n \"$PY\" ]; then \"$PY\" -c 'import numpy, cv2, PIL, librosa' 2>/dev/null && p pymods ok || p pymods missing; fi",
+        f"font=''; for f in {fonts}; do [ -f \"$f\" ] && {{ font=\"$f\"; break; }}; done",
+        "if [ -z \"$font\" ] && command -v fc-list >/dev/null 2>&1; then font=$(fc-list :lang=zh file 2>/dev/null | head -1 | sed 's/: *$//'); fi",
+        "p font \"$font\"",
+        "B=$(command -v blender); if [ -z \"$B\" ] && [ -x /Applications/Blender.app/Contents/MacOS/Blender ]; then B=/Applications/Blender.app/Contents/MacOS/Blender; fi; p blender \"$B\"",
+        "p node \"$(command -v node)\"",
+        "C=$(command -v codex); p codex \"$C\"",
+        "if [ -n \"$C\" ]; then if codex login --help 2>/dev/null | grep -q status; then perl -e 'alarm($ENV{CTV_CODEX_WAIT}||20); exec @ARGV' codex login status >/dev/null 2>&1; rc=$?; if [ $rc -eq 0 ]; then p codex_login yes; elif [ $rc -eq 142 ]; then p codex_login timeout; else p codex_login no; fi; else p codex_login unknown; fi; fi",
+        "p mlx_whisper \"$(command -v mlx_whisper)\"",
+        "p whisper_cli \"$(command -v whisper-cli)\"",
+        "p arch \"$(uname -m)\"",
+        f"WM=({wm_arr}); m=''; for d in \"${{WM[@]}}\"; do [ -f \"$d/weights.safetensors\" -o -f \"$d/weights.npz\" ] && {{ m=\"$d\"; break; }}; done; p whisper_model \"$m\"",
+        "p say \"$(command -v say)\"",
+        f"ACE=({ace_arr}); a=''; for d in \"${{ACE[@]}}\"; do [ -d \"$d\" ] && {{ a=\"$d\"; break; }}; done; [ -z \"$a\" ] && a=$(command -v acestep); p acestep \"$a\"",
+        "p comfyui \"$(curl -s -m 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8188/system_stats 2>/dev/null)\"",
+    ]) + "\n"
+
+
+def parse_det(text: str) -> dict:
+    d = {}
+    for line in text.splitlines():
+        k, sep, v = line.partition("=")
+        if sep and k.replace("_", "").isalnum():
+            d[k] = v.strip()
+    d["ff_filters"] = [x for x in d.get("ff_filters", "").split(",") if x]
+    d["ff_encoders"] = [x for x in d.get("ff_encoders", "").split(",") if x]
+    return d
+
+
+def detect(cfg: dict | None, host: str | None = None, timeout: float = 40) -> dict:
+    script = detect_script(cfg)
+    if not host:
+        r = subprocess.run(["bash"], input=script, env=child_env(), capture_output=True, text=True, timeout=timeout)
+        d = parse_det(r.stdout)
+        d["_where"] = "本机"
+        return d
+    h = ((cfg or {}).get("hosts") or {}).get(host)
+    if not h or not h.get("run"):
+        raise SystemExit(f"配置里没有 hosts.{host}.run。先在配置里写这台主机怎么执行命令（见 templates/ctv.config.example.json）。")
+    b64 = base64.b64encode(script.encode()).decode()
+    cmd = f"{h['run']} {shlex.quote(f'echo {b64} | base64 -d | bash')}"
+    try:
+        r = subprocess.run(["bash", "-c", cmd], env=child_env(), capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"_where": host, "_error": f"{timeout:.0f}s 没回应"}
+    d = parse_det(r.stdout)
+    d["_where"] = host
+    if "host" not in d:
+        d["_error"] = f"远端自检失败（退出码 {r.returncode}），请检查远端登录状态和网络。"
+    return d
+
+
+# ------------------------------------------------------------------ 评估
+def local_cap(cap: str, det: dict, cat: dict) -> dict:
+    """本地能力 → {state: 有/部分/缺, note, missing_key:[(子能力, 说明)]}。"""
+    c = cat["capabilities"][cap]
+    if det.get("_error"):
+        return dict(state="缺", note=f"{det['_where']} 检测失败：{det['_error']}", missing_key=[], fix=c.get("install"))
+    if cap == "local.ffmpeg":
+        if not det.get("ffmpeg"):
+            return dict(state="缺", note="没有 ffmpeg", missing_key=[], fix=c.get("install"))
+        have = set(det["ff_filters"]) | set(det["ff_encoders"])
+        if "ass" in have:
+            have.add("libass")
+        if have & {"prores", "prores_ks", "prores_videotoolbox"}:
+            have.add("prores")
+        if have & {"h264_videotoolbox", "hevc_videotoolbox", "prores_videotoolbox"}:
+            have.add("videotoolbox")
+        miss_key = [(s, v) for s, v in c["subcaps"].items() if v.get("key") and s not in have]
+        miss_soft = [s for s, v in c["subcaps"].items() if not v.get("key") and s not in have]
+        note = f"ffmpeg {det.get('ffmpeg_ver', '?')}" + (f"；没有 {'/'.join(miss_soft)}（文字用 PIL 画）" if miss_soft else "")
+        return dict(state="部分" if miss_key else "有", note=note, missing_key=miss_key, fix=c.get("install"))
+    if cap == "local.python":
+        if det.get("uv"):
+            return dict(state="有", note="uv（脚本用 uv run --script 自带依赖）", missing_key=[])
+        if det.get("python3") and det.get("pymods") == "ok":
+            return dict(state="有", note="python3 带 numpy/opencv/pillow/librosa", missing_key=[])
+        return dict(state="缺", note="没有 uv，python3 也缺 numpy/opencv/pillow/librosa", missing_key=[], fix=c.get("install"))
+    if cap == "local.text":
+        f = det.get("font")
+        return dict(state="有" if f else "缺", note=Path(f).name if f else "找不到 CJK 字体", missing_key=[], fix=c.get("install"))
+    if cap == "local.blender":
+        b = det.get("blender")
+        return dict(state="有" if b else "缺", note=b or "PATH 和 /Applications/Blender.app 都没有", missing_key=[], fix=c.get("install"))
+    if cap == "local.node":
+        n = det.get("node")
+        return dict(state="有" if n else "缺", note=n or "没有 node", missing_key=[], fix=c.get("install"))
+    if cap == "local.codex":
+        if not det.get("codex"):
+            return dict(state="缺", note="没有 codex 命令", missing_key=[], fix=c.get("install"))
+        lg = det.get("codex_login")
+        return dict(state="有" if lg == "yes" else "缺", note={"yes": "codex 已登录", "no": "codex 没登录",
+                    "unknown": "这版 codex 没有 login status 子命令",
+                    "timeout": "codex login status 20 秒没返回，当没登录处理"}.get(lg, "?"), missing_key=[], fix=c.get("install"))
+    raise KeyError(cap)
+
+
+def needs_ok(need: str | None, det: dict) -> tuple[bool, str]:
+    if not need:
+        return True, ""
+    if det.get("_error"):
+        return False, f"{det['_where']} 检测失败"
+    w = det.get("_where", "本机")
+    if need == "codex_login":
+        lg = det.get("codex_login")
+        return (lg == "yes"), {"yes": f"{w} codex 已登录", "no": f"{w} codex 没登录", "timeout": f"{w} codex login status 20 秒没返回"}.get(lg, f"{w} 没有 codex")
+    if need == "whisper":     # refscan 的转写只走 asr.py：uv + Apple Silicon + mlx 格式权重
+        m = det.get("whisper_model")
+        if m and det.get("uv") and det.get("arch") == "arm64":
+            return True, f"{w} mlx-whisper {Path(m).name}（asr.py：silero-vad 人声门 + 逐字时间戳）"
+        miss = [x for x, ok in (("mlx whisper 权重（" + "/".join(WHISPER_GUESSES) + " 或配置 whisper_model）", m),
+                                ("uv", det.get("uv")), ("Apple Silicon", det.get("arch") == "arm64")) if not ok]
+        return False, f"{w} 缺 " + "、".join(miss)
+    if need == "acestep":
+        p = det.get("acestep")
+        return bool(p), (f"{w} {p}" if p else f"{w} 没找到 ACE-Step（常见位置和配置 paths.acestep 都没有）")
+    if need == "say":
+        return bool(det.get("say")), (f"{w} 有 say" if det.get("say") else f"{w} 没有 say")
+    if need == "comfyui":
+        return det.get("comfyui") == "200", (f"{w} ComfyUI 在跑" if det.get("comfyui") == "200" else f"{w} 127.0.0.1:8188 没有 ComfyUI")
+    return False, f"未知前提 {need}"
+
+
+def instances(cat, cfg, cap, hosts_det: dict, where: str = "本机") -> list[tuple[str, str | None, bool]]:
+    """覆盖该能力的 (适配器, 主机, 是否间接)。支持多主机的工具按主机列出。"""
+    out = []
+    for aid, ad in cat["adapters"].items():
+        direct = cap in ad["caps"]
+        indirect = cap in (ad.get("indirect") or {})
+        if not (direct or indirect):
+            continue
+        if ad.get("needs") in PER_HOST_NEEDS or ad.get("per_host"):
+            hs = list(hosts_det)
+            if where not in hs:          # --host H 时“本机”就是 H，和 @H 是同一份，不重复列
+                out.append((aid, None, not direct))
+            out += [(aid, h, not direct) for h in hs]
+        else:
+            out.append((aid, None, not direct))
+    return out
+
+
+def judge(cat, cfg, env, aid, host, det_main, hosts_det, probes, verified, cap=None) -> dict:
+    ad = cat["adapters"][aid]
+    st = effective_status(ad, verified, cap)
+    ok_env, have, miss = env_status(ad, env)
+    names = (ad.get("env") or []) + (ad.get("env_all") or [])
+    keys = [(n, n in have) for n in names]
+    r = dict(id=aid, host=host, label=label(aid, host), provider=ad["provider"], status=st,
+             keys=keys, probe=probes.get(ad["provider"]), verified=verified_record(ad, verified, cap),
+             usable=False, why="")
+    if st == "catalog":
+        r["why"] = "只有目录信息，要先写适配器"
+        return r
+    if not ok_env:
+        r["why"] = miss
+        return r
+    mp = missing_paths(ad)
+    if mp:
+        r["why"] = "缺 " + ", ".join(mp)
+        return r
+    det = hosts_det.get(host) if host else det_main
+    if host and det is None:
+        r["why"] = f"{host} 没查（加 --host {host}）"
+        return r
+    ok, why = needs_ok(ad.get("needs"), det or {})
+    if not ok:
+        r["why"] = why
+        return r
+    pr = r["probe"]
+    if pr and pr[0] == "bad_key":
+        r["why"] = pr[1]
+        return r
+    r["usable"], r["why"] = True, why or ("手动" if st == "manual" else "key 齐" if names else "")
+    return r
+
+
+def order_key(cat, r, route_pos):
+    return (route_pos.get(r["label"], route_pos.get(r["id"], 999)), STATUS_RANK.get(r["status"], 9),
+            list(cat["adapters"]).index(r["id"]), r["host"] or "")
+
+
+def evaluate(cat, cfg, env, level, det_main, hosts_det, probes, verified) -> list[dict]:
+    rows = []
+    for cap, c in cat["capabilities"].items():
+        row = dict(cap=cap, name=c["name"], level=level[cap])
+        if c.get("local"):
+            row.update(local_cap(cap, det_main, cat), kind="local", providers=[])
+            rows.append(row)
+            continue
+        check = lambda host: hosts_det.get(host, {}) if host else det_main
+        plan = list(gen.candidates(cat, cfg, env, cap, check)[0])
+        ents = [(aid, host) for aid, host, _ in plan]
+        route_pos = {}
+        for i, (aid, h) in enumerate(ents):
+            route_pos.setdefault(label(aid, h), i)
+        js = []
+        for aid, host, ind in instances(cat, cfg, cap, hosts_det, det_main.get("_where", "本机")):
+            j = judge(cat, cfg, env, aid, host, det_main, hosts_det, probes, verified, cap)
+            j["indirect"] = ind
+            if ind:
+                j["how"] = cat["adapters"][aid]["indirect"][cap]["how"]
+            js.append(j)
+        # 本机那份不可用、远端那份可用的（codex 登录、whisper 权重），明细里只留有用的那条
+        js = [j for j in js if not (j["host"] is None and (cat["adapters"][j["id"]].get("needs") in PER_HOST_NEEDS
+                                                           or cat["adapters"][j["id"]].get("per_host"))
+                                    and not j["usable"] and any(k["id"] == j["id"] and k["usable"] for k in js))]
+        js.sort(key=lambda r: order_key(cat, r, route_pos))
+        use = [j for j in js if j["usable"]]
+        limited = bool(((cfg or {}).get('routes') or {}).get(cap))
+        if cap in gen.GEN_CAPS:
+            by_route = {(j['id'], j['host']): j for j in use if not j['indirect']}
+            selected = [by_route[aid, h] for aid, h, (ok, _) in plan if ok and (aid, h) in by_route]
+            if limited and not selected:
+                row['limited'] = [aid for aid, _ in ents if aid in cat['adapters']]
+                defaults = gen.candidates(cat, {**cfg, 'routes': {}}, env, cap, check)[0]
+                row['alternative'] = next((aid for aid, h, (ok, _) in defaults
+                                           if ok and (aid, h) in by_route and (aid, h) not in ents), None)
+            # Preserve the informational indirect/manual channels only when unrestricted.
+            use = selected + ([] if limited else [j for j in use if j['indirect'] or j['status'] not in RUNNABLE])
+        direct = [j for j in use if not j["indirect"]]
+        got = set()
+        for j in use:
+            ad = cat["adapters"][j["id"]]
+            got |= set(ad["indirect"][cap]["subcaps"] if j["indirect"] else (ad.get("subcaps") or {}).get(cap, []))
+        miss_key = [(s, v) for s, v in (c.get("subcaps") or {}).items() if v.get("key") and s not in got]
+        if not use:
+            state = "缺"
+        elif miss_key or not direct:
+            state = "部分"
+        else:
+            state = "有"
+        row.update(kind="gen", providers=js, usable=use, state=state, missing_key=miss_key if use else [],
+                   in_routes=bool(((cfg or {}).get("routes") or {}).get(cap)))
+        if use and not direct:
+            row["note"] = "只有间接来源：" + "；".join(f"{j['label']}（{j['how']}）" for j in use)
+        rows.append(row)
+    return rows
+
+
+# ------------------------------------------------------------------ 输出
+def w(s: str) -> int:
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in s)
+
+
+def pad(s: str, n: int) -> str:
+    return s + " " * max(0, n - w(s))
+
+
+def short_status(j, cat) -> str:
+    v = j.get("verified")
+    if v:
+        return f"tested {v['date'][5:]}"
+    return j["status"]
+
+
+def fillers(cat, cap, sub, n=3, det=None) -> list[str]:
+    """能补上某个子能力的供应商（非私有），能直接用的适配器在前。"""
+    ids = [a for a, ad in cat["adapters"].items() if sub in (ad.get("subcaps") or {}).get(cap, [])
+           and not cat["providers"][ad["provider"]].get("private")]
+    if det is not None and det.get("codex_login") != "yes":
+        ids = [a for a in ids if cat["adapters"][a].get("needs") != "codex_login"]
+    ids.sort(key=lambda a: STATUS_RANK.get(cat["adapters"][a]["status"], 9))
+    out = []
+    for a in ids[:n]:
+        ad = cat["adapters"][a]
+        env = (ad.get("env") or []) + (ad.get("env_all") or [])
+        need = "配 " + " + ".join(env) if env else (ad.get("install") or "本地工具")
+        out.append(f"{a}（{ad['status']}，{need}）")
+    return out
+
+
+def route_text(row, cat) -> str:
+    if row["kind"] == "local":
+        return row.get("note", "")
+    if not row["usable"]:
+        if row.get('alternative'):
+            via = cat['adapters'][row['alternative']]['provider']
+            return '配置限定的路线不可用；可改用 ' + cat['providers'][via]['name']
+        return "—"
+    parts = []
+    for j in row["usable"]:
+        t = f"{j['label']}[{short_status(j, cat)}]"
+        if j["indirect"]:
+            t += "(间接)"
+        parts.append(t)
+    return parts[0] + (" → " + " / ".join(parts[1:]) if parts[1:] else "")
+
+
+def only_from_extras(cat, films, need, caps) -> dict:
+    """必配缺口里，哪些只是 --film 里 promo 以外的片型带进来的：{能力: [带它进来的片型]}。
+    promo 本身要的、--need 点名要的不算。片型里没有 promo 或只有一种片型时不分，返回空。"""
+    films = list(films or [])
+    if "promo" not in films or len(films) < 2:
+        return {}
+    base, _ = expand_film(cat, ["promo"], list(need or []))
+    out = {}
+    for cap in caps:
+        if base.get(cap) == "必配":
+            continue
+        by = [f for f in films if f != "promo" and cap in _film_required(cat, f)]
+        if by:
+            out[cap] = by
+    return out
+
+
+def _film_required(cat, film) -> list[str]:
+    req = list(cat["films"][film].get("required", []))
+    return [c for r in req for c in (cat["local_base"] if r == "@local_base" else [r])]
+
+
+def print_report(rows, cat, meta, manual, verbose, det=None, films=None, need=None):
+    order = {"必配": 0, "建议": 1, "可选": 2}
+    rows = sorted(rows, key=lambda r: (order[r["level"]], list(cat["capabilities"]).index(r["cap"])))
+    print(meta)
+    head = ["能力", "级别", "状态", "当前路由 → 备用 / 说明"]
+    cells = [[f"{r['cap']} {r['name'] if r['kind'] == 'gen' else ''}".strip(), r["level"], r["state"], route_text(r, cat)] for r in rows]
+    width = [max(w(x[i]) for x in cells + [head]) for i in range(3)]
+    print("  ".join(pad(h, width[i]) if i < 3 else h for i, h in enumerate(head)))
+    for x in cells:
+        print("  ".join(pad(c, width[i]) if i < 3 else c for i, c in enumerate(x)))
+        if verbose:
+            r = rows[cells.index(x)]
+            for j in r.get("providers", []):
+                keys = "，".join(f"{n} {'有' if h else '没有'}" for n, h in j["keys"]) or "不需要 key"
+                pr = f"；探测：{j['probe'][1]}" if j.get("probe") else ""
+                v = f"；最近实测 {j['verified']['date']} {j['verified'].get('model') or ''}" if j.get("verified") else ""
+                mark = "✓" if j["usable"] else "·"
+                print(f"      {mark} {pad(j['label'], 22)} {pad(j['status'], 11)} {keys}{pr}{v}"
+                      + (f"；{j['why']}" if j["why"] and not (j.get("probe") and j["why"] == j["probe"][1]) else "")
+                      + ("（间接）" if j.get("indirect") else ""))
+    if manual:
+        print("另外需要人提供：" + "；".join(manual))
+    part = [r for r in rows if r["state"] == "部分" and r["level"] != "可选"]
+    part_opt = [r for r in rows if r["state"] == "部分" and r["level"] == "可选"]
+    if part or part_opt:
+        print("\n部分（能力有，缺关键子能力）：")
+        for r in part + part_opt:
+            if r.get("note") and r["kind"] == "gen":
+                print(f"  {r['cap']}［{r['level']}］{r['note']}")
+            for s, v in r["missing_key"]:
+                print(f"  {r['cap']}［{r['level']}］缺「{v['name']}」：{v.get('impact', '')}。绕法：{v.get('workaround', '—')}")
+                fill = fillers(cat, r["cap"], s, det=det)
+                if fill:
+                    print(f"     要补：{'；'.join(fill)}")
+    gaps = [r for r in rows if r["state"] == "缺" and r["level"] in ("必配", "建议")]
+    if gaps:
+        print("\n缺口：")
+        for r in gaps:
+            print(f"  ［{r['level']}］{r['cap']} {cat['capabilities'][r['cap']]['name']}：{'没有能用的供应商' if r['kind'] == 'gen' else r.get('note', '')}")
+            if r["kind"] == "local":
+                print(f"     装法：{r.get('fix') or '—'}")
+                continue
+            if cat["capabilities"][r["cap"]].get("workaround"):
+                print(f"     不配的话：{cat['capabilities'][r['cap']]['workaround']}")
+            for a in r.get("alts") or []:
+                need = ("配 " + " 或 ".join(a["env"])) if a["env"] else (a.get("install") or "装好本地工具")
+                where = f"；去 {a['key_url']} 拿" if a.get("key_url") else ""
+                print(f"     - {a['id']}（{a['name']}，适配器 {a['status']}）：{need}{where}")
+    hard = [r for r in gaps if r["level"] == "必配"]
+    print()
+    if hard:
+        caps = [r["cap"] for r in hard]
+        extra = only_from_extras(cat, films, need, caps)
+        if extra and len(extra) == len(caps):
+            by = "、".join(dict.fromkeys(f for fs in extra.values() for f in fs))
+            print(f"必配缺口 {len(hard)} 项：{'、'.join(caps)}。这几项只是 --film 里的 {by} 带进来的：做一条普通的片（promo）不需要它们。"
+                  f"这部片用不到（不配人声、不拆参考片的台词）就去掉 --film 里的 {by} 重跑、照常开工，不用让人去配；真用得到再请人配。")
+        else:
+            tail = ""
+            if extra:
+                tail = "（其中 " + "、".join(extra) + " 只是 --film 里的 " + "、".join(dict.fromkeys(f for fs in extra.values() for f in fs)) \
+                    + " 带进来的，这部片用不到就去掉那一项，不用配）"
+            print(f"必配缺口 {len(hard)} 项：{'、'.join(caps)}。先配好这些再开工{tail}。")
+    else:
+        soft = [r for r in gaps if r["level"] == "建议"]
+        print("必配能力齐，可以开工。" + (f"建议级缺口 {len(soft)} 项见上，由人决定配不配。" if soft else ""))
+    return 2 if hard else 0
+
+
+# ------------------------------------------------------------------ --init
+def build_config(cat, old: dict | None, env_files, hosts, taste, rows, det_main) -> dict:
+    cfg = {"env_files": env_files, "hosts": hosts, "routes": {}, "taste": taste}
+    for r in rows:
+        if r["kind"] != "gen":
+            continue
+        rt = []
+        for j in r["usable"]:
+            if j["indirect"] or j["status"] not in RUNNABLE:
+                continue
+            if j.get("id") == "codex-cli" and det_main.get("codex_login") != "yes":
+                continue
+            rt.append(j["label"])
+        if r["cap"] == "img.gen":
+            # 优先 API；本机登录的 codex-cli 作为候选。
+            rt.sort(key=lambda x: x.startswith("codex-cli"))
+        if rt:
+            cfg["routes"][r["cap"]] = rt
+    paths = dict((old or {}).get("paths") or {})
+    if det_main.get("acestep"):
+        paths["acestep"] = det_main["acestep"].replace(str(Path.home()), "~", 1)
+    if paths:
+        cfg["paths"] = paths
+    return cfg
+
+
+def tilde(p: str) -> str:
+    home = str(Path.home())
+    return "~" + p[len(home):] if p == home or p.startswith(home + "/") else p
+
+
+def dump_config(cfg: dict) -> str:
+    """缩进 JSON，但字符串列表压成一行，方便人读和改。"""
+    text = json.dumps(cfg, ensure_ascii=False, indent=1)
+    text = re.sub(r"\[\s*((?:\"[^\"\n]*\",?\s*)+)\]",
+                  lambda m: "[" + ", ".join(s.strip().rstrip(",") for s in m.group(1).split("\n") if s.strip()) + "]", text)
+    return text + "\n"
+
+
+def probe_one(cat, pid, env):
+    p = cat['providers'][pid]
+    if pid == 'mopass' and not mopass_origin():
+        return 'no_endpoint', MOPASS_SETUP
+    if not any((ad.get('env') or ad.get('env_all')) and env_status(ad, env)[0]
+               for ad in p['adapters'].values()):
+        return 'no_key', '没有密钥'
+    if not p.get('probe') or p['probe'].get('local_only'):
+        return 'skip', '没有免费查询'
+    return free_get(cat, pid, env)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="CodeToVideo 能力自检：按能力报缺口；--init 生成本机路由配置。",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__ + KEY_HELP)
+    ap.add_argument("--film", default="promo", help="片型，可组合：promo,code,3d,voice,ui（默认 promo）")
+    ap.add_argument("--need", default="", help="额外必配的能力，逗号分隔（如 aud.tts,asr）")
+    ap.add_argument("--probe", action="store_true", help="对有 key 的供应商打白名单里的免费 GET")
+    ap.add_argument('--probe-provider', help='只测指定供应商（与 --probe --json - 同用）')
+    ap.add_argument("--host", help="本地项改在配置 hosts.<名> 上检测")
+    ap.add_argument("--verbose", "-v", action="store_true", help="列出每项能力下所有供应商的明细")
+    ap.add_argument("--json", help="结果另存为 JSON（不含 key 值）")
+    ap.add_argument("--config", help="配置路径（默认 ~/.config/codetovideo/config.json）")
+    ap.add_argument("--init", action="store_true", help="按检测结果生成本机配置")
+    ap.add_argument("--force", action="store_true", help="--init 时覆盖已有配置")
+    add_env_file_argument(ap)
+    ap.add_argument("--hosts-json", help="--init 用：主机定义 JSON（字符串或文件），格式见 templates/ctv.config.example.json")
+    ap.add_argument("--taste", help="--init 用：口味档名（taste/<名>.md）")
+    a = ap.parse_args()
+
+    cat = load_catalog()
+    # The board shows machine defaults, not an unrelated ctv.json in the host cwd.
+    cfg, cfg_path, cfg_src = load_config(a.config, None if a.json == '-' else Path.cwd())
+    films = [f for f in a.film.split(",") if f]
+    need = [n for n in a.need.split(",") if n]
+    try:
+        level, manual = expand_film(cat, films, need)
+    except SystemExit as e:
+        print(f"错误：{e}", file=sys.stderr)
+        return 1
+
+    if a.init:
+        hosts = dict((cfg or {}).get("hosts") or {})
+        if a.hosts_json:
+            src = Path(a.hosts_json).expanduser()
+            hosts.update(json.loads(src.read_text() if src.is_file() else a.hosts_json))
+        env_files = config_env_files(cfg, a.env_file)
+        cfg = dict(cfg or {}, hosts=hosts, env_files=env_files)
+    if a.host and a.host not in ((cfg or {}).get("hosts") or {}):
+        print(f"错误：配置里没有主机 {a.host}（{cfg_path}）。", file=sys.stderr)
+        return 1
+
+    sources = {}
+    env, files = load_env(cfg, [] if a.init else a.env_file, sources=sources if a.json == '-' else None)
+    if a.probe_provider:
+        if not a.probe or a.json != '-' or a.probe_provider not in cat['providers']:
+            ap.error('请用 --probe --json - 指定能力表里的供应商')
+        result = {'probe': probe_one(cat, a.probe_provider, env)[0]}
+        print(json.dumps(result))
+        return 0
+    det_main = detect(cfg, a.host)
+    if det_main.get("_error"):
+        print(f"错误：在 {a.host} 上检测失败：{det_main['_error']}", file=sys.stderr)
+        return 1
+    # 路由里写了 codex-cli@主机 的（--init 时是所有主机），去那台查本地项（只读命令）
+    route_hosts = set(((cfg or {}).get("hosts") or {}) if a.init else [])
+    for lst in ((cfg or {}).get("routes") or {}).values():
+        for r in lst:
+            t, h = parse_route(r)
+            if h and t != 'whisper':
+                route_hosts.add(h)
+    hosts_det = {}
+    for h in sorted(route_hosts):
+        if h == a.host:
+            hosts_det[h] = det_main
+        elif h in ((cfg or {}).get("hosts") or {}):
+            hosts_det[h] = detect(cfg, h)
+    probes = {}
+    if a.probe:
+        for pid in cat['providers']:
+            result = probe_one(cat, pid, env)
+            if result[0] not in ('skip', 'no_key', 'no_endpoint'):
+                probes[pid] = result
+    verified = read_verified(verified_path(cfg_path))
+    rows = evaluate(cat, cfg, env, level, det_main, hosts_det, probes, verified)
+    for r in rows:
+        if r["kind"] == "gen" and r["state"] == "缺":
+            r["alts"] = [a for a in alternatives(cat, r["cap"], env)
+                         if not (a["id"] == "codex-cli" and det_main.get("codex_login") != "yes")]
+
+    if a.init:
+        new = build_config(cat, cfg, (cfg or {}).get("env_files") or [], (cfg or {}).get("hosts") or {},
+                           a.taste or (cfg or {}).get("taste"), rows, det_main)
+        text = dump_config(new)
+        print("检测：本机" + "".join(f" + {h}（{'通' if not d.get('_error') else d['_error']}）" for h, d in hosts_det.items()))
+        print("env 文件：" + ("，".join(f"{f}（{'在' if ok else '不存在'}）" for f, ok in files) or "无（只用进程环境变量）"))
+        if cfg_path.exists() and not a.force:
+            old = cfg_path.read_text()
+            diff = list(difflib.unified_diff(old.splitlines(), text.splitlines(), str(cfg_path), "按检测结果建议", lineterm=""))
+            if diff:
+                print(f"{cfg_path} 已存在，没覆盖。建议改动（加 --force 覆盖）：")
+                print("\n".join(diff))
+            else:
+                print(f"{cfg_path} 已存在，和检测结果一致。")
+            return 0
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(text)
+        print(f"已写 {cfg_path}：")
+        print(text, end="")
+        return 0
+
+    where = det_main["_where"] + (f"（{det_main.get('host')}）" if a.host else f"（{socket.gethostname().split('.')[0]}）")
+    meta = [f"CodeToVideo 能力自检 · 片型 {'+'.join(films)}{(' +' + ','.join(need)) if need else ''} · 本地项在{where}"]
+    meta.append("配置：" + (" + ".join(cfg_src) if cfg_src else "未设本机配置，使用默认路由；可用 doctor.py --init 生成配置"))
+    if files:
+        meta.append("env 文件：" + "，".join(f"{f}（{'在' if ok else '不存在'}）" for f, ok in files))
+    if hosts_det:
+        meta.append("路由主机：" + "，".join(f"{h}（{'通' if not d.get('_error') else d['_error']}）" for h, d in hosts_det.items()))
+    meta.append("探测：" + ("，".join(f"{p} {r[1]}" for p, r in probes.items()) or "有 key 的都没有免费 GET")
+                if a.probe else "探测：没打（加 --probe 只打白名单免费 GET）")
+    if a.json == '-':
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = print_report(rows, cat, "\n".join(meta), manual, a.verbose, det=det_main, films=films, need=need)
+        tags = {aid: access_tag(aid, key) for aid, ad in cat['adapters'].items()
+                if ad['provider'] == 'mopass' and (key := key_for(ad, env)[1])}
+        print(json.dumps(dict(exit=rc, sources=sources, chrome=bool(det_main.get('chrome')), tags=tags,
+                              mopassConfigured=bool(mopass_origin()),
+                              caps=[dict(cap=r['cap'], state=r['state'], level=r['level'],
+                                         limited=r.get('limited'), alternative=r.get('alternative'),
+                                         adapter=next((a['id'] for a in r.get('usable', [])), None),
+                                         via=next((a['provider'] for a in r.get('usable', [])), None))
+                                    for r in rows])))
+        return 0
+    rc = print_report(rows, cat, "\n".join(meta), manual, a.verbose, det=det_main, films=films, need=need)
+    if a.json:
+        out = dict(films=films, need=need, where=det_main["_where"], config=cfg_src, exit=rc, manual=manual,
+                   probes={k: list(v) for k, v in probes.items()},
+                   local={k: v for k, v in det_main.items() if not k.startswith("_")},
+                   caps=[{k: v for k, v in r.items()} for r in rows])
+        Path(a.json).write_text(json.dumps(out, ensure_ascii=False, indent=1, default=str))
+        print(f"（JSON 已写 {a.json}）")
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

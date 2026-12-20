@@ -1,0 +1,1101 @@
+{
+ "_about": "CodeToVideo 能力与供应商目录。doctor.py 按它自检，gen.py 按它路由。规矩：probe 只许 GET（免费：列模型/查账户/本地 health），代码里会拒绝非 GET；没有免费 GET 的供应商 probe=null，只查 key 在不在。status：tested=真实调用跑通过 / implemented=适配器已写没真跑 / catalog=只有目录信息，第一次用先照文档写适配器并实测 / local=本机工具，检测到就能用 / manual=人工渠道。url_check：verified=2026-12-09 打开过官方文档核对 / unverified=没核到，用前再查。",
+ "version": 1,
+ "updated": "2026-12-18",
+ "seedance_models": {
+  "_about": "Seedance 视频型号限制。gen.py 的两条 Seedance 适配器在发请求前按这里校验；match/exclude 按小写字母数字归一后匹配 model ID。以供应商最新文档为准。",
+  "profiles": {
+   "2.5-flash": {
+    "name": "Seedance-2.5-flash",
+    "match": ["seedance25flash"],
+    "exclude": [],
+    "reference_video": {
+     "min_seconds": 2,
+     "max_seconds": 30,
+     "total_max_seconds": 30,
+     "max_count": 5
+    },
+    "reference_image_max_count": 10,
+    "reference_audio_max_count": 5,
+    "duration": {
+     "min_seconds": 4,
+     "max_seconds": 30,
+     "allow_minus_one": true
+    },
+    "edit_target_seconds": {
+     "min_seconds": 4,
+     "max_seconds": 30
+    },
+    "task_types": ["reference", "edit", "extend"],
+    "draft": false,
+    "from_draft": false,
+    "draft_resolution": "480p",
+    "resolutions": ["480p", "720p"],
+    "ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
+    "note": "参考图 0-10、参考视频 0-5、参考音频 0-5；1080p/4k 不支持；draft/from_draft 文档只写「模型支持：Seedance-2.5」，未写 flash 是否支持，按不支持处理（文档未写不猜）"
+   },
+   "2.0-fast": {
+    "name": "Seedance-2.0-fast",
+    "match": ["seedance20fast"],
+    "exclude": [],
+    "reference_video": {
+     "min_seconds": 2,
+     "max_seconds": 15,
+     "total_max_seconds": 15,
+     "max_count": 3
+    },
+    "reference_image_max_count": 9,
+    "reference_audio_max_count": 3,
+    "duration": {
+     "min_seconds": 4,
+     "max_seconds": 15,
+     "allow_minus_one": true
+    },
+    "edit_target_seconds": null,
+    "task_types": [],
+    "draft": false,
+    "from_draft": false,
+    "draft_resolution": null,
+    "resolutions": ["480p", "720p"],
+    "ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
+    "note": "Seedance-2.0 系列：参考图 0-9、参考视频 0-3、每段 2-15 秒、合计 ≤15 秒、音频 0-3；输出时长 4-15 秒或 -1；1080p/4k 不支持；omni_reference_task_type 仅 2.5 系列，draft 仅 2.5"
+   },
+   "2.0-mini": {
+    "name": "Seedance-2.0-mini",
+    "match": ["seedance20mini"],
+    "exclude": [],
+    "reference_video": {
+     "min_seconds": 2,
+     "max_seconds": 15,
+     "total_max_seconds": 15,
+     "max_count": 3
+    },
+    "reference_image_max_count": 9,
+    "reference_audio_max_count": 3,
+    "duration": {
+     "min_seconds": 4,
+     "max_seconds": 15,
+     "allow_minus_one": true
+    },
+    "edit_target_seconds": null,
+    "task_types": [],
+    "draft": false,
+    "from_draft": false,
+    "draft_resolution": null,
+    "resolutions": ["480p", "720p"],
+    "ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
+    "note": "同 Seedance-2.0 系列；1080p/4k 不支持；omni_reference_task_type 仅 2.5 系列，draft 仅 2.5"
+   },
+   "2.5": {
+    "name": "Seedance-2.5",
+    "match": ["seedance25"],
+    "exclude": ["flash"],
+    "reference_video": {
+     "min_seconds": 2,
+     "max_seconds": 30,
+     "total_max_seconds": 30,
+     "max_count": 10
+    },
+    "reference_image_max_count": 30,
+    "reference_audio_max_count": 10,
+    "duration": {
+     "min_seconds": 4,
+     "max_seconds": 30,
+     "allow_minus_one": true
+    },
+    "edit_target_seconds": {
+     "min_seconds": 4,
+     "max_seconds": 30
+    },
+    "task_types": ["reference", "edit", "extend"],
+    "draft": true,
+    "from_draft": true,
+    "draft_resolution": "480p",
+    "resolutions": ["480p", "720p", "1080p", "4k"],
+    "ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
+    "note": "参考图 0-30、参考视频 0-10、每段 2-30 秒、合计 ≤30 秒、音频 0-10；输出时长 4-30 秒或 -1；edit 目标视频 4-30 秒且 duration 必须 -1、ratio 必须 adaptive；extend ratio 必须 adaptive；draft=true 只支持 480p；from_draft 引用 draft_task.id；区域参数文档未写，翻成提示词位置句"
+   },
+   "2.0": {
+    "name": "Seedance-2.0",
+    "match": ["seedance20"],
+    "exclude": ["fast", "mini"],
+    "reference_video": {
+     "min_seconds": 2,
+     "max_seconds": 15,
+     "total_max_seconds": 15,
+     "max_count": 3
+    },
+    "reference_image_max_count": 9,
+    "reference_audio_max_count": 3,
+    "duration": {
+     "min_seconds": 4,
+     "max_seconds": 15,
+     "allow_minus_one": true
+    },
+    "edit_target_seconds": null,
+    "task_types": [],
+    "draft": false,
+    "from_draft": false,
+    "draft_resolution": null,
+    "resolutions": ["480p", "720p", "1080p", "4k"],
+    "ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
+    "note": "参考图 0-9、参考视频 0-3、每段 2-15 秒、合计 ≤15 秒、音频 0-3；输出时长 4-15 秒或 -1；文档说 2.0 可做参考式编辑/延长，但 omni_reference_task_type 只支持 2.5 系列、edit 时长规则也只写在 2.5，所以本入口只在 2.5 系列传 task"
+   }
+  }
+ },
+ "local_base": [
+  "local.ffmpeg",
+  "local.python",
+  "local.text"
+ ],
+ "capabilities": {
+  "img.gen": {
+   "name": "文生图",
+   "gen": true
+  },
+  "img.ref": {
+   "name": "参考图/改图",
+   "gen": true,
+   "workaround": "重新生成，靠挑"
+  },
+  "vid.i2v": {
+   "name": "图生视频（首帧）",
+   "gen": true,
+   "subcaps": {
+    "draft": {
+     "name": "草稿档（低分辨率小样）",
+     "key": true,
+     "impact": "小样阶段每条都要直接出正式档",
+     "workaround": "没有草稿档就直接出正片档；不拿「静帧 + 代码运镜」代替（动态 PPT，assemble 会拒）"
+    }
+   }
+  },
+  "vid.flf": {
+   "name": "首尾帧",
+   "gen": true,
+   "workaround": "只锁首帧，尾帧取生成视频最后一帧给代码镜头接（blend.md 第 2 节）"
+  },
+  "vid.t2v": {
+   "name": "文生视频",
+   "gen": true,
+   "workaround": "先出图再图生视频（形式更稳）"
+  },
+  "aud.music": {
+   "name": "配乐/乐器素材",
+   "gen": true,
+   "subcaps": {
+    "controllable": {
+     "name": "可控来源（独奏/单击/分轨）",
+     "key": true,
+     "impact": "只能走 music.md 的 A 整轨法式，配器不可控，只能多出几条碰运气",
+     "workaround": "整轨做底；单击（锣、鼓）手动下 Freesound CC0 实录补"
+    },
+    "whole": {
+     "name": "整轨",
+     "key": false
+    }
+   }
+  },
+  "aud.sfx": {
+   "name": "音效",
+   "gen": true,
+   "workaround": "手动下载 Freesound CC0 实录，逐条核许可证"
+  },
+  "aud.tts": {
+   "name": "配音",
+   "gen": true,
+   "subcaps": {
+    "studio": {
+     "name": "成片级音质",
+     "key": true,
+     "impact": "只能出对口型/对时长用的草稿音",
+     "workaround": "草稿先用系统 TTS 对时长，定稿前再配正式配音"
+    }
+   }
+  },
+  "asr": {
+   "name": "转写",
+   "gen": false,
+   "workaround": "口播片必配；没有就只能人工对字幕"
+  },
+  "local.ffmpeg": {
+   "name": "ffmpeg",
+   "local": true,
+   "install": "brew install ffmpeg（或 https://ffmpeg.org/download.html）",
+   "subcaps": {
+    "loudnorm": {
+     "name": "loudnorm 滤镜",
+     "key": true,
+     "impact": "响度没法统一到交付标准",
+     "workaround": "换带 loudnorm 的 ffmpeg 构建"
+    },
+    "ebur128": {
+     "name": "ebur128 滤镜",
+     "key": true,
+     "impact": "check.py 量不了响度",
+     "workaround": "换完整构建"
+    },
+    "xfade": {
+     "name": "xfade 滤镜",
+     "key": true,
+     "impact": "转场只能在 Python 里逐帧混",
+     "workaround": "assemble.py 用 numpy 混"
+    },
+    "libx264": {
+     "name": "libx264 编码器",
+     "key": true,
+     "impact": "出不了 mp4 小样/成片",
+     "workaround": "换带 libx264 的构建"
+    },
+    "prores": {
+     "name": "ProRes 编码器",
+     "key": true,
+     "impact": "中间件只能用有损编码",
+     "workaround": "换完整构建"
+    },
+    "drawtext": {
+     "name": "drawtext 滤镜",
+     "key": false,
+     "workaround": "文字一律用 PIL 画（本来就推荐）"
+    },
+    "libass": {
+     "name": "subtitles/ass 滤镜",
+     "key": false,
+     "workaround": "字幕用 PIL 画成图层"
+    },
+    "videotoolbox": {
+     "name": "VideoToolbox 硬编",
+     "key": false,
+     "workaround": "用 libx264 软编"
+    }
+   }
+  },
+  "local.python": {
+   "name": "Python（uv 或带 numpy/opencv/pillow/librosa）",
+   "local": true,
+   "install": "curl -LsSf https://astral.sh/uv/install.sh | sh（脚本都用 uv run --script，自带依赖）"
+  },
+  "local.text": {
+   "name": "CJK 字体（PIL 画中文）",
+   "local": true,
+   "install": "macOS 自带 Hiragino Sans GB / 苹方；Linux 装 fonts-noto-cjk"
+  },
+  "local.blender": {
+   "name": "Blender",
+   "local": true,
+   "install": "brew install --cask blender（或 https://www.blender.org/download/）"
+  },
+  "local.node": {
+   "name": "Node.js",
+   "local": true,
+   "install": "brew install node"
+  },
+  "local.codex": {
+   "name": "codex CLI 已登录",
+   "local": true,
+   "install": "npm i -g @openai/codex 后 codex login（ChatGPT 订阅）；凭证只在一台登录，别拷"
+  }
+ },
+ "films": {
+  "promo": {
+   "name": "生成为主的宣传片",
+   "required": [
+    "img.gen",
+    "vid.i2v",
+    "@local_base"
+   ],
+   "suggested": [
+    "img.ref",
+    "vid.flf",
+    "aud.music"
+   ]
+  },
+  "code": {
+   "name": "纯代码片",
+   "required": [
+    "@local_base"
+   ],
+   "suggested": [
+    "aud.music"
+   ]
+  },
+  "3d": {
+   "name": "3D 镜头",
+   "required": [
+    "@local_base",
+    "local.blender"
+   ],
+   "suggested": []
+  },
+  "voice": {
+   "name": "口播片",
+   "required": [
+    "@local_base",
+    "aud.tts",
+    "asr"
+   ],
+   "suggested": []
+  },
+  "ui": {
+   "name": "真 App 录屏片",
+   "required": [
+    "@local_base"
+   ],
+   "suggested": [
+    "aud.music"
+   ],
+   "manual": [
+    "用户提供录屏素材（真窗口录屏，固定演示数据）"
+   ]
+  }
+ },
+ "providers": {
+  "mopass": {
+   "name": "Mopass 兼容网关（可选）",
+   "private": true,
+   "note": "仅当启动进程显式设置 MOPASS_BASE_URL（可信 HTTPS 主机和可选端口）时启用；请使用该网关签发的密钥。",
+   "probe": {"method": "GET", "path": "/v1/models", "auth": "bearer", "ok": "HTTP 200"},
+   "probe_note": "只查询模型列表，不验证生成权限。",
+   "docs": [],
+   "url_check": "n/a",
+   "adapters": {
+    "mopass:image": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "legacy_cap": "img.gen",
+     "env": [
+      "MOPASS_IMAGE_AUTH",
+      "MOPASS_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "gpt-image-2",
+     "outdir": "image",
+     "note": "文生图走 generations，参考图 / 改图走 edits（按 refs 顺序传图）"
+    },
+    "mopass:seedance": {
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env": [
+      "MOPASS_VIDEO_AUTH",
+      "MOPASS_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "doubao-seedance-2.0",
+     "outdir": "seedance",
+     "subcaps": {"vid.i2v": ["draft"]},
+     "indirect": {
+      "aud.music": {
+       "subcaps": [
+        "whole"
+       ],
+       "how": "视频自带音轨（generate_audio=true），只取声音；走 vid.* 任务"
+      }
+     },
+      "note": "2.0 低分辨率小样用 resolution=480p，不支持 draft=true。"
+    },
+    "mopass:h3": {
+     "caps": [
+      "vid.i2v",
+      "vid.t2v"
+     ],
+     "env": [
+      "MOPASS_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "MiniMax-H3",
+     "outdir": "h3",
+     "note": "POST /v2/video_generation；空 prompt 也会被受理成任务（gen.py 本地先拦）"
+    },
+    "mopass:happywan": {
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env": [
+      "MOPASS_VIDEO_AUTH",
+      "MOPASS_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "HappyWan",
+     "outdir": "happywan",
+     "docs": [
+      "https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference"
+     ],
+      "note": "DashScope 协议：POST /api/v1/services/aigc/video-generation/video-synthesis（X-DashScope-Async: enable），GET /api/v1/tasks/{id}。2–45 秒、参考图≤50、参考视频≤10（只收 URL）；提示词用「图1」「视频1」指代",
+     "indirect": {
+      "aud.music": {
+       "subcaps": [
+        "whole"
+       ],
+       "how": "视频自带音轨（audio=true），只取声音；走 vid.* 任务"
+      }
+     }
+    }
+   }
+  },
+  "codex-cli": {
+   "name": "codex CLI 内置出图（gpt-image-2）",
+   "probe": null,
+   "probe_note": "本地命令 codex login status（退出码 0=已登录），可在 config.hosts 里的主机上跑",
+   "docs": [
+    "https://github.com/openai/codex"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "codex-cli": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "env": [],
+     "needs": "codex_login",
+     "status": "tested",
+     "model": "codex/image_gen(img 2.6)",
+     "outdir": "codex-image",
+      "install": "在一台机器上 npm i -g @openai/codex && codex login（ChatGPT 订阅），路由写 codex-cli@<那台主机>"
+    }
+   }
+  },
+  "openai": {
+   "name": "OpenAI",
+   "key_url": "https://platform.openai.com/api-keys",
+   "probe": {
+    "method": "GET",
+    "url": "https://api.openai.com/v1/models",
+    "auth": "bearer",
+    "ok": "HTTP 200 返回 data 列表",
+    "doc": "https://developers.openai.com/api/reference/resources/models/methods/list.md",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://developers.openai.com/api/reference/resources/images/methods/generate.md",
+    "https://developers.openai.com/api/reference/resources/images/methods/edit.md"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "openai:image": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "env": [
+      "OPENAI_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "gpt-image-2",
+     "outdir": "openai-image"
+    },
+    "openai:tts": {
+     "caps": [
+      "aud.tts"
+     ],
+     "env": [
+      "OPENAI_API_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "aud.tts": [
+       "studio"
+      ]
+     }
+    },
+    "openai:asr": {
+     "caps": [
+      "asr"
+     ],
+     "env": [
+      "OPENAI_API_KEY"
+     ],
+     "status": "catalog"
+    }
+   }
+  },
+  "ark": {
+   "name": "火山方舟（Seedream 图 / Seedance 视频）",
+   "key_url": "https://ark.volcengine.com/region:cn-beijing/apikey",
+   "base": "https://ark.cn-beijing.volces.com/api/v3",
+   "probe": null,
+   "probe_note": "ARK_API_KEY 没有核到免费 GET（列模型走 AK/SK 的 OpenAPI），只查 key",
+   "docs": [
+    "https://docs.volcengine.com/docs/ark/seedream-5-0-pro?lang=zh",
+    "https://ai.volcengine.com/docs/ark-aihub/2647417?lang=zh"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "ark:seedream": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "env": [
+      "ARK_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "doubao-seedream-5-0-pro-260628",
+     "outdir": "seedream"
+    },
+    "ark:seedance": {
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env": [
+      "ARK_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "doubao-seedance-2-5-260628",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     },
+     "outdir": "seedance",
+     "note": "草稿档：resolution=480p 或换 mini/lite 模型 ID（开工前核对）"
+    }
+   }
+  },
+  "byteplus": {
+   "name": "BytePlus ModelArk（方舟国际站）",
+   "key_url": "https://docs.byteplus.com/en/docs/modelark/quick-start",
+   "base": "https://ark.ap-southeast.bytepluses.com/api/v3",
+   "probe": null,
+   "docs": [
+    "https://docs.byteplus.com/en/docs/modelark/quick-start"
+   ],
+   "url_check": "verified",
+   "env_note": "官方 SDK 也读 ARK_API_KEY，和火山同名；为分清区域，本技能用 BYTEPLUS_API_KEY（自定名）",
+   "adapters": {
+    "byteplus:seedream": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "env": [
+      "BYTEPLUS_API_KEY"
+     ],
+     "status": "catalog"
+    },
+    "byteplus:seedance": {
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env": [
+      "BYTEPLUS_API_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     }
+    }
+   }
+  },
+  "openrouter": {
+   "name": "OpenRouter（Google Lyria 音乐）",
+   "key_url": "https://openrouter.ai/settings/keys",
+   "probe": {
+    "method": "GET",
+    "url": "https://openrouter.ai/api/v1/key",
+    "auth": "bearer",
+    "ok": "HTTP 200 返回 key 的额度信息（limit_remaining）",
+    "doc": "https://openrouter.ai/docs/api_reference/limits.md",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://openrouter.ai/models/google/lyria-3-pro-preview"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "openrouter:lyria": {
+     "caps": [
+      "aud.music"
+     ],
+     "env": [
+      "OPENROUTER_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "google/lyria-3-pro-preview",
+     "subcaps": {
+      "aud.music": [
+       "whole",
+       "controllable"
+      ]
+     },
+     "outdir": "lyria",
+     "note": "可控=靠提示词出独奏/单件乐器（效果因模型而异）；写「合奏/织体」基本全废"
+    }
+   }
+  },
+  "elevenlabs": {
+   "name": "ElevenLabs",
+   "key_url": "https://elevenlabs.io/app/settings/api-keys",
+   "probe": {
+    "method": "GET",
+    "url": "https://api.elevenlabs.io/v1/user",
+    "auth": "header:xi-api-key",
+    "ok": "HTTP 200 返回 subscription",
+    "doc": "https://elevenlabs.io/docs/api-reference/user/get.md",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://elevenlabs.io/docs/api-reference/music/compose.md",
+    "https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert.md",
+    "https://elevenlabs.io/docs/api-reference/text-to-speech/convert.md",
+    "https://elevenlabs.io/docs/api-reference/music/separate-stems.md"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "elevenlabs:music": {
+     "caps": [
+      "aud.music"
+     ],
+     "env": [
+      "ELEVENLABS_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "music_v1",
+     "subcaps": {
+      "aud.music": [
+       "whole"
+      ]
+     },
+     "outdir": "elevenlabs-music",
+     "note": "整轨；官方另有 stem-separation（分轨），还没写适配器"
+    },
+    "elevenlabs:sfx": {
+     "caps": [
+      "aud.sfx"
+     ],
+     "env": [
+      "ELEVENLABS_API_KEY"
+     ],
+     "status": "implemented",
+     "model": "eleven_text_to_sound_v2",
+     "outdir": "elevenlabs-sfx"
+    },
+    "elevenlabs:tts": {
+     "caps": [
+      "aud.tts"
+     ],
+     "env": [
+      "ELEVENLABS_API_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "aud.tts": [
+       "studio"
+      ]
+     }
+    },
+    "elevenlabs:asr": {
+     "caps": [
+      "asr"
+     ],
+     "env": [
+      "ELEVENLABS_API_KEY"
+     ],
+     "status": "catalog"
+    }
+   }
+  },
+  "minimax": {
+   "name": "MiniMax 官方（Hailuo 视频、音乐、语音）",
+   "key_url": "https://platform.minimax.io",
+   "probe": null,
+   "probe_note": "没核到免费 GET，只查 key",
+   "docs": [
+    "https://platform.minimax.io/docs/api-reference/video-generation-t2v",
+    "https://platform.minimax.io/docs/api-reference/music-generation",
+    "https://platform.minimax.io/docs/api-reference/speech-t2a-http"
+   ],
+   "url_check": "verified（端点 https://api.minimax.io/v1/video_generation 已核）；环境变量名 MINIMAX_API_KEY 是惯用名 unverified",
+   "adapters": {
+    "minimax:video": {
+     "doc": "https://platform.minimax.io/docs/api-reference/video-generation-t2v",
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env": [
+      "MINIMAX_API_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     }
+    },
+    "minimax:music": {
+     "doc": "https://platform.minimax.io/docs/api-reference/music-generation",
+     "caps": [
+      "aud.music"
+     ],
+     "env": [
+      "MINIMAX_API_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "aud.music": [
+       "whole"
+      ]
+     }
+    },
+    "minimax:tts": {
+     "doc": "https://platform.minimax.io/docs/api-reference/speech-t2a-http",
+     "caps": [
+      "aud.tts"
+     ],
+     "env": [
+      "MINIMAX_API_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "aud.tts": [
+       "studio"
+      ]
+     }
+    }
+   }
+  },
+  "kling": {
+   "name": "可灵 Kling",
+   "key_url": "https://kling.ai/document-api/api/get-started/authentication.md",
+   "probe": null,
+   "probe_note": "AK/SK 签 JWT；没核到免费 GET，只查 key",
+   "docs": [
+    "https://kling.ai/document-api/api/get-started/authentication.md"
+   ],
+   "url_check": "verified（文档）；变量名 KLING_ACCESS_KEY/KLING_SECRET_KEY 是自定名 unverified",
+   "adapters": {
+    "kling:video": {
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env_all": [
+      "KLING_ACCESS_KEY",
+      "KLING_SECRET_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     }
+    }
+   }
+  },
+  "runway": {
+   "name": "Runway",
+   "key_url": "https://dev.runwayml.com",
+   "probe": {
+    "method": "GET",
+    "url": "https://api.dev.runwayml.com/v1/organization",
+    "auth": "bearer",
+    "headers": {
+     "X-Runway-Version": "2024-11-06"
+    },
+    "ok": "HTTP 200 返回 creditBalance",
+    "doc": "https://docs.dev.runwayml.com/ai-context.md",
+    "url_check": "verified（端点与 RUNWAYML_API_SECRET）；X-Runway-Version 取值 unverified"
+   },
+   "docs": [
+    "https://docs.dev.runwayml.com/ai-context.md"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "runway:video": {
+     "caps": [
+      "vid.i2v",
+      "vid.t2v"
+     ],
+     "env": [
+      "RUNWAYML_API_SECRET"
+     ],
+     "status": "catalog"
+    }
+   }
+  },
+  "google": {
+   "name": "Google Gemini API（Veo 视频、Imagen 图、Lyria）",
+   "key_url": "https://aistudio.google.com/apikey",
+   "probe": {
+    "method": "GET",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models",
+    "auth": "header:x-goog-api-key",
+    "ok": "HTTP 200 返回 models 列表",
+    "doc": "https://ai.google.dev/api/models",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://ai.google.dev/api/models"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "google:imagen": {
+     "caps": [
+      "img.gen"
+     ],
+     "env": [
+      "GEMINI_API_KEY"
+     ],
+     "status": "catalog"
+    },
+    "google:veo": {
+     "caps": [
+      "vid.i2v",
+      "vid.t2v"
+     ],
+     "env": [
+      "GEMINI_API_KEY"
+     ],
+     "status": "catalog"
+    }
+   }
+  },
+  "fal": {
+   "name": "fal.ai（多家模型聚合）",
+   "key_url": "https://fal.ai/docs/documentation/setting-up/authentication/index",
+   "probe": null,
+   "probe_note": "没核到免费账户 GET，只查 key",
+   "docs": [
+    "https://fal.ai/docs/documentation/setting-up/authentication/index"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "fal:image": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "env": [
+      "FAL_KEY"
+     ],
+     "status": "catalog"
+    },
+    "fal:video": {
+     "caps": [
+      "vid.i2v",
+      "vid.flf",
+      "vid.t2v"
+     ],
+     "env": [
+      "FAL_KEY"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     }
+    }
+   }
+  },
+  "replicate": {
+   "name": "Replicate（多家模型聚合）",
+   "key_url": "https://replicate.com/account/api-tokens",
+   "probe": {
+    "method": "GET",
+    "url": "https://api.replicate.com/v1/account",
+    "auth": "bearer",
+    "ok": "HTTP 200 返回 username",
+    "doc": "https://replicate.com/docs/reference/http",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://replicate.com/docs/reference/http"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "replicate:image": {
+     "caps": [
+      "img.gen",
+      "img.ref"
+     ],
+     "env": [
+      "REPLICATE_API_TOKEN"
+     ],
+     "status": "catalog"
+    },
+    "replicate:video": {
+     "caps": [
+      "vid.i2v",
+      "vid.t2v"
+     ],
+     "env": [
+      "REPLICATE_API_TOKEN"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     }
+    },
+    "replicate:music": {
+     "caps": [
+      "aud.music"
+     ],
+     "env": [
+      "REPLICATE_API_TOKEN"
+     ],
+     "status": "catalog",
+     "subcaps": {
+      "aud.music": [
+       "whole"
+      ]
+     },
+     "note": "注意许可证：MusicGen 权重 CC-BY-NC 不能商用"
+    }
+   }
+  },
+  "freesound": {
+   "name": "Freesound（CC0 实录音效）",
+   "key_url": "https://freesound.org/apiv2/apply/",
+   "probe": {
+    "method": "GET",
+    "url": "https://freesound.org/apiv2/search/?query=gong&page_size=1",
+    "auth": "header:Authorization=Token",
+    "ok": "HTTP 200",
+    "doc": "https://freesound.org/docs/api/authentication.html",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://freesound.org/docs/api/authentication.html"
+   ],
+   "url_check": "verified；变量名 FREESOUND_API_KEY 是自定名",
+   "adapters": {
+    "freesound:api": {
+     "caps": [
+      "aud.sfx"
+     ],
+     "env": [
+      "FREESOUND_API_KEY"
+     ],
+     "status": "catalog"
+    },
+    "freesound:manual": {
+     "caps": [
+      "aud.sfx"
+     ],
+     "env": [],
+     "status": "manual",
+     "note": "没有 key 就手动下载 CC0，逐条核许可证"
+    }
+   }
+  },
+  "acestep": {
+   "name": "ACE-Step 1.5（本地开源音乐模型）",
+   "probe": null,
+   "docs": [
+    "https://github.com/ace-step/ACE-Step-1.5"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "acestep": {
+     "caps": [
+      "aud.music"
+     ],
+     "needs": "acestep",
+     "status": "local",
+     "subcaps": {
+      "aud.music": [
+       "whole",
+       "controllable"
+      ]
+     },
+     "note": "分段配乐首选（可控来源：BPM/调/拍号/分段）。gen.py 不经手，agent 直接按它的 README 跑；没法按秒控结构，先固定 BPM 和小节数；--outdir 写绝对路径",
+     "install": "git clone https://github.com/ace-step/ACE-Step-1.5（放执行机，路径写进配置 paths.acestep）"
+    }
+   }
+  },
+  "comfyui": {
+   "name": "ComfyUI（本地工作流）",
+   "probe": {
+    "method": "GET",
+    "url": "http://127.0.0.1:8188/system_stats",
+    "auth": "none",
+    "ok": "HTTP 200 返回 system 信息",
+    "local_only": true,
+    "doc": "https://docs.comfy.org/development/comfyui-server/comms_routes",
+    "url_check": "verified"
+   },
+   "docs": [
+    "https://docs.comfy.org/development/comfyui-server/comms_routes"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "comfyui": {
+     "caps": [
+      "img.gen",
+      "img.ref",
+      "vid.i2v"
+     ],
+     "needs": "comfyui",
+     "status": "catalog",
+     "subcaps": {
+      "vid.i2v": [
+       "draft"
+      ]
+     },
+     "note": "要先写工作流适配器",
+     "install": "装 ComfyUI 并在 127.0.0.1:8188 跑起来（https://docs.comfy.org），再写工作流适配器"
+    }
+   }
+  },
+  "whisper": {
+   "name": "本地 Whisper（mlx-whisper large-v3-turbo + silero-vad 人声门，scripts/asr.py）",
+   "probe": null,
+   "docs": [
+    "https://github.com/ml-explore/mlx-examples/tree/main/whisper",
+    "https://github.com/snakers4/silero-vad",
+    "https://www.modelscope.cn/models/mlx-community/whisper-large-v3-turbo"
+   ],
+   "url_check": "verified",
+   "adapters": {
+    "whisper": {
+     "caps": [
+      "asr"
+     ],
+     "needs": "whisper",
+     "status": "tested",
+     "model": "mlx-community/whisper-large-v3-turbo",
+     "note": "refscan 在本机转写 16k 单声道音轨，使用 VAD 和置信度过滤误识别。",
+     "install": "Apple Silicon 执行机上：mkdir -p ~/models/whisper-large-v3-turbo，从 ModelScope 下 config.json 和 weights.safetensors（https://www.modelscope.cn/models/mlx-community/whisper-large-v3-turbo/resolve/master/<文件名>；HF 直连在国内常卡），依赖由 uv run --script asr.py 自动装"
+    }
+   }
+  },
+  "macos-say": {
+   "name": "系统 TTS（macOS say）",
+   "probe": null,
+   "docs": [],
+   "url_check": "n/a",
+   "adapters": {
+    "say": {
+     "caps": [
+      "aud.tts"
+     ],
+     "needs": "say",
+     "status": "local",
+     "subcaps": {
+      "aud.tts": []
+     },
+     "note": "只够草稿对时长"
+    }
+   }
+  }
+ }
+}

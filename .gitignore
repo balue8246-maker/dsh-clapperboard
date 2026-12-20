@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+dist/
+.DS_Store
+__pycache__/
+*.pyc
+.env*
+examples/whale/out/
+examples/whale/runs/

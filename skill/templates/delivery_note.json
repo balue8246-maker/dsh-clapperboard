@@ -1,0 +1,48 @@
+{
+  "say": "重排了航线图上的地名，另做了一版短开场",
+  "changed": [
+    {
+      "shots": ["s02", "s03"],
+      "say": "河道两岸的地名现在都能看清"
+    },
+    {
+      "shots": ["s01"],
+      "say": "纸船出发的画面可以保留三秒，也可以缩到两秒"
+    }
+  ],
+  "open": [
+    {
+      "shots": ["s04"],
+      "say": "桥下的水声还没录好，暂时只用了配乐"
+    },
+    {
+      "shots": [],
+      "say": "请确认片尾的音乐是否需要渐弱"
+    }
+  ],
+  "decide": [
+    {
+      "id": "d1",
+      "q": "开头用哪一种",
+      "options": [
+        {"label": "原来的快慢", "shot": "s01", "version": "v04"},
+        {"label": "收紧一点", "shot": "s01b", "version": "v04"}
+      ],
+      "assume": 1
+    },
+    {
+      "id": "d2",
+      "q": "最后那行粗标题要不要压暗",
+      "options": [
+        {"label": "压暗", "image": "/绝对路径/preview-dark.jpg"},
+        {"label": "不压暗", "image": "/绝对路径/preview-light.jpg"}
+      ],
+      "assume": 0
+    }
+  ],
+  "answers": [
+    {"note": "demo-note-1", "verdict": "fixed", "text": "已把地名移到岸边留白处", "shots": ["s02"]},
+    {"note": "demo-note-2", "verdict": "not_fixed", "text": "保留了蓝色标题，和水面倒影的颜色一致", "shots": ["s05"]},
+    {"note": "demo-note-3", "verdict": "shot_removed", "text": "删掉了重复的桥洞特写"}
+  ]
+}
