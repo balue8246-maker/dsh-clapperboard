@@ -374,6 +374,10 @@ export function createStore({
           if (typeof key === 'string' && /^[a-f0-9-]{36}$/.test(key)) {
             await copyTreeIfExists(join(filmDir(sourceId), 'series', key), join(tempDir, 'series', key))
           }
+          if(latest.voice && /^[a-f0-9-]{36}$/.test(latest.voiceKey)){
+            const {copyPlan}=await import('../skill/scripts/cuecut/plan.mjs')
+            await copyPlan(filmDir(sourceId),tempDir,latest.voiceKey)
+          }
         }
       }
       return { tempDir, label }

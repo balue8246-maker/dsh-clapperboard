@@ -7,6 +7,15 @@ import { studyPlan, studyGrid } from './study-plan.js'
 
 const fail=error=>({error})
 const pathFor=(store,id)=>join(store.filmDir(id),'reference.json')
+// Keep at most two recently imported clips in memory for an explicit voice
+// study. Never write the reference to the film, cache or reusable asset library.
+const recent=new Map()
+export function studyBytes(study){return recent.get(study.id)?.bytes}
+function remember(id,bytes){
+  while(recent.size>=2){const key=recent.keys().next().value;clearTimeout(recent.get(key).timer);recent.delete(key)}
+  const timer=setTimeout(()=>recent.delete(id),600000);timer.unref?.()
+  recent.set(id,{bytes,timer})
+}
 const text=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1f\x7f]+/g,' ').trim().slice(0,n):''
 const caption=s=>text(s,400).replace(/https?:\/\/\S+/gi,'').trim()
 export async function currentStudy(store,id){
@@ -38,6 +47,7 @@ export async function importStudy(store,hub,id,expected,source,extract){
       const live=await store.getFilm(id)
       if(!live||live.state==='archived'||((await currentStudy(store,id))?.rev??'')!==expected)return fail('stale')
       await store.atomicWrite(pathFor(store,id),JSON.stringify(study))
+      remember(study.id,input.bytes)
       return {study}
     })
   })

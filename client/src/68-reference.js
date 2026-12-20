@@ -20,6 +20,7 @@
       const video=useRef(),secret=useRef(),root=useRef(),flight=useRef(false)
       const study=data?.study,plan=study?.[mode],hub=data?.hub,rev=study?.rev||''
       const canMake=(!version||!!version.series)&&plan&&!plan.weak
+      const canVoice=plan?.beats?.length>=2&&plan.beats.length<=8
       function view(next){go(next);warn('');config(false);clear(false);look(null);fix(null)}
       useEffect(()=>{
         let live=true
@@ -72,6 +73,7 @@
         else close()
       }
       if(stage==='make')return h(SeriesStudio,{id,version,latest,close:()=>view('report'),ready,reference:{rev,plan,mode,frames:study.frames,duration:study.duration}})
+      if(stage==='voice')return h(VoiceStudio,{id,version,latest,close:()=>view('report'),ready,reference:{rev,plan,mode,frames:study.frames}})
       const main=(s,fn,disabled)=>btn(t(s),fn,'cb-local-make',{disabled:busy||!!disabled})
       const small=(s,fn,disabled=false)=>btn(t(s),fn,'cb-ref-action',{disabled:busy||disabled})
       const note=(s)=>span('cb-local-hint',t(s))
@@ -136,11 +138,9 @@
               div('cb-ref-observed',b.evidence),h('details',null,h('summary',null,t('拍法')),div('',b.why),div('cb-ref-change',b.adapt),
               b.heading&&div('cb-ref-observed',b.heading+' · '+b.detail))))),
           h('details',null,h('summary',null,t('全部取样')+' · '+study.frames.length),study.caption&&div('cb-ref-observed',study.caption),
-            div('cb-ref-all',study.frames.map(preview))),
-          version&&!version.series&&note('旧片可分析。试拍请用新片。'))),
-          controls(small('换参考',()=>view('source')),span('cb-grow'),
-            sid?(canMake?small:main)('交给导演',()=>{focus('');view('brief')}):(canMake?small:main)('找导演',()=>{close();connect?.()},!connect),
-            canMake&&main('试拍',()=>view('make'))))
+            div('cb-ref-all',study.frames.map(preview))))),
+          controls(sid?(canMake||canVoice?small:main)('交给导演',()=>{focus('');view('brief')}):(canMake||canVoice?small:main)('找导演',()=>{close();connect?.()},!connect),
+            span('cb-grow'),canMake&&(canVoice?small:main)('无声试拍',()=>view('make')),canVoice&&main('跟口播拍',()=>view('voice'))))
       }
       function briefing(){return group(
         focusPair&&div('cb-ref-observed',focusPair),
@@ -158,6 +158,7 @@
           if(!first||e.target===e.currentTarget||e.target===(e.shiftKey?first:last)){e.preventDefault();(e.shiftKey?last:first)?.focus()}
         }
       }},div(compact?'cb-ref-window cb-ref-form':'cb-ref-full',div('cb-line',tool(prev?'back':'close',prev?'返回':'关闭',back,{disabled:busy}),h('strong',null,t(pic&&pin!==null?'两帧对照':title)),span('cb-grow'),
+          stage==='report'&&!pic&&small('换参考',()=>view('source')),
           stage==='source'&&!keys&&tool('settings','链接设置',settings,{disabled:busy||!data})),
         pic?inspectFrames():
           stage==='loading'?note('正在读取…'):stage==='source'?source():stage==='brief'?briefing():report()))

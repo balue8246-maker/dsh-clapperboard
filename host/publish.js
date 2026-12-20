@@ -652,7 +652,7 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     const conflict = labelConflict(versions, label)
     if (conflict) return conflict
     if (local && (film.state === 'archived' || (versions.at(-1)?.label ?? null) !== local.head ||
-        versions.some(v => v.label === label) || !delivery.series || delivery.answers?.length ||
+        versions.some(v => v.label === label) || (!delivery.series && !local.voicePlan) || delivery.answers?.length ||
         (local.baseKey && versions.find(v => v.label === delivery.base)?.series?.key !== local.baseKey))) {
       return fail('stale', '片子已有变化，请看最新一版再做。')
     }
@@ -839,6 +839,7 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
         at: stamp,
         video: `media/${label}.mp4`,
         ...(series ? {series} : {}),
+        ...(local?.voicePlan ? {voice:true,voiceKey:local.voicePlan} : {}),
         ...(burnedProgress ? { burnedProgress: true } : {}),
         source,
         fps: shotsDoc.fps,

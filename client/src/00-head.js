@@ -188,6 +188,20 @@ window.__ModuleLoader__.load({
       ,'试三个开场':'Try three openings','开场 1 用上面的文案，后面的镜头不变。':'Opening 1 uses the text above. Later shots stay the same.','开场 {n}':'Opening {n}','请先解锁第 1 镜':'Unlock shot 1 first'
       ,'请补全开场 {n} 的标题和说明':'Add a headline and caption to opening {n}','开场 {n}：请检查节拍词':'Check the cue in opening {n}','开场 {n} 重复了，请换个说法':'Opening {n} repeats another. Try different wording.'
       ,'三版分别保存':'Each cut is saved separately','这次不做另两个开场':'The other two openings will be skipped','做三版':'Make three cuts','已保留前 {n} 版。其余未完成，可先复制文案。':'Kept {n} of 3 cuts. Copy the unfinished text before leaving.','查看成片':'View result'
+      ,'无声试拍':'Silent cut','跟口播拍':'Cut to speech','改口播和画面':'Edit voice & visuals','口播':'Speech','主画面':'Main shot','特写':'Close-up','提示音':'Cue sound'
+      ,'标题限一行，1–20 字':'Headline: one line, 1–20 characters','字幕限一行，1–54 字':'Caption: one line, 1–54 characters','节拍词限一行，1–24 字':'Cue: one line, 1–24 characters'
+      ,'请用字幕里的原词':'Choose exact words from the caption','请选择口播':'Choose a speech recording','请选择主画面':'Choose a main shot','字幕':'Caption','从字幕中选词':'Select in caption'
+      ,'口播画面':'From speech video','沿用这版':'Keep current','选填':'Optional','选择文件':'Choose file','换素材':'Replace file','移除素材':'Remove file','用口播画面':'Use speech video'
+      ,'字幕位置':'Caption position','上方':'Top','下方':'Bottom','口播语言':'Speech language','自动':'Auto','中文':'Chinese','英语':'English'
+      ,'已在本机识别参考原声，成片按新口播对齐。':'Reference speech recognized locally. The cut will follow your new recording.','参考只用了画面，成片按新口播对齐。':'Only the reference visuals were used. The cut will follow your recording.'
+      ,'每镜选一段口播，字幕填原话。节拍词在字幕里只写一次，口播里只说一次。':'Choose one recording per shot. Enter the spoken line as the caption. Use the cue exactly once in both.'
+      ,'文件格式 · 每个 ≤24 MiB':'File formats · 24 MiB max each','口播：WAV、MP3、M4A、MP4、MOV。配乐：WAV、MP3、M4A。主画面和特写：PNG、JPG、MP4、MOV。':'Speech: WAV, MP3, M4A, MP4, MOV. Music: WAV, MP3, M4A. Main shot and close-up: PNG, JPG, MP4, MOV.'
+      ,'处理中…':'Processing…','正在上传':'Uploading','正在对齐口播并制作…':'Aligning speech and rendering…','已做成新版':'Cut ready','节拍词在各段口播中的时间':'Cue times in each recording','未收到词时':'Timing unavailable'
+      ,'复用识别':'Speech reused','新识别':'Speech analyzed','复用画面':'Render reused','新渲染':'New render'
+      ,'请检查素材格式、字幕和节拍词。':'Check file types, captions and cues.','没有听到人声，请换一段清晰的口播。':'No speech detected. Choose a clearer recording.'
+      ,'没听到节拍词，请核对原话或换一段口播。':'Cue not found. Check the phrase or replace the recording.','听到多次节拍词，请选一段只说一次的原话。':'Cue repeated. Choose a phrase spoken only once.'
+      ,'本地语音模型不可用，请检查安装后重试。':'Local speech model unavailable. Check the installation and retry.','制作没成功，请检查素材和改片机后重试。':'Could not finish. Check the files and editing machine, then retry.'
+      ,'参考或版本已更新，请重新打开。':'Reference or version changed. Reopen to continue.','格式不支持或文件超过 24 MiB，请重新选择。':'Unsupported format or file over 24 MiB. Choose another file.'
     }
     const zh = {...Object.fromEntries(Object.keys(en).map(k=>[k,k])),panel:'Clapperboard'}
     const url = (path, params) => new URL('api/clapperboard.' + path + (params ? '?' + new URLSearchParams(params) : ''), document.baseURI).href

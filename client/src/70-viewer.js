@@ -54,7 +54,7 @@
         const next=versions.find(x=>x.label===output.label)
         if(!next)return
         switchTo(next.label);delivered(null)
-        showAlbum({label:next.label,index:Math.max(0,next.series.pages.findIndex(p=>p.id===output.page))})
+        if(next.series?.pages?.length)showAlbum({label:next.label,index:Math.max(0,next.series.pages.findIndex(p=>p.id===output.page))})
       },[versions,output])
       const [receipt,setReceipt]=useState(null)
       const tellAdded=n=>setReceipt({source:'clapperboard-note:'+n.id,stamp:performance.now(),label})
@@ -480,12 +480,15 @@
       // 「设为定稿」下面那句：跟着定稿那条现在真到哪了走（30-chat.js thingLive），条被删了就回到原来那句。
       const finalChip=sid?chipAt(sid,'final:'+id):null,finalAt=thingLive(sid,{source:finalChip?.r?.version===label?finalChip.source:finalTold&&finalTold.label===label?finalTold.source:''})
       const openStudy=()=>{stop();showNotes(false);setMenu(false);inspectRef(true)}
+      const editVoice=()=>{stop();showNotes(false);setMenu(false);inspectRef('voice')}
+      const made=(label,page)=>{inspectRef(false);delivered({label,page});refresh();refreshList()}
       const studyBlocked=!!lines.length||drawing||!!task||ct.on
       const stack=menu&&div('cb-pop cb-stack cb-versions',div('cb-line',h('b',null,t('这部片的每一版')),span('cb-grow'),tool('close','关闭',()=>setMenu(false))),
         div('cb-versions-list',versions.slice().reverse().map(item=>btn(group(h(Cover,{film,label:item.label}),
           div('cb-copy',h('b',null,nthFull(item)+' · '+stamp(item.at),finalTag(item)),words(item.say)),item.label===label&&icon('check')),
           ()=>switchTo(item.label),'cb-versionrow',{key:item.label}))),
         div('cb-versions-acts',
+          v.voice===true&&btn(group(icon('volume'),div('cb-copy',h('b',null,t('改口播和画面')))),editVoice,'cb-versions-act',{disabled:studyBlocked}),
           btn(group(icon('filmFile'),div('cb-copy',h('b',null,t('拆参考')))),openStudy,'cb-versions-act',{disabled:studyBlocked}),
           v.series?.pages?.length>0&&btn(group(icon('right'),div('cb-copy',h('b',null,t('看图文')+' · '+v.series.pages.length))),()=>{
             stop();setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
@@ -524,6 +527,7 @@
           canCompare&&btn(group(icon('compare'),t('和上一版比')),()=>{if(pk.on)pk.off();quit();split(!compareOn)},compareOn?'cb-on':'',{'data-tip':t('这一版和上一版并排着看'),disabled:!!lines.length}),
           !!here.length&&btn(group(icon('chat'),t('意见')),()=>{stop();setMenu(false);showNotes(!history)},history?'cb-on':'',{'aria-expanded':history,'data-tip':t('你在这一版上圈过、说过的')})),
           span('cb-grow'),!studyBlocked&&!pk.on&&!offer&&btn(t('拆参考'),openStudy,'cb-ref-open'),
+          v.voice===true&&!studyBlocked&&!pk.on&&!offer&&btn(t('改口播和画面'),editVoice,'cb-series-open'),
           v.series?.pages?.length>0&&!drawing&&!lines.length&&!task&&!ct.on&&btn(t('视频和图文'),()=>{
             stop();showNotes(false);setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
           },'cb-series-open'),undoPill),
@@ -583,7 +587,8 @@
           pk.wall),
         div('cb-desk',h(Strip,cutStrip(ct,{film:id,v,shots,captionOf:s=>textCaption(s,label,notes),current:shot,marks,ideas,lit,frame,size,seek,glance,disabled:!!lines.length,
           picked:pk.id,stamp:pk.stamp,pins:pk.pins,pick:pk.pick})),cutDeck(ct,transport)),stack,noteList,
-        studying&&h(ReferenceDesk,{id,sid,connect:showChat,version:v,latest:latest.label,close:()=>inspectRef(false),ready:(label,page)=>{inspectRef(false);delivered({label,page});refresh();refreshList()}}),
+        studying==='voice'&&v.voice===true&&h(VoiceStudio,{id,version:v,latest:latest.label,close:()=>inspectRef(false),ready:made}),
+        studying===true&&h(ReferenceDesk,{id,sid,connect:showChat,version:v,latest:latest.label,close:()=>inspectRef(false),ready:made}),
         album?.label===label&&album.studio&&h(SeriesStudio,{id,version:v,latest:latest.label,index:album.index,close:()=>showAlbum({...album,studio:false}),ready:(label,page)=>{delivered({label,page});refresh();refreshList()}}),
         album?.label===label&&!album.studio&&v.series?.pages?.[album.index]&&h(SeriesPages,{key:label+album.index,id,v,index:album.index,go:index=>showAlbum({label,index}),close:()=>showAlbum(null),studio:()=>showAlbum({...album,studio:true}),
           edit:sid&&shots.length?target=>{const s=shots.find(x=>x.id===target);if(!s)return;showAlbum(null);if(pk.on)pk.off();split(false);seek(Math.floor((s.start+s.end)/2))}:null}),

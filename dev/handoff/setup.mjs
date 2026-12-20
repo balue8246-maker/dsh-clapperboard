@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const release = '@VERSION@', expected = '@PACKAGE_HASH@'
-const upgradeFrom = new Set(['0.4.0-beta.2', '0.4.0-beta.3', '0.4.0-beta.3.1'])
+const upgradeFrom = new Set(['0.4.2', '0.4.0-beta.2', '0.4.0-beta.3', '0.4.0-beta.3.1'])
 const file = `dsh-clapperboard-${release}.tgz`
 const source = join(dirname(fileURLToPath(import.meta.url)), file)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -128,7 +128,7 @@ function verify(state) {
 function main([command='plan',flag,...names]) {
   if(command==='plan' && !flag)return probe()
   if(command==='stage' && flag==='--approved-upgrade' && !names.length){
-    need(probe().action==='ask-to-upgrade','仅支持从 0.4.0-beta.2、0.4.0-beta.3 或 0.4.0-beta.3.1 升级，不覆盖其他版本')
+    need(probe().action==='ask-to-upgrade',`仅支持从 ${[...upgradeFrom].join('、')} 升级，不覆盖其他版本`)
     return stage()
   }
   need(flag==='--approved' && (command==='tools'||!names.length),'尚未取得此项许可，未执行')

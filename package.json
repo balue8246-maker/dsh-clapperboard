@@ -1,6 +1,6 @@
 {
   "name": "dsh-clapperboard",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "license": "MIT",
   "repository": {"type":"git", "url":"git+https://github.com/balue8246-maker/dsh-clapperboard.git"},
   "homepage": "https://github.com/balue8246-maker/dsh-clapperboard",
@@ -36,6 +36,12 @@
     "docs/DETAIL.zh.md",
     "docs/INSTALL.md",
     "docs/preview.svg",
+    "!**/.venv",
+    "!**/.uv-cache",
+    "!**/models",
+    "!**/whisper-*",
+    "!**/*.safetensors",
+    "!**/*.npz",
     "!**/__pycache__",
     "!**/*.pyc",
     "!**/.DS_Store"

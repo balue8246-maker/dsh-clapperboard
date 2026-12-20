@@ -7,3 +7,4 @@ __pycache__/
 .env*
 examples/whale/out/
 examples/whale/runs/
+examples/radio/out/

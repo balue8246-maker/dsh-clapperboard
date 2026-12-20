@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises'
 import { seriesFile } from './series.js'
 import { seriesCopy, makeLocal } from './series-local.js'
 import { currentStudy, importStudy } from './study.js'
+import { storeVoiceAsset, draftVoice, makeVoice, readVoice, voiceError } from './voice.js'
 import {
   filmNew, filmSessionApiError, findSession, listSessions, provisionFilmSession,
   reserveFilmFolder, sanitizeFilmFolderName, sendDrafts, sessionTakenMessage,
@@ -332,6 +333,38 @@ export function createRouteHandlers({
       ? { 'content-disposition': `attachment; filename="${filmId}-${label}.mp4"` }
       : {}
     return fileResponse(store.mediaPath(filmId, label), 'video/mp4', request, extra)
+  })
+
+  for (const [name,handler] of Object.entries({asset:storeVoiceAsset,draft:draftVoice,make:makeVoice})) {
+    post('/api/clapperboard.voice.'+name,async request=>{
+      if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(400,'bad_body')
+      const limit=name==='asset'?32*1024*1024+512:128*1024
+      if(Number(request.headers.get('content-length'))>limit)return fail(413,'voice_invalid')
+      const reader=request.body?.getReader(),chunks=[]
+      if(!reader)return fail(400,'bad_body')
+      let total=0,body
+      try {
+        while(true){
+          const {done,value}=await reader.read()
+          if(done)break
+          total+=value.byteLength
+          if(total>limit){await reader.cancel();return fail(413,'voice_invalid')}
+          chunks.push(value)
+        }
+        body=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        if(!isId(body?.film))return fail(400,'bad_body')
+      }catch{return fail(400,'bad_body')}
+      try{
+        const result=await handler(store,body)
+        return json(result.error?errorStatus(result.error):200,result)
+      }catch(e){const result=voiceError(e);return json(errorStatus(result.error),result)}
+    })
+  }
+  get('/api/clapperboard.voice',async request=>{
+    const q=query(request),id=q.get('film')
+    const {version}=await findVersion(id,q.get('version'))
+    if(!version?.voice)return fail(404,'no_version')
+    try{return json(200,await readVoice(store,id,version))}catch{return fail(400,'voice_invalid')}
   })
 
   post('/api/clapperboard.series.make', async request => {
