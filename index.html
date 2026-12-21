@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Clapperboard 是 DeepSeek Harness 里的业余导演工作台。从一个念头开始，和 AI 导演一起排故事、挑镜头、看片、改片。这里有真实操作和 The Rig、120% Listening 的精彩片段。">
+<meta name="description" content="说不清的画面，指给 AI 看。Clapperboard 是给拍片爱好者做的 DeepSeek Harness 插件。看怎样选两张图试出画风、拖出想要的角度、圈住画面里要改的细节。">
 <meta property="og:image" content="https://balue8246-maker.github.io/dsh-clapperboard/rig.jpg">
 <title>Clapperboard · 放映室</title>
 <style>
@@ -23,7 +23,7 @@
      <button id="play" hidden aria-label="开始播放"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M25 20a2 2 0 0 1 3-1.6l19 12a2 2 0 0 1 0 3.2l-19 12a2 2 0 0 1-3-1.6z"/></svg></button>
    </div>
    <div class="line"><span id="by"></span><a id="direct" href="opus.mp4">打开原片 ↗</a></div>
-   <h1 aria-live="polite">从一墙便签到成片</h1><p id="synopsis"></p><p id="error" hidden>影片加载失败，请点「打开原片」重试。</p>
+   <h1 aria-live="polite">说不清的画面，指给 AI 看。</h1><p id="synopsis"></p><p id="error" hidden>影片加载失败，请点「打开原片」重试。</p>
    <div class="cue-list" aria-label="跳到工作台操作"></div>
  </div>
  <aside aria-label="选片"></aside>
@@ -32,9 +32,9 @@
 <script>
 const groups=[
  ['走进工作台',[
-  ['opus','从一墙便签到成片','Opus · 00:43','在 DeepSeek Harness 里和 AI 导演一起拍片。你来排故事、挑镜头、定节奏。看到哪里不对，暂停，圈起来，告诉导演怎么改。'],
-  ['ds','桌上的故事卡','DS · 00:42','先把卡片摆成故事，再把片子剪成想要的节奏。看看同一镜怎么换顺序、改时长，再试一个新角度。'],
-  ['kimi','这一镜，再来一次','Kimi · 00:42','从画面上的红圈开始，换一张小样，改一句字幕。最后，打板开拍。']]],
+  ['opus','说不清的画面，指给 AI 看。','Opus · 00:43','「这里再亮一点。」隔着输入框，AI 怎么知道「这里」是哪儿？看片时暂停，圈一下桌上的信。按下发送，AI 导演就能对着这一帧，看你指的是哪里。'],
+  ['ds','桌上的故事卡','DS · 00:42','你想让观众先看到什么？把那张卡拖到最前面。想让这一眼再短一点？拉一下胶片边缘，放给自己看。'],
+  ['kimi','这一镜，再来一次','Kimi · 00:42','有时候，说不上来画风叫什么，几张图放在一起却一眼就能挑中。跟着画面上的红圈，看一张小样、一句字幕怎样改掉这一镜。']]],
  ['作品节选',[
   ['rig','The Rig','DuoSH · 00:13','从深夜的书桌钻进竹筒，另一头是座森林。先让探险家出场，等镜头拉远，才知道她面对的手机有多大。'],
   ['listen','120% Listening','人群里的光 · 00:05','先看手里那盏灯，再跟着青线穿过人群。回到第一支介绍片的第 16 秒，看看同一画面换成铅笔稿是什么样。']]]
