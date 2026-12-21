@@ -1,64 +1,103 @@
-# Clapperboard · 业余导演工作台
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/"><img width="100%" src="docs/films/banner.gif" alt="Clapperboard · 业余导演工作台，点击进入放映室"></a>
 
-**说到「尾巴」时，给一个特写。** 在 DeepSeek Harness 里拆一条参考片，换成自己的口播和画面。换了语速，字幕、特写和提示音也跟着走。
+<p align="center"><strong>你来讲故事，和 AI 导演一起把它拍出来。</strong></p>
 
-[下载 0.4.3 · Mac](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/Clapperboard-0.4.3-DSH.zip) · [安装与升级](docs/INSTALL.md) · [可重跑的有声工程](examples/radio) · [English](#english)
+Clapperboard 是 [DeepSeek Harness](https://www.deepseek.com/harness/) 里的业余导演工作台。哪怕你只想好了一个画面，也能从这里开始。和导演聊想法，把故事排成分镜，挑喜欢的拍法。等第一版出来，直接在片子上动手改。
 
-## 0.4.3 · 跟口播拍
+<p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/"><strong>▶ 看 43 秒介绍片</strong></a>　 ·　 <a href="https://github.com/balue8246-maker/dsh-clapperboard/releases/latest">下载 Mac 版</a>　 ·　 <a href="docs/INSTALL.md">安装说明</a>　 ·　 <a href="#english">English</a></p>
 
-![口播中的尾巴、金色、晚安三个短语触发画面变化](examples/radio/overview.png)
+[![真实工作台。左边圈出桌上的信，下面是可以拖动的胶片，右边的导演会话带上了这一帧和「这封信再亮一点」](docs/films/scene.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#note)
 
-[有声参考](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/reference.mp4) · [第一版](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/voice.mp4) · [放慢第一句](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/slow.mp4) · [只改首镜标题](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/title.mp4)
+**「这封信再亮一点。」** 看片时按暂停，在画面上圈一下。右边的导演会话就带上了这一帧、这个圈和你的原话。等新版回来，点「和上一版比」，就知道这一处改得怎么样。
 
-从「拆参考」点 **跟口播拍**。本机根据镜头变化和原声提出拍法。每镜选自己的口播、主画面和可选特写，输入字幕，选一个只说一次的词。语音识别只定位词时，字幕用你写的原文。选做提示音和背景音乐。可以直接用出镜视频里的声音和画面。
+## 放映室
 
-示例用 eSpeak NG 合成普通话做对照。第一句慢下来后，「尾巴」的识别起点从 1.22 秒移到 1.66 秒。对应画面从第 29 帧移到第 40 帧（24 fps，首帧为 0）。后两镜直接复用。第三版改标题，无需再跑语音识别。**每镜一个词窗**，未识别、重复或无法分清边界的词需要重选。未对齐的台词和同音字仍需核对。
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#rig"><img width="49%" src="docs/films/rig.gif" alt="播放 The Rig 片段，探险家在竹筒里找到绳子"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#listen"><img width="49%" src="docs/films/listen.gif" alt="播放 120% Listening 片段，一盏盏青色的灯在人群中亮起"></a>
 
-此路线需 Apple Silicon、FFmpeg、uv、Python 依赖及本机 MLX Whisper 权重，见[准备说明](docs/INSTALL.md)。插件不代购服务、不自动下载模型。没有模型时可用下面的无声路线。
+[**▶ The Rig**](https://balue8246-maker.github.io/dsh-clapperboard/#rig)　深夜的书桌上，镜头钻进一个圆孔，另一头竟是整座森林。等探险家拉出绳子，镜头才慢慢揭开手机有多大。
 
-## 无声图版 · 同一条片试三个开场
+[**▶ 120% Listening**](https://balue8246-maker.github.io/dsh-clapperboard/#listen)　怎样拍出「被听见」的感觉？把每个人的声音画成一盏灯，再让光从一个人传到另一个人。
 
-![左边是橘子参考片，右边是小鲸灯的三个开场。第 2 秒后收回同一条故事线。](examples/whale/preview.gif)
+这两段选自我们用 Clapperboard 回看和改片的作品。下面就拿人群里的灯试一次画风。
 
-**橘子里藏着一只小鸡。换成一盏鲸鱼灯，怎么保留揭晓前的悬念？**
+## 一部片子，怎么一起拍？
 
-| 六秒短片 | 开场 | 第一个节拍词 |
-| :--- | :--- | :--- |
-| [参考片](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.2/reference.mp4) | 这颗橘子会叫？ | 原创三镜，在 2 秒和 4 秒切开 |
-| [A · 猜东西](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.2/v01.mp4) | 小鲸鱼钓到了什么？ | 1.29 秒，最后说出「星星」 |
-| [B · 找开关](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.2/v02.mp4) | 开关藏在哪儿？ | 0.00 秒，先指向「尾巴」 |
-| [C · 讲故事](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.2/v03.mp4) | 谁偷走了晚安？ | 0.75 秒，让人注意「系在」这个动作 |
+### 先把故事排出来
 
-画面来自随仓附的[原创插画程序](examples/whale/draw.py)。插件在本机分析参考，按相同的三段节奏，用[新文案](examples/whale/copy.json)和三张新图生成三条 **1080 × 1920、24 fps** 无声短片及配套图文。后两镜相同，方便只比较开场。没有调用生成模型，也没把原片画面剪进新片。
+说说你想让观众看到什么。导演把想法拆成故事卡，你可以把结尾拖到开头，看看先揭晓谜底会不会更有意思。手里已有参考片，也可以拆开看它怎么起头、在哪儿切镜，再换成自己的素材试拍。
 
-## 先拍一版
+[看故事卡怎么拖动](https://balue8246-maker.github.io/dsh-clapperboard/#story)
 
-1. 需要 Mac、[DeepSeek Harness](https://www.deepseek.com/harness/) 和网络。把[完整安装包](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/Clapperboard-0.4.3-DSH.zip)拖进 DSH，说「帮我安装」。之前装过 0.4.2、Beta 2、3 或 3.1，先保存草稿、备份工作区，改说「帮我升级」，不用先卸载。核对来源，确认后才安装。无声图版需要 Chrome、FFmpeg 和 Node.js 22+，详见[依赖说明](docs/INSTALL.md)。
-2. 左栏 **Clapperboard → 新片 → 拆参考试拍**。选一条自己有权使用的本地视频，查看分段，再为各镜换图、填标题和说明。没有参考也可以选「一张图做短片」。
-3. 选中说明里只出现一次的词，点 **设为节拍词**。字幕逐步出现，到这个词时整句揭示，图片同步放大。换词或改前文，时机跟着变。它按文字、标点和镜头长度估算，**不做语音识别**。
-4. 打开 **试三个开场**，再写两套首镜文案。已有的 A 版不用重做，B、C 分别从 A 分支。后续镜头和锁定内容保留，各自导出完整影片。用版本菜单回看；想细改就暂停，圈住那一帧给导演留句话。
+### 同一个镜头，先试几种拍法
 
-## 什么会离开电脑？
+[![小样墙。选中人群里亮灯的一镜，对照墨绘、铅笔、旧照、浓彩四种画风](docs/films/wall.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#style)
 
-- **本地试拍**不需要生成密钥。在运行 DSH 的 Mac 上处理。工程和批注保存在 DSH 数据目录与 `~/Clapperboard/`。有声工程还会保存所选录音、图片、视频、识别结果和镜头缓存，卸载插件不自动清除。最近两条参考片在内存里最多保留 10 分钟，过期后仍能看取样，重新导入才能再听原声。初装需下载依赖，首次「换个角度」可能下载深度模型。
-- **导演与云服务**是可选的。把内容发给导演会交给所选对话模型；生成素材、通过 TikHub 读取支持的公开链接可能把相应内容发送到服务商并计费。只在设置界面配置自己的密钥，别贴进对话或提交到仓库。
+选中胶片上的一格，墨绘、铅笔、旧照、浓彩就能放在一起看。喜欢的先收藏。你还可以试色调、声音和时间，或拖动白模给导演看想要的机位。
+
+[看人群变成铅笔稿](https://balue8246-maker.github.io/dsh-clapperboard/#style) · [看怎么换机位](https://balue8246-maker.github.io/dsh-clapperboard/#camera)
+
+### 细节自己改，想重拍的地方圈给导演
+
+<p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/#note"><img width="560" src="docs/films/circle.gif" alt="操作实录，在桌面上画圈并写下修改意见"></a></p>
+
+- **节奏不对**，拖动胶片换顺序，拉住镜头边缘剪短一点。[看剪辑实录](https://balue8246-maker.github.io/dsh-clapperboard/#edit)
+- **一句话太长**，点画面上的字幕，直接换成更短的说法。[看改字实录](https://balue8246-maker.github.io/dsh-clapperboard/#words)
+- **想让特写跟着口播走**，选一个只说一次的词。说到它时，字幕亮起，特写和提示音跟上。换了录音，按新语速重新对齐。
+
+同一部片的各个版本都留在片库里。对照新旧两版，看看圈过的地方，选中喜欢的一版设为定稿。
+
+## 让三位 AI 导演各拍一支 Clapperboard 介绍片
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#opus"><img width="32%" src="docs/films/opus.jpg" alt="Opus · 从一墙便签到成片"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#ds"><img width="32%" src="docs/films/ds.jpg" alt="DS · 桌上的故事卡"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#kimi"><img width="32%" src="docs/films/kimi.jpg" alt="Kimi · 这一镜，再来一次"></a>
+
+[Opus · 从一墙便签到成片](https://balue8246-maker.github.io/dsh-clapperboard/#opus)　 ·　 [DS · 桌上的故事卡](https://balue8246-maker.github.io/dsh-clapperboard/#ds)　 ·　 [Kimi · 这一镜，再来一次](https://balue8246-maker.github.io/dsh-clapperboard/#kimi)
+
+## 在 Mac 上拍第一版
+
+1. 把 [Clapperboard 安装包](https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.4.3/Clapperboard-0.4.3-DSH.zip) 整包拖进 DeepSeek Harness，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
+2. 在左栏打开 **Clapperboard → 新片**。可以新建导演会话说出想法，也可以选 **一张图做短片** 或 **拆参考试拍**。
+3. 从一句话开始试试。「我想拍一支 30 秒的短片。深夜，有人收到一封明天寄来的信。先给我看两种开场。」
+
+[安装、依赖与升级](docs/INSTALL.md) · [本地无声试拍工程](examples/whale) · [口播对齐工程](examples/radio) · [版本记录](https://github.com/balue8246-maker/dsh-clapperboard/releases)
+
+<details>
+<summary>本地制作、隐私和费用</summary>
+
+本地试拍无需生成密钥。无声图版需要 Chrome、FFmpeg 和 Node.js 22+。跟口播拍还需要 Apple Silicon、本机 MLX Whisper 权重、uv 和 Python 依赖。每镜可选一个短语，识别不清或多次出现时需要重选。字幕用你输入的原文。
+
+工程和批注保存在运行 DSH 的 Mac 的数据目录和 `~/Clapperboard/`。有声工程还保存素材、识别结果和镜头缓存，卸载插件不会自动清除。最近两条参考片在内存里最多保留 10 分钟，过期后可看取样，重新导入才能再听原声。
+
+初装需要联网下载依赖，首次「换个角度」可能下载深度模型。插件不会自动下载 Whisper 权重。把内容发给导演会交给所选对话模型。生成素材、通过 TikHub 读取支持的公开链接可能将相应内容发送给服务商并计费。仅使用有权使用的素材。密钥只在设置中填写。
+
+</details>
 
 ## English
 
-Clapperboard is a shot-by-shot review and editing board for DeepSeek Harness on macOS. Study a local clip, try three openings using your own stills, then compare versions and leave frame-specific notes. The silent example above uses text-weighted timing, not speech alignment. Each version is rendered independently. Model generation is optional; third-party services may receive content and charge for use.
+**Clapperboard is a filmmaking workspace for DeepSeek Harness on macOS.** Start with a scene you can picture. Plan the story with an AI director, arrange story cards, try different looks, and cut shots on the filmstrip. Pause the film, circle a detail, and say what to change. The director gets the frame and your note together. Compare the new cut with the old one and pick the version to keep.
 
-The optional spoken workflow uses on-device MLX Whisper to locate one phrase per shot, synchronize a cutaway, a caption accent and an audio cue, and reuse unchanged shots. See [the reproducible example](examples/radio). Download the **DSH ZIP** from [Releases](https://github.com/balue8246-maker/dsh-clapperboard/releases/tag/v0.4.3), drop it into DSH, ask to install or upgrade, and review its plan. For the package manager, use the prebuilt `.tgz` from the same release. The npm publication guard (`private: true`) does not prevent local installs. For development:
+[Watch the demo](https://balue8246-maker.github.io/dsh-clapperboard/) · [The Rig](https://balue8246-maker.github.io/dsh-clapperboard/#rig) · [120% Listening](https://balue8246-maker.github.io/dsh-clapperboard/#listen) · [Download for Mac](https://github.com/balue8246-maker/dsh-clapperboard/releases/latest)
+
+Drop the DSH ZIP into DeepSeek Harness, ask to install or upgrade, and review its plan. The optional voice workflow uses MLX Whisper on Apple Silicon. External services may receive content and charge for use.
+
+<details>
+<summary>Development</summary>
+
+Use the prebuilt `.tgz` for the package manager. The npm publication guard (`private: true`) allows local installs.
 
 ```sh
 node dev/build-client.mjs --check
 node --test test/*.test.js
-# With Popost 4.6.31, Chrome, FFmpeg and the example dependencies installed:
+# With Popost 4.6.31, Chrome, FFmpeg and the example dependencies installed
 python3 examples/whale/draw.py
 node examples/whale/replay.mjs
 ```
 
+</details>
+
 ## License & credits
 
 Clapperboard’s original code and example artwork: [MIT](LICENSE). See [NOTICE](NOTICE) for credits. [Hypit](https://github.com/hypit-ai/hypit) inspired the word-cue and reusable edit ideas. This implementation does not use Hypit or read SVML.
+
+The three introductory films combine recordings of earlier builds with AI-generated scenes and music. The [animated wordmark](https://balue8246-maker.github.io/dsh-clapperboard/wordmark.gif) appears in the opening banner. The two film excerpts are presented for viewing. No rights to redistribute those films are granted here.
 
 [Popost 4.6.31](https://unpkg.com/popost@4.6.31/LICENSE) © 2026 CLIPCAT AI LTD is a separate npm dependency, **not distributed inside our archives**. Its additional terms apply independently of MIT. External hosting (even free) and commercial distribution of Popost or derivatives require separate written permission. Check rights to your inputs and any model or service terms separately.
