@@ -2,14 +2,15 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Clapperboard 业余导演工作台。三支介绍片，三个开场，还有说慢一句就跟着改的鲸鱼灯特写。">
-<meta property="og:image" content="https://balue8246-maker.github.io/dsh-clapperboard/opus.jpg">
+<meta name="description" content="Clapperboard 是 DeepSeek Harness 里的业余导演工作台。从一个念头开始，和 AI 导演一起排故事、挑镜头、看片、改片。这里有真实操作和 The Rig、120% Listening 的精彩片段。">
+<meta property="og:image" content="https://balue8246-maker.github.io/dsh-clapperboard/rig.jpg">
 <title>Clapperboard · 放映室</title>
 <style>
 *{box-sizing:border-box}html{color-scheme:dark;background:#111113;color:#f6f4ef;font:16px/1.55 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}body{margin:0 auto;max-width:1330px;padding:0 clamp(20px,4vw,58px) 28px}a{color:inherit;text-decoration:none}a:hover{color:white;text-decoration:underline}header,nav,.line,footer{display:flex;align-items:center;gap:20px;justify-content:space-between}header{height:84px}nav,footer,.line{font-size:14px;color:#bebbb6}.mark{display:inline-flex;align-items:center;gap:10px;font-weight:690;font-size:19px;letter-spacing:-.4px}.mark svg{width:28px;fill:currentColor}.get{border-radius:30px;background:#f6f4ef;padding:8px 18px;color:#171717;font-weight:600}.get:hover{color:#151515;background:white;text-decoration:none}main{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:clamp(26px,3.8vw,58px)}.screen{position:sticky;top:24px;align-self:start;min-width:0}.stage{background:#060607;isolation:isolate;position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;overflow:hidden;border-radius:12px}.stage>video{width:100%;height:100%;position:absolute;object-fit:contain}.stage.tall{aspect-ratio:unset;height:clamp(455px,66vh,790px)}.stage.tall:before{content:'';background:var(--still) no-repeat center/cover;filter:blur(45px);opacity:.35;position:absolute;inset:-15%}#play{border:none;padding:0;position:absolute;inset:0;width:100%;cursor:pointer;display:grid;place-content:center;background:transparent}#play[hidden]{display:none}#play svg{width:68px;border-radius:50%;background:#14131488;backdrop-filter:blur(14px);box-shadow:0 0 0 1px #ffffff50;fill:#fff;transition:transform .15s}#play:hover svg{transform:scale(1.06)}#play:active svg{transform:scale(.96)}.line{margin:23px 0 5px}#by{color:#edca8d;font-weight:560}h1{font-size:clamp(26px,3vw,38px);line-height:1.32;letter-spacing:-.025em;margin:0}p{color:#bebbb6;margin:12px 0 0;max-width:36em;line-height:1.75}h2{font-size:15px;margin:0 0 16px;font-weight:600}section+section{margin-top:24px;border-top:1px solid #303034;padding-top:22px}aside a{display:flex;align-items:center;gap:14px;margin:0 0 14px;line-height:1.45;font-size:15px;font-weight:550}aside img{display:block;width:106px;aspect-ratio:16/9;flex-shrink:0;object-fit:cover;border-radius:6px;background:#242426}aside small{font-size:12px;color:#aaa9a6;display:block;font-weight:400;font-variant-numeric:tabular-nums;margin-top:4px}aside a:hover{text-decoration:none}aside a:hover img{filter:brightness(1.15)}[aria-current]{color:#f8ce88}[aria-current] img{outline:2px solid #edca8d;outline-offset:2px}footer{padding-top:24px;margin-top:38px;border-top:1px solid #303034;flex-wrap:wrap}footer a{text-decoration:underline}#error{color:#ffbd9e}
 @media(max-width:930px){main{grid-template-columns:minmax(0,1fr) 226px;gap:20px}aside img{width:78px}aside a{font-size:14px;gap:10px}}
 @media(max-width:740px){header{height:68px}.mark{font-size:17px;gap:6px}.mark svg{width:24px}nav{gap:12px;font-size:13px}.get{padding:7px 13px}main{display:block}.screen{position:static;margin-bottom:32px}.stage.tall{height:min(62svh,134vw)}#play svg{width:52px}.line{margin-top:16px}aside{margin-top:25px}aside img{width:112px}aside a{gap:16px;font-size:16px}aside small{font-size:13px}h2{font-size:17px}p{font-size:15px}footer{gap:10px}}
 @media(max-width:374px){nav a:first-child{display:none}}
+.cue-list{display:flex;flex-wrap:wrap;gap:8px 14px;margin:18px 0 0}.cue-list a{font-size:14px;color:#efcf99;border-bottom:1px solid #efcf9955;padding:5px 0}.cue-list a:hover{border-color:currentColor;text-decoration:none}.cue-list[hidden]{display:none}
 </style>
 <header>
  <a class="mark" href="https://github.com/balue8246-maker/dsh-clapperboard"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M2 12h28v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3zm5 5v7h18v-7zM1 6l7-1.3-2 5.5-4.2.8zM12 4l7-1.3-2 5.5-7 1.3zM23 2l5-1 1 5-8 1.5z"/></svg>Clapperboard</a>
@@ -18,32 +19,25 @@
 <main>
  <div class="screen">
    <div class="stage">
-     <video playsinline controls preload="none" poster="opus.jpg" src="opus.mp4" aria-label="播放影片"></video>
+     <video playsinline controls preload="none" poster="direct.jpg" src="opus.mp4" aria-label="播放影片"></video>
      <button id="play" hidden aria-label="开始播放"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M25 20a2 2 0 0 1 3-1.6l19 12a2 2 0 0 1 0 3.2l-19 12a2 2 0 0 1-3-1.6z"/></svg></button>
    </div>
    <div class="line"><span id="by"></span><a id="direct" href="opus.mp4">打开原片 ↗</a></div>
    <h1 aria-live="polite">从一墙便签到成片</h1><p id="synopsis"></p><p id="error" hidden>影片加载失败，请点「打开原片」重试。</p>
+   <div class="cue-list" aria-label="跳到工作台操作"></div>
  </div>
  <aside aria-label="选片"></aside>
 </main>
-<footer><span>Clapperboard · DeepSeek Harness 里的业余导演工作台</span><a href="https://github.com/balue8246-maker/dsh-clapperboard/tree/main/examples/radio">复拍鲸灯短片</a></footer>
+<footer><span>Clapperboard · DeepSeek Harness 里的业余导演工作台</span><a href="https://github.com/balue8246-maker/dsh-clapperboard/blob/main/docs/INSTALL.md">安装与上手</a></footer>
 <script>
 const groups=[
- ['三支介绍片',[
-  ['opus','从一墙便签到成片','Opus · 00:43','深夜，桌上摊着没画完的分镜。把故事卡排好，挑一个画风，再让导演看看画面里圈出的地方。'],
+ ['走进工作台',[
+  ['opus','从一墙便签到成片','Opus · 00:43','在 DeepSeek Harness 里和 AI 导演一起拍片。你来排故事、挑镜头、定节奏。看到哪里不对，暂停，圈起来，告诉导演怎么改。'],
   ['ds','桌上的故事卡','DS · 00:42','先把卡片摆成故事，再把片子剪成想要的节奏。看看同一镜怎么换顺序、改时长，再试一个新角度。'],
   ['kimi','这一镜，再来一次','Kimi · 00:42','从画面上的红圈开始，换一张小样，改一句字幕。最后，打板开拍。']]],
- ['鲸鱼灯 · 跟口播拍',[
-  ['reference','橘子里的秘密','有声参考 · 00:10','先听橘子里的声音，再看谜底。把三段拍法用在另一件东西上，故事会怎么变？'],
-  ['voice','尾巴上藏着什么？','第一版 · 00:13','留意第一句里的「尾巴」。1.22 秒，节拍词亮起，特写和提示音一起出现。示例口播由 eSpeak NG 合成。'],
-  ['slow','把第一句说慢点','改语速 · 00:15','同一句话，这回到 1.66 秒才说出「尾巴」。特写跟着晚了 11 帧。第二、三镜沿用原版。'],
-  ['title','是谁藏起了星星？','改标题 · 00:15','沿用慢版的声音，只改第一镜标题。后两镜画面不变，三段录音也不用重新识别。']]],
- ['鲸鱼灯 · 试三个开场',[
-  ['preview','并排看四条片','无声对照 · 00:06','左边是参考片，右边是鲸鱼灯的三个开场。只看前两秒，你会留下哪一版？'],
-  ['orange','这颗橘子会叫？','无声参考 · 00:06','贴近，听到叫声，最后才看见藏在里面的东西。'],
-  ['v01','小鲸鱼钓到了什么？','A · 猜东西 · 00:06','先跟着小鲸鱼看向尾巴，最后才说出「星星」。'],
-  ['v02','开关藏在哪儿？','B · 找开关 · 00:06','一开场就给线索，把目光引到尾巴底下。'],
-  ['v03','谁偷走了晚安？','C · 讲故事 · 00:06','用睡前故事开头，让观众留意「系在」这个动作。']]]
+ ['作品节选',[
+  ['rig','The Rig','DuoSH · 00:13','从深夜的书桌钻进竹筒，另一头是座森林。先让探险家出场，等镜头拉远，才知道她面对的手机有多大。'],
+  ['listen','120% Listening','人群里的光 · 00:05','先看手里那盏灯，再跟着青线穿过人群。回到第一支介绍片的第 16 秒，看看同一画面换成铅笔稿是什么样。']]]
 ];
 const $=s=>document.querySelector(s),video=$('video'),play=$('#play'),index=new Map();
 for(const [label,films] of groups){
@@ -65,12 +59,23 @@ function select(id){
  const {a,name,meta,desc,label}=index.get(id);
  $('a[aria-current]')?.removeAttribute('aria-current');a.setAttribute('aria-current','true');
  document.title=name+' · Clapperboard';$('h1').textContent=name;$('#by').textContent=meta;$('#synopsis').textContent=desc;
- $('.stage').style.setProperty('--still',`url(${id}.jpg)`);$('.stage').classList.toggle('tall',label!=='三支介绍片'&&id!=='preview');
+ $('.cue-list').hidden=id!=='opus'&&id!=='listen';
  $('#direct').href=id+'.mp4';$('#error').hidden=true;
- video.pause();video.controls=false;video.setAttribute('aria-label',name);video.poster=id+'.jpg';video.src=id+'.mp4';play.hidden=false;
+ video.pause();video.controls=false;video.setAttribute('aria-label',name);video.poster=id==='opus'?'direct.jpg':id+'.jpg';video.src=id+'.mp4';play.hidden=false;
 }
 function start(){play.hidden=true;video.controls=true;video.play().catch(e=>{if(e.name!=='AbortError')video.controls=true});}
 video.addEventListener('error',()=>{$('#error').hidden=false});play.addEventListener('click',start);
-const route=()=>select(location.hash.slice(1));window.addEventListener('hashchange',route);route();
+const chapters={story:['排故事',6.9],note:['圈画面',9.9],style:['挑画风',16.4],edit:['剪镜头',20.5],words:['改字幕',25.7],camera:['换机位',30]};
+function route(){
+ const id=location.hash.slice(1);
+ if(!Object.hasOwn(chapters,id)){select(id);return}
+ select('opus');video.currentTime=chapters[id][1];video.preload='auto';video.removeAttribute('poster');
+}
+for(const [key,[title,seconds]] of Object.entries(chapters)){
+ const a=document.createElement('a');a.href='#'+key;a.textContent=`${Math.floor(seconds).toString().padStart(2,'0')}″ ${title}`;
+ a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.pushState(null,'',a.hash);route();window.scrollTo(0,0);start()});
+ $('.cue-list').append(a);
+}
+window.addEventListener('hashchange',route);route();
 </script>
 </html>
