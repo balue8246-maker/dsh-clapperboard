@@ -1,4 +1,4 @@
-<a href="https://balue8246-maker.github.io/dsh-clapperboard/"><img width="100%" src="docs/films/banner.gif" alt="Clapperboard · 业余导演工作台，点击进入放映室"></a>
+[![Clapperboard · 业余导演工作台，点击进入放映室](https://balue8246-maker.github.io/dsh-clapperboard/showcase/banner.gif)](https://balue8246-maker.github.io/dsh-clapperboard/)
 
 <p align="center"><strong>你来讲故事，和 AI 导演一起把它拍出来。</strong></p>
 
@@ -6,13 +6,13 @@ Clapperboard 是 [DeepSeek Harness](https://www.deepseek.com/harness/) 里的业
 
 <p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/"><strong>▶ 看 43 秒介绍片</strong></a>　 ·　 <a href="https://github.com/balue8246-maker/dsh-clapperboard/releases/latest">下载 Mac 版</a>　 ·　 <a href="docs/INSTALL.md">安装说明</a>　 ·　 <a href="#english">English</a></p>
 
-[![真实工作台。左边圈出桌上的信，下面是可以拖动的胶片，右边的导演会话带上了这一帧和「这封信再亮一点」](docs/films/scene.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#note)
+[![真实工作台。左边圈出桌上的信，下面是可以拖动的胶片，右边的导演会话带上了这一帧和「这封信再亮一点」](https://balue8246-maker.github.io/dsh-clapperboard/direct.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#note)
 
 **「这封信再亮一点。」** 看片时按暂停，在画面上圈一下。右边的导演会话就带上了这一帧、这个圈和你的原话。等新版回来，点「和上一版比」，就知道这一处改得怎么样。
 
 ## 放映室
 
-<a href="https://balue8246-maker.github.io/dsh-clapperboard/#rig"><img width="49%" src="docs/films/rig.gif" alt="播放 The Rig 片段，探险家在竹筒里找到绳子"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#listen"><img width="49%" src="docs/films/listen.gif" alt="播放 120% Listening 片段，一盏盏青色的灯在人群中亮起"></a>
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#rig"><img width="49%" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/rig.gif" alt="播放 The Rig 片段，探险家在竹筒里找到绳子"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#listen"><img width="49%" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/listen.gif" alt="播放 120% Listening 片段，一盏盏青色的灯在人群中亮起"></a>
 
 [**▶ The Rig**](https://balue8246-maker.github.io/dsh-clapperboard/#rig)　深夜的书桌上，镜头钻进一个圆孔，另一头竟是整座森林。等探险家拉出绳子，镜头才慢慢揭开手机有多大。
 
@@ -30,7 +30,7 @@ Clapperboard 是 [DeepSeek Harness](https://www.deepseek.com/harness/) 里的业
 
 ### 同一个镜头，先试几种拍法
 
-[![小样墙。选中人群里亮灯的一镜，对照墨绘、铅笔、旧照、浓彩四种画风](docs/films/wall.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#style)
+[![小样墙。选中人群里亮灯的一镜，对照墨绘、铅笔、旧照、浓彩四种画风](https://balue8246-maker.github.io/dsh-clapperboard/showcase/wall.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#style)
 
 选中胶片上的一格，墨绘、铅笔、旧照、浓彩就能放在一起看。喜欢的先收藏。你还可以试色调、声音和时间，或拖动白模给导演看想要的机位。
 
@@ -38,7 +38,7 @@ Clapperboard 是 [DeepSeek Harness](https://www.deepseek.com/harness/) 里的业
 
 ### 细节自己改，想重拍的地方圈给导演
 
-<p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/#note"><img width="560" src="docs/films/circle.gif" alt="操作实录，在桌面上画圈并写下修改意见"></a></p>
+<p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/#note"><img width="560" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/circle.gif" alt="操作实录，在桌面上画圈并写下修改意见"></a></p>
 
 - **节奏不对**，拖动胶片换顺序，拉住镜头边缘剪短一点。[看剪辑实录](https://balue8246-maker.github.io/dsh-clapperboard/#edit)
 - **一句话太长**，点画面上的字幕，直接换成更短的说法。[看改字实录](https://balue8246-maker.github.io/dsh-clapperboard/#words)
@@ -48,7 +48,7 @@ Clapperboard 是 [DeepSeek Harness](https://www.deepseek.com/harness/) 里的业
 
 ## 让三位 AI 导演各拍一支 Clapperboard 介绍片
 
-<a href="https://balue8246-maker.github.io/dsh-clapperboard/#opus"><img width="32%" src="docs/films/opus.jpg" alt="Opus · 从一墙便签到成片"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#ds"><img width="32%" src="docs/films/ds.jpg" alt="DS · 桌上的故事卡"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#kimi"><img width="32%" src="docs/films/kimi.jpg" alt="Kimi · 这一镜，再来一次"></a>
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#opus"><img width="32%" src="https://balue8246-maker.github.io/dsh-clapperboard/opus.jpg" alt="Opus · 从一墙便签到成片"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#ds"><img width="32%" src="https://balue8246-maker.github.io/dsh-clapperboard/ds.jpg" alt="DS · 桌上的故事卡"></a> <a href="https://balue8246-maker.github.io/dsh-clapperboard/#kimi"><img width="32%" src="https://balue8246-maker.github.io/dsh-clapperboard/kimi.jpg" alt="Kimi · 这一镜，再来一次"></a>
 
 [Opus · 从一墙便签到成片](https://balue8246-maker.github.io/dsh-clapperboard/#opus)　 ·　 [DS · 桌上的故事卡](https://balue8246-maker.github.io/dsh-clapperboard/#ds)　 ·　 [Kimi · 这一镜，再来一次](https://balue8246-maker.github.io/dsh-clapperboard/#kimi)
 
