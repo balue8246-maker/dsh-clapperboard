@@ -1,0 +1,15 @@
+{
+  "a":[
+    {"motion":"model","from":0,"end":78,"crop":[110,100,960,540],"note":"窗台起飞，收近看纸翼第一次倾斜"},
+    {"motion":"model","from":78,"end":145,"note":"留足空间看圆环全貌和滚转"},
+    {"motion":"model","from":145,"end":181,"crop":[420,158,800,450],"note":"近景看它重新拉平"},
+    {"motion":"model","from":181,"end":258,"note":"带出窗台和落点"},
+    {"motion":"model","from":258,"end":288,"crop":[500,190,768,432],"note":"亮灯，纸面由冷转暖"}
+  ],
+  "b":[
+    {"motion":"model","from":0,"end":94,"note":"从同一扇窗出发，让环边先进入画面"},
+    {"motion":"model","from":94,"end":135,"angle":"porthole","note":"透过圆环看它冲来，保留翼面遮幅"},
+    {"motion":"model","from":135,"end":288,"note":"遮挡时切回同一次飞行，保留同一扇窗和花盆"}
+  ],
+  "c":[{"motion":"model","from":0,"end":288,"note":"同一次运动与原始构图，全程暖色笔触"}]
+}

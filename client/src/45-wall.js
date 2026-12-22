@@ -3,9 +3,10 @@
     // No set for it yet: the place under the row says so and offers 「让导演出小样」; only that press puts the ask into the
     // composer (the director answers with clapperboard_samples), and the place says 记下了，还没发给导演. Once it went out
     // with his message the shot shows it is being made and he can go on with anything else.
-    // A set back: it lies under the row, each sample with its name. A press on a sample only shows it over the picture
-    // (his eyes check it); 「用这个样子」 settles it: its note goes into the composer and the place says so. Two at most:
-    // the director takes the middle of the two.
+    // A set back: its samples lie in the panel 换一种 opens (44-pick.js), beside the shot's other takes (48-takes.js), and all
+    // of them are chosen one way: a press only shows it over the picture (his eyes check it), the one solid button settles
+    // it. Here that is 「用这个样子」: its note goes into the composer and the picture says so. Two at most: the director
+    // takes the middle of the two.
     // A draft note thrown away elsewhere on the page (意见) may have been a wall's choice: Host has cleared that wall by
     // then. The wall that note belonged to shows nothing chosen at once (so the next press is that one sample, not
     // "between" it and the one thrown away), and the walls are read again. Nothing is cleared when the answer comes:
@@ -33,7 +34,7 @@
       return key
     }
     function wallNoteGone(note){wallAsk.forEach(fn=>fn(note))}
-    function useSamples(film,polling,patch){
+    function useSamples(film,polling,patch,root){
       const [list,set]=useState([]),ticket=useRef(0)
       patch.current=(id,picked,note)=>{
         ++ticket.current // Don't let an earlier GET undo the pick receipt.
@@ -46,7 +47,7 @@
           return request('samples',{film}).then(x=>{if(live&&t===ticket.current&&Array.isArray(x))set(prev=>JSON.stringify(prev)===JSON.stringify(x)?prev:x)},()=>{})
         }
         load()
-        const timer=setInterval(()=>{if(!document.hidden)load()},polling?4000:10000)
+        const timer=setInterval(()=>{if(!document.hidden&&root.current?.offsetWidth)load()},polling?4000:10000)
         const again=()=>{load()}
         wallAsk.add(again)
         return ()=>{live=false;clearInterval(timer);wallAsk.delete(again)}
@@ -61,7 +62,7 @@
       return {key:wallKey(film,wall.id),r:{kind:'note',film,id:note.id,rev:note.rev??wall.rev??0,version:wall.version,shot:wall.shot,caption:caption||'',words:note.comment,see},
         label:picks.map(n=>wall.items[n]?.label).join(' + ')}
     }
-    function useWall({id,label,shot,open,setOpen,sid,fail,setOffer}){
+    function useWall({id,label,shot,open,setOpen,sid,root,fail,setOffer}){
       // Asks he made here: `shot|look|cut` → {id, sent, gone}. Sent = its chip went out with a message (seen in the
       // conversation, 30-chat); gone = it left the composer any other way, by his hand: as if never asked. Asks still in the
       // composer are found there again when the film comes back.
@@ -78,7 +79,7 @@
       }),[local,setLocal]=useState({})
       const chain=useRef(Promise.resolve()),patch=useRef(),queued=useRef(new Map())
       const pending=Object.values(asks).some(a=>!a.sent&&!a.gone),waiting=Object.values(asks).some(a=>a.sent)
-      const list=useSamples(id,pending||waiting||!!open,patch)
+      const list=useSamples(id,pending||waiting||!!open,patch,root)
       // Hidden notes lose their tick immediately. Read again after deletion or restore settles.
       useThings(e=>{
         if(e.film!==id||e.type==='busy')return
@@ -151,16 +152,14 @@
         try{putChip(sid,key,r,t(look))}catch(e){return fail(e)}
         rememberAsk(r)
         setAsks(all=>({...all,[k]:{id:r.id,sent:false}}))
-        setOffer({id:'ask'+r.id,kind:'ask',source:'clapperboard-ask:'+r.id,act:async()=>{
-          try{await removeThing(id,'clapperboard-ask:'+r.id)}catch(e){return fail(e)}
-          setAsks(all=>{const next={...all};if(!next[k]?.sent)delete next[k];return next})
-        }})
+        setOffer({id:'ask'+r.id,kind:'ask',source:'clapperboard-ask:'+r.id,act:()=>unask(r.id,k)})
       }
-      function toggle(look){
-        if(!s)return
-        if(open===look)return setOpen(null)
-        setOpen(look)
+      async function unask(askId,k){
+        try{await removeThing(id,'clapperboard-ask:'+askId)}catch(e){return fail(e)}
+        setAsks(all=>{const next={...all};if(!next[k]?.sent)delete next[k];return next})
       }
+      // A press on a sample: over the picture, or away again.
+      function toggle(n){setPeek(peek===n?null:n)}
       // The sample he is looking at over the picture (not settled), and where 用这个样子 was last pressed.
       const [peek,setPeek]=useState(null),[toldAt,setToldAt]=useState(null)
       useEffect(()=>{setPeek(null);setToldAt(null)},[s?.id,open,label])
@@ -207,56 +206,58 @@
       const visual=(wall,n,className)=>wall.items[n]?.type==='video'?
         h('video',{key:n,className,src:media(wall,n),muted:true,loop:true,autoPlay:true,playsInline:true}):
         h('img',{key:n,className,src:media(wall,n),alt:'',draggable:false})
-      let el=null
       const one=w&&peek!=null&&w.items[peek]?peek:null
       // 原位那句话从这件事现在真到哪了现算（19-said.js useThingLive）：发出去了就退，删了再恢复就回来。
       const wallAt=useThingLive(sid,{key:w?wallKey(id,w.id):''}),askAt=useThingLive(sid,{source:asked&&!asked.sent?'clapperboard-ask:'+asked.id:''})
-      if(w){
-        if(one!=null)onceMark('wall-peek')
-        const used=one!=null&&chosen.includes(one),fresh=used&&toldAt&&toldAt.wall===w.id&&toldAt.n===one
-        // The line over the samples: what a press does, then (a sample up) the one button that settles it.
-        const top=div('cb-pick-top',
-          // What a press does is said until he has once put a sample up (21-say.js onceSeen): after that the samples say it.
-          one==null?!onceSeen('wall-peek')&&span('cb-pick-hint',t(w.items.some(i=>i.type==='audio')?'点名字选一个听听；听中了再按「用这个样子」。':'点一张，在画面上看看效果；看中了再按「用这个样子」。')):
-            fresh&&(wallAt==='unsent'||wallAt==='queued')?h(SaidLive,{key:toldAt.id,at:wallAt}):
-            used?group(span('cb-pick-is',icon('check'),t('已经用了「{name}」').replace('{name}',w.items[one].label)),btn(t('不用这个了'),()=>choose(one),'cb-pick-drop',{'data-act':'wall-unuse'})):
-            // (The picture carries 只是看看，还没算数 while a sample is up: said once, where he is looking.)
-            group(span('cb-pick-hint',w.items[one].type==='audio'?t('正在听「{name}」，还没算数。').replace('{name}',w.items[one].label):t('「{name}」').replace('{name}',w.items[one].label)),
-              btn(t(chosen.length?'也用这个样子':'用这个样子'),()=>choose(one),'cb-primary cb-pick-use',{'data-act':'wall-use'}),btn(t('先不看了'),()=>setPeek(null),'cb-pick-drop')),
-          span('cb-grow'),span('cb-pick-rule',t('最多选两张，导演会取中间')))
-        const origin=w.version!==label&&w.versionNumber?t('在第 {n} 版时出的').replace('{n}',w.versionNumber):''
-        el=h('div',{className:'cb-pick-box',key:w.id},origin&&div('cb-pick-origin',origin),top,h('div',{className:'cb-pick-wall'},w.items.map((item,n)=>{
-          const on=chosen.includes(n),up=one===n
-          if(item.type==='audio')return h(SoundTile,{key:n,src:media(w,n),name:item.label,on,up,seed:n,pick:()=>setPeek(up?null:n)})
-          return btn(group(span('cb-pick-photo',visual(w,n)),span('cb-pick-name',item.label),on&&span('cb-pick-tick',icon('check'),t('已用'))),
-            ()=>setPeek(up?null:n),'cb-pick-tile'+(on?' on':'')+(up?' up':''),{key:n,'aria-pressed':up})
-        })))
-      }
-      else if(asked?.sent)el=h('div',{className:'cb-pick-box',key:'wait'},div('cb-pick-top',btn(t('已发，等导演出小样'),null,'cb-pick-use',{disabled:true})),
-        h('div',{className:'cb-pick-wall'},[0,1,2,3].map(i=>h('div',{key:i,className:'cb-pick-tile cb-pick-waiting'},
-          span('cb-pick-photo',h('img',{src:thumb(id,label,s.id),alt:'',draggable:false})),span('cb-pick-name',span('cb-pick-spin'))))))
-      // No set yet: nothing goes anywhere until he asks for it.
-      else if(s&&open)el=h('div',{className:'cb-pick-box cb-pick-none',key:'none'+open},
-        asked&&(askAt==='unsent'||askAt==='queued')?h(SaidLive,{at:askAt}):asked&&!asked.gone&&askAt==='sent'?h(SaidLive,{at:askAt}):group(
+      const used=one!=null&&chosen.includes(one),fresh=used&&toldAt&&toldAt.wall===w.id&&toldAt.n===one
+      // What the panel shows for this look: the samples and the button that settles the one he is looking at, or where the
+      // set he asked for has got to, or the offer to ask for one.
+      function part(){
+        if(w){
+          const origin=w.version!==label&&w.versionNumber?t('在第 {n} 版时出的').replace('{n}',w.versionNumber):''
+          return {act:group(origin&&span('cb-pick-origin',origin),one!=null&&(used?btn(t('不用这个了'),()=>choose(one),'cb-pick-drop',{'data-act':'wall-unuse'}):
+              btn(t(chosen.length?'也用这个样子':'用这个样子'),()=>choose(one),'cb-primary cb-pick-use',{'data-act':'wall-use',...(chosen.length?{title:t('最多选两张，导演会取中间')}:{})}))),
+            body:pickWall(w.items.map((item,n)=>{
+              const on=chosen.includes(n),up=one===n,look=()=>toggle(n)
+              return item.type==='audio'?h(SoundTile,{key:n,src:media(w,n),name:item.label,on,up,seed:n,pick:look}):
+                h(PickTile,{key:n,on,up,name:item.label,pick:look},visual(w,n))
+            }))}
+        }
+        if(asked?.sent)return {body:div('cb-pick-none',span('cb-pick-spin'),span('cb-pick-ask',t('已发，等导演出小样')))}
+        // No set yet: nothing goes anywhere until he asks for it.
+        const told=asked&&(askAt==='unsent'||askAt==='queued'||!asked.gone&&askAt==='sent')
+        return {body:div('cb-pick-none',told?group(h(SaidLive,{at:askAt}),askAt==='unsent'&&btn(t('撤销'),()=>unask(asked.id,keyOf(s.id,open)),'cb-pick-drop',{'data-act':'wall-unask'})):group(
           span('cb-pick-ask',t('这个镜头还没有{look}小样。让导演出几个给你挑？').replace('{look}',t(open))),
-          btn(t('让导演出小样'),()=>ask(open),'cb-primary cb-pick-use',{'data-act':'wall-ask'})))
-      // (The 「只是看看」 label goes once the sample up is one he uses: it counts then.)
-      // Over the picture: the sample he is looking at; else what he settled (one as it is, two as the first with the second laid over at half).
-      const cover=w&&one!=null&&w.items[one]?.type!=='audio'?
-        h('div',{className:'cb-pick-cover','aria-hidden':true,key:w.id+':peek'+one},visual(w,one,''),!chosen.includes(one)&&h('b',{className:'cb-pick-peek'},t('只是看看，还没算数'))):
+          btn(t('让导演出小样'),()=>ask(open),'cb-primary cb-pick-use',{'data-act':'wall-ask'})))}
+      }
+      // Over the picture: the sample he is looking at, and that it does not count yet (or that it was noted, once it does);
+      // else what he settled (one as it is, two as the first with the second laid over at half).
+      const say=one==null?null:used?fresh&&(wallAt==='unsent'||wallAt==='queued')?h(SaidLive,{key:toldAt.id,at:wallAt}):t('已经用了「{name}」').replace('{name}',w.items[one].label):
+        w.items[one].type==='audio'?t('正在听「{name}」，还没算数。').replace('{name}',w.items[one].label):t('只是看看，还没算数')
+      const over=one!=null?w.items[one].type!=='audio'&&h('div',{className:'cb-pick-cover','aria-hidden':true,key:w.id+':peek'+one},visual(w,one,'')):
         w&&chosen.length>0&&w.items[chosen[0]]?.type!=='audio'&&
         h('div',{className:'cb-pick-cover','aria-hidden':true,key:w.id+':'+chosen.join('+')},chosen.slice(0,2).map((n,i)=>visual(w,n,i?'cb-pick-blend':'')))
+      const cover=over||say?group(over,say&&pickNote(say)):null
       // Per look only the newest set on the shot counts: a set the director made again after his choice is new again.
       const latest=shotId=>{
         const seen=new Set()
         return mine(shotId).filter(x=>{const k=lookOf(x.kind);if(!k||seen.has(k))return false;seen.add(k);return true})
       }
       const readyFor=shotId=>{const x=latest(shotId).find(x=>!picksOf(x).length);return x?lookOf(x.kind):null}
-      return {el,cover,toggle,readyFor,
+      return {part,cover,readyFor,readyAll:shotId=>latest(shotId).filter(x=>!picksOf(x).length).map(x=>lookOf(x.kind)),
         chosenOn:shotId=>latest(shotId).some(x=>picksOf(x).length>0),
         busyOn:shotId=>Object.entries(asks).some(([k,a])=>a.sent&&k.startsWith(shotId+'|')),
         readyOn:shotId=>{const x=latest(shotId).find(x=>!picksOf(x).length&&!(s?.id===shotId&&open===lookOf(x.kind)));return x?lookOf(x.kind):null}}
     }
+    // One thing to choose by its picture, a take or a sample alike: the picture with its name under it. White ring: he is
+    // looking at it, nothing is set; blue ring and tick: in use. The picture's own look is .cb-choose (65-try-screen.js).
+    function PickTile({on,up,name,pick,children}){
+      return h('div',{className:'cb-pick-tile'+(on?' on':'')+(up?' up':''),onClick:pick},
+        h('button',{type:'button',className:'cb-choose','aria-pressed':!!on,'aria-current':up||undefined,'aria-label':name},children,on&&span('cb-choose-on',icon('check'))),
+        span('cb-pick-name',name))
+    }
+    const pickWall=tiles=>h('div',{className:'cb-pick-wall',style:{'--n':tiles.length}},tiles)
+    const pickNote=say=>h('div',{className:'cb-pick-peek',key:'note'},say)
     // A sound sample: a play button and its waveform to hear it, its name to choose it.
     function SoundTile({src,name,on,up,seed,pick}){
       const audio=useRef(),[playing,set]=useState(false)
@@ -275,53 +276,56 @@
         h('audio',{ref:audio,src,preload:'none',onPlay:()=>set(true),onPause:()=>set(false),onEnded:()=>set(false)}))
     }
     STYLES.push(`
- .cb-view .cb-pick-box{flex:none;margin:10px 16px 18px;animation:cb-pick-rise 240ms var(--curve)}
- .cb-view .cb-pick-top{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 2px 6px}
- .cb-view .cb-pick-origin{font-size:13px;color:var(--sub);line-height:18px;padding:0 2px}
- .cb-pick-hint,.cb-pick-ask{font-size:14px;line-height:20px;color:var(--sub);text-wrap:pretty}
- .cb-pick-ask{color:var(--ink);font-size:15px}
- .cb-pick-rule{flex:none;font-size:13px;color:var(--dim);white-space:nowrap}
- .cb-pick-is{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--blue)}
- .cb-pick-is svg{width:15px;height:15px}
- .cb-view .cb-pick-use{flex:none;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;white-space:nowrap}
- .cb-view .cb-pick-drop{flex:none;height:44px;padding:0 12px;border-radius:22px;font-size:14px;color:var(--sub);white-space:nowrap}
- .cb-view .cb-pick-none{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-radius:14px;background:var(--raise)}
- .cb-view .cb-pick-wall{display:flex;gap:8px;flex:none}
- .cb-view .cb-pick-tile.up{box-shadow:0 0 0 2px var(--ink)}
- .cb-view .cb-pick-tile.on.up{box-shadow:0 0 0 2px var(--accent),0 0 0 4px var(--ink)}
- .cb-view .cb-pick-cover>.cb-pick-peek{inset:auto auto 10px 10px;width:auto;height:auto;padding:4px 10px;border-radius:8px;background:rgb(0 0 0/.62);color:#fff;font:600 13px/18px system-ui;animation:none}
- @container (width < 700px){.cb-pick-rule{display:none}}
- .cb-view:has(.cb-pick-wall) .cb-film{height:clamp(76px,calc(14vh - 27px),110px)}
- .cb-view .cb-pick-tile{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
-  padding:0;border-radius:12px;background:var(--raise);color:var(--ink);overflow:hidden;transition:transform 140ms var(--curve),background-color 140ms}
- .cb-view button.cb-pick-tile:not(:disabled):hover{background:var(--raise-2);transform:translateY(-2px)}
- .cb-view button.cb-pick-tile:active:not(:disabled){transform:scale(.98);transition-duration:90ms}
- .cb-view .cb-pick-tile.on,.cb-view .cb-pick-tile.on:hover{background:var(--tint);box-shadow:0 0 0 2px var(--accent);color:var(--blue)}
- .cb-view .cb-pick-photo{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border-radius:8px}
- .cb-view .cb-pick-photo :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
- .cb-view .cb-pick-name{display:flex;align-items:center;justify-content:center;gap:4px;height:36px;min-height:36px;padding:0 8px;font-size:14px;
-  font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .cb-view .cb-pick-tick{position:absolute;top:7px;right:7px;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px 0 6px;border-radius:12px;
-  background:var(--accent);color:var(--white);font-size:12.5px;font-weight:600;animation:cb-pop 200ms var(--curve)}
- .cb-view .cb-pick-tick svg{width:13px;height:13px}
- .cb-view .cb-pick-sound .cb-pick-name{height:44px;width:100%;border-radius:0 0 12px 12px;color:inherit}
- .cb-view .cb-pick-hear{display:flex;align-items:center;gap:8px;padding:10px 8px 0}
- .cb-view .cb-pick-play{flex:none;width:44px;padding:0;border-radius:50%;corner-shape:round;background:var(--raise-2)}
+ .cb-screen:has(>.cb-pick-box)>.cb-under{anchor-name:--cb-pick-head}
+ .cb-screen:has(>.cb-pick-box)>.cb-stage{anchor-name:--cb-pick-stage}
+ .cb-view:has(.cb-pick-box) .cb-strip{anchor-name:--cb-pick-foot}
+ /* The panel lies over the tools and the strip, from the picked shot's row to the strip's foot: the same place and size
+    whatever is in it, never over the picture, and nothing under it moves. Where the picture comes down to the tools (an
+    upright film, the film made big) it starts at the picture's foot and takes the transport's row too. */
+ .cb-view .cb-pick-box{position:absolute;z-index:4;left:16px;right:16px;top:max(anchor(--cb-pick-head top) - 44px,anchor(--cb-pick-stage bottom) + 8px);bottom:anchor(--cb-pick-foot bottom);
+  /* No taller than three pictures across make it (96 is all that is not picture, 68 what is beside them), on the strip's foot. */
+  max-height:calc(96px + (100cqw - 68px) / 3 / var(--ar,1.7778));margin-top:auto;
+  display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--raise);animation:cb-pick-show 160ms var(--curve)}
+ .cb-view:is(.cb-tall,.cb-big) .cb-pick-box{bottom:8px}
+ .cb-view:has(.cb-pick-box) :is(.cb-under,.cb-strip),.cb-view:is(.cb-tall,.cb-big):has(.cb-pick-box) .cb-transport{visibility:hidden}
+ .cb-pick-top{display:flex;align-items:center;gap:8px;flex:none;height:44px}
+ .cb-view .cb-pick-tabs{padding:0;background:none;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+ .cb-view .cb-pick-tabs button{flex:none;padding:0 12px;color:var(--sub)}
+ .cb-view .cb-pick-tabs button.cb-on{color:var(--blue)}
+ .cb-pick-dot{width:8px;height:8px;border-radius:50%;background:var(--lamp)}
+ .cb-pick-origin{flex:none;font-size:13px;color:var(--sub);white-space:nowrap}
+ .cb-view .cb-pick-use{flex:none;white-space:nowrap}
+ .cb-view .cb-pick-drop{flex:none;height:44px;padding:0 12px;border-radius:999px;font-size:14px;color:var(--sub);white-space:nowrap}
+ .cb-view .cb-pick-none{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:8px 16px}
+ .cb-pick-ask{font-size:14px;line-height:20px;color:var(--ink);text-wrap:pretty}
+ .cb-pick-wall{flex:1;min-height:0;container-type:size;display:flex;gap:8px;padding:2px;overflow:auto hidden}
+ /* As big as fits, the film's shape: all of them side by side, or the full height of the panel; past that they scroll. */
+ .cb-pick-tile{flex:none;display:flex;flex-direction:column;gap:4px;cursor:pointer;
+  width:max(min(96px,(100cqh - 24px) * var(--ar)),min((100cqw - (var(--n) - 1) * 8px) / var(--n),(100cqh - 24px) * var(--ar)))}
+ .cb-view .cb-pick-tile>.cb-choose{flex:none;width:100%;min-height:0;aspect-ratio:var(--ar,16/9)}
+ .cb-view .cb-pick-tile.up>.cb-choose{box-shadow:0 0 0 2px var(--ink)}
+ .cb-pick-name{display:block;height:20px;font-size:13px;line-height:20px;text-align:center;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .cb-pick-tile:is(.on,.up)>.cb-pick-name{color:var(--ink)}
+ .cb-pick-wait-tile{border-radius:8px;background:var(--raise-2);height:calc(100% - 24px)}
+ .cb-pick-sound{width:max(120px,min((100cqw - (var(--n) - 1) * 8px) / var(--n),240px));border-radius:8px;background:var(--well);cursor:default}
+ .cb-pick-sound.up{box-shadow:0 0 0 2px var(--ink)}
+ .cb-pick-sound.on{box-shadow:0 0 0 2px var(--accent)}
+ .cb-view .cb-pick-sound .cb-pick-name{display:flex;align-items:center;justify-content:center;gap:4px;height:44px;width:100%;border-radius:0 0 8px 8px;font-size:14px;font-weight:500;color:var(--ink)}
+ .cb-view .cb-pick-sound .cb-pick-name svg{width:16px;height:16px;color:var(--blue)}
+ .cb-pick-hear{flex:1;min-height:0;display:flex;align-items:center;gap:8px;padding:0 8px}
+ .cb-view .cb-pick-play{flex:none;width:44px;padding:0;border-radius:50%;background:var(--raise-2)}
  .cb-view .cb-pick-play svg{width:16px;height:16px}
- .cb-view .cb-pick-wave{flex:1;min-width:0;height:54px;display:flex;align-items:center;gap:2px;overflow:hidden}
- .cb-view .cb-pick-wave i{flex:1;min-width:1px;border-radius:2px;background:currentColor;opacity:.72;transform-origin:center}
- .cb-view .sounding .cb-pick-wave i{animation:cb-pick-wave .6s infinite alternate}
- .cb-view .cb-pick-waiting img{filter:blur(8px) saturate(.45);opacity:.44}
- .cb-view .cb-pick-waiting::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.13),transparent 80%);
-  animation:cb-pick-sweep 1.8s infinite}
- .cb-view .cb-pick-spin{width:15px;height:15px;border:2px solid var(--dim);border-top-color:var(--ink);border-radius:50%;corner-shape:round;
-  animation:cb-pick-turn 1s linear infinite}
- .cb-view .cb-pick-cover{position:absolute;inset:0;pointer-events:none}
- .cb-view .cb-pick-cover>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:cb-pick-show 200ms var(--curve)}
- .cb-view .cb-pick-cover>.cb-pick-blend{opacity:.5;animation:none}
- @keyframes cb-pick-rise{from{transform:translateY(-6px);opacity:0}}
+ .cb-pick-wave{flex:1;min-width:0;height:min(48px,100%);display:flex;align-items:center;gap:2px;overflow:hidden}
+ .cb-pick-wave i{flex:1;min-width:1px;border-radius:4px;background:currentColor;opacity:.72;transform-origin:center}
+ .sounding .cb-pick-wave i{animation:cb-pick-wave .6s infinite alternate}
+ .cb-pick-spin{width:16px;height:16px;border:2px solid var(--dim);border-top-color:var(--ink);border-radius:50%;animation:cb-pick-turn 1s linear infinite}
+ .cb-pick-cover{position:absolute;inset:0;pointer-events:none}
+ .cb-pick-cover>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:cb-pick-show 200ms var(--curve)}
+ .cb-pick-cover>.cb-pick-blend{opacity:.5;animation:none}
+ .cb-pick-peek{position:absolute;z-index:2;left:12px;top:12px;max-width:calc(100% - 24px);padding:4px 12px;border-radius:8px;background:rgb(0 0 0/.72);color:#fff;
+  font-size:13px;line-height:20px;font-weight:600;pointer-events:none}
+ .cb-pick-peek .cb-told{min-height:20px;padding:0;color:inherit;font-size:13px}
  @keyframes cb-pick-show{from{opacity:0}}
- @keyframes cb-pick-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
  @keyframes cb-pick-wave{to{transform:scaleY(.45)}}
- @container (width < 760px){.cb-view .cb-pick-wall{gap:6px}.cb-view .cb-pick-box{margin:10px 12px 16px}.cb-view .cb-pick-name{font-size:13px}}
+ @container (width < 600px){.cb-view .cb-pick-tabs button{padding:0 8px}.cb-view .cb-pick-tabs svg,.cb-pick-origin{display:none}}
 `)

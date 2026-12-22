@@ -194,6 +194,7 @@ async function buildFilmRowFromFiles(store, controller, film, versions, notes) {
       title: film.session.title || '',
       running: state.running,
       waiting: state.waiting,
+      stopped: state.stopped,
     }
   }
   const lampCounts = await inboxCounts(store, film, rawVersions, n, { director, status })
@@ -241,6 +242,7 @@ async function buildFilmRowCached(store, controller, film) {
       title: film.session.title || '',
       running: state.running,
       waiting: state.waiting,
+      stopped: state.stopped,
     }
   }
   const directorContinued = Boolean((director && director.running === true) || status)

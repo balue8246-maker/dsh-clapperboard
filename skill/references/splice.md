@@ -62,7 +62,7 @@ uv run --script skill/scripts/deliver.py out/v03.mp4 \
 
 - `base`：底版，必写（`color_match.on=true` 时）：
   - `version`：底版版本号；`from` 等于它的片段是底版片段，原样不动、不做色调对齐。
-  - `video`：底版成片（视频文件）；`timeline`：底版时间线（`shots` 里每镜有 `id`、`start`、`end`，`start`/`end` 是底版成片里的帧号）。
+  - `video`：底版成片（视频文件）；`timeline`：底版时间线（`shots` 里每镜有 `id`、`start`、`end`，`start`/`end` 是底版成片里的帧号）。底版写了 `kind` 和 `black` 的，新时间线原样带上，检查才会用同一套数；没写就不加。
 - `fps` / `size`：新片的帧率和尺寸；各镜帧率或尺寸不一致会自动统一，等比缩进加黑边，不拉伸，报告里会记下改了哪几镜。
 - `clips[]` 按播放顺序写：
   - `id`：镜头号；`src`：成片或素材视频文件（相对路径按 `edl.json` 所在目录解析）。
@@ -71,6 +71,7 @@ uv run --script skill/scripts/deliver.py out/v03.mp4 \
   - `hold`：可选，这一镜末尾定格多少帧（默认 0）。
   - `speed`：可选，倍率（默认 1）；2 表示快一倍，0.5 表示慢一半，做最近帧重采样。
   - `caption`：可选，这一镜观众看到/听到的那句话；不写而顶层给了 `"timelines":{"v02":".../timeline_v02.json"}` 时按 id 从源时间线里找。
+  - `ui`：可选，`true` 表示这一镜是界面镜，检查按界面的量法判。底版的镜不用写，照底版时间线；别的版本换进来的界面镜要写（板子出的拼接单已经写好）。
   - `match`：可选，`{"src":"<参考视频>","in":<帧>,"out":<帧>}`；换进来的镜头显式指定要对齐的参考片段。
 - `color_match`：默认开，只有 `{"on": true|false}`，没有 `ref`（旧的 `color_match.ref: "first"` / 下标写法已删掉，写了会直接报错并提示改用 `base`）。
   换进来的镜头用 Lab 逐通道均值和方差对齐到参考的统计，参考按顺序找：

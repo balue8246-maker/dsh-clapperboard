@@ -42,7 +42,7 @@ export default {
   ],
   reads: [
     { name: 'lamp', expr: "(() => { const b=document.querySelector('.cb-lamp'); return b ? b.innerText.trim() : null })()" },
-    { name: 'bubble', expr: "!!document.querySelector('.cb-bubble')" },
+    { name: 'bubble', expr: "!!document.querySelector('.cb-ask')" },
     { name: 'inbox', expr: "(() => { const i=document.querySelector('.cb-inbox'); return i ? i.innerText.replace(/\\s+/g, ' ').slice(0, 260) : null })()" },
     { name: 'row', expr: "(() => { const m=document.querySelector('.cb-mail.open'); return m ? { mark: (m.querySelector('.cb-mark')||{}).innerText, told: (m.querySelector('.cb-told')||{}).innerText, imgs: m.querySelectorAll('.cb-pics img').length, moves: Array.from(m.querySelectorAll('.cb-moves button')).map(b => b.innerText.trim()) } : null })()" },
     { name: 'chips', expr: "Array.from(document.querySelectorAll('[data-composer-chip]')).map(c => c.innerText.replace(/\\s+/g, ' ').slice(0, 60))" }

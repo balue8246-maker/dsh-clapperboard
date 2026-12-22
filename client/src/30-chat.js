@@ -25,7 +25,7 @@ SOFTWARE.
     // Composer chips. DSH sends text only: each chip spells itself out for the director and ends with
     // clapperboard-note:<id> / clapperboard-cut:<id>, which Host reconciles. One source per chip so the
     // chip can show its own picture; the history rule below turns the same block back into a chip.
-    const legacy='clapperboard-note', editors=new Map(), sources=new Map()
+    const legacy='clapperboard-note', sources=new Map()
     const old=ref=>'\n'+ref+'\n'
     const clip=text=>'\n\n'+text+'\n\n'
     const rel=(path,params)=>path+'?'+new URLSearchParams(params)
@@ -46,32 +46,6 @@ SOFTWARE.
       const head=r.final?'定稿（'+[r.final+' 那一版',ids].filter(Boolean).join('；')+'）':
         (r.q?'选择（'+r.q+'）':'意见'+(place?'（'+place+'）':''))+'：'+r.words
       return head+(r.img?'\n带圈图 '+r.img:'')+'\nclapperboard-note:'+r.id
-    }
-    // ---- hover ×: every chip we put in the composer gets the host quote chip's own remove look (QuotePreview: a 16×16
-    // button at the left edge whose 16px mark fades into the 12px close mark on hover, 120ms; touch keeps it shown)
-    // without touching host code. One [data-composer-chip] is a ReferenceChip (marker/@ + label); the × is drawn out of
-    // flow over that leading cell so a long, ellipsized label never squeezes it, and the click below asks the composer
-    // to consume the chip's token — the same slash/input-consume-token every board's 撤回 / replacement uses, so
-    // deleting by × is deleting by Backspace as far as the draft, lamp, undos and drafts behind it are concerned.
-    const CHIP_X_SOURCES=/^clapperboard-(?:note|cut|ask|story|study):/
-    const CHIP_X_W=16, CHIP_X_ICON_SIZE=12
-    // #dsw-icon-close-outline-regular's two strokes (16 box, 1px stroke), at 12px inside the 16px slot.
-    const CHIP_X_ICON="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3333'%3E%3Cpath d='M2.5 2.5L13.5 13.5'/%3E%3Cpath d='M13.5 2.5L2.5 13.5'/%3E%3C/svg%3E"
-    const isChipXSource=source=>CHIP_X_SOURCES.test(String(source||''))
-    const chipXHit=(rect,x,y)=>x>=rect.left&&x<rect.left+CHIP_X_W&&y>=rect.top+rect.height/2-CHIP_X_W/2&&y<rect.top+rect.height/2+CHIP_X_W/2
-    function chipCss(source,r){
-      const pics=(r?.see||[]).slice(0,4).map(p=>new URL('api/clapperboard.'+p,document.baseURI).href)
-      const sel='[data-composer-chip="'+source+'"]',lead=sel+'>span>[aria-hidden]'
-      const x=sel+'>span{position:relative}'+sel+'>span::after{content:"";position:absolute;left:0;top:50%;width:'+CHIP_X_W+'px;height:'+CHIP_X_W+'px;transform:translateY(-50%);'+
-        'background:var(--dsw-alias-state-business-primary);-webkit-mask:url("'+CHIP_X_ICON+'") center/'+CHIP_X_ICON_SIZE+'px '+CHIP_X_ICON_SIZE+'px no-repeat;'+
-        'mask:url("'+CHIP_X_ICON+'") center/'+CHIP_X_ICON_SIZE+'px '+CHIP_X_ICON_SIZE+'px no-repeat;opacity:0;pointer-events:none;transition:opacity 120ms ease}'
-      const dim=pics.length?'.25':'0'
-      const hover='@media (hover:hover){'+sel+':hover>span::after{opacity:1}'+sel+':hover>span>[aria-hidden]{opacity:'+dim+';transition:opacity 120ms ease}}'+
-        '@media (hover:none){'+sel+'>span::after{opacity:1}'+sel+'>span>[aria-hidden]{opacity:'+dim+'}}'
-      if(!pics.length)return x+hover
-      const layer=(p,i)=>'url("'+p+'") '+(pics.length<2?'center/cover':(i%2*16)+'px '+(pics.length<3?4.5:Math.floor(i/2)*9)+'px/16px 9px')+' no-repeat'
-      return lead+'{font-size:0;color:transparent;flex:none;width:32px;height:18px;align-self:center;'+
-        'border-radius:4px;margin-right:2px;background:'+pics.map(layer).join(',')+',var(--dsw-alias-bg-presentation-stage)}'+x+hover
     }
     const expectedDraft=n=>n?.state==='draft'&&n.thread?.at(-1)?.by!=='owner'?{id:n.id,rev:n.rev||0}:null
     async function serializeChip(ref){
@@ -111,10 +85,7 @@ SOFTWARE.
     function ensureSource(name){
       if(sources.has(name)||!host)return
       try{
-        sources.set(name,host.effect(()=>host.inputTriggers.registerSource({
-          name,trigger:'@',order:1000,showGroupTitle:false,candidates:async()=>[],onPick:()=>undefined,
-          codec:{clipboardText:ref=>clip(blockOf(parse(ref))),serialize:serializeChip}
-        }),'clapperboard: '+name))
+        sources.set(name,composerSource(name,{clipboardText:ref=>clip(blockOf(parse(ref))),serialize:serializeChip}))
       }catch(e){console.warn('[clapperboard] chip source',name,e)}
     }
     function insertChip(sid,r,label){
@@ -126,9 +97,10 @@ SOFTWARE.
       }
       const source=chipName(r)
       ensureSource(source)
-      const ctx=host.sessions.binding(sid)?.ctx
-      if(!ctx)throw Error('composer')
-      const input=host.conversation.input.for(ctx)
+      // DSH would not learn what this chip says: it would go out as a bare name. Better not in at all.
+      if(!sources.has(source))throw Error('composer')
+      const input=chipInputOf(sid)
+      if(!input){asideTell();throw Error('composer')}
       // The label rides in the ref too, so a chip taken out can be put back exactly as it was (backChip below).
       const ref=JSON.stringify({...r,label})
       // The same chip again changes nothing. The same note with new words replaces the old chip, or says it could not:
@@ -136,98 +108,9 @@ SOFTWARE.
       const there=input.state.getSnapshot().occurrences.find(o=>o.source===source)
       if(there){if(there.ref===ref)return;if(!dropChip(sid,source))throw Error('composer')}
       const reference={source,ref,label,clipboardText:clip(blockOf(r))}
-      if(input.canInsertReferences?.()&&input.addReferences?.([reference]))return revealChat(sid)
-      const span=editors.get(sid)?.captureInsertion()
-      if(span&&ctx.bail(ctx,'slash/input-insert-reference',{reference,span:{...span,start:span.end}})===true)return revealChat(sid)
-      throw Error('composer')
+      if(!composerPut(sid,reference))throw Error('composer')
+      return revealChat(sid)
     }
-    // Take one of our chips back out of the composer (and the space after it). The composer counts every chip as one
-    // character; quotes are chips it does not list, so with a quote in the draft this gives up rather than guess.
-    const chipIn=(sid,source)=>{
-      try{return host.conversation.input.for(host.sessions.binding(sid).ctx).state.getSnapshot().occurrences.some(o=>o.source===source)}catch{return false}
-    }
-    // Where the chip sits in the editor's detect coordinates (text as typed, each chip / quote / decorator one slot,
-    // one newline between blocks), read off the live editor DOM. Only needed when the draft holds a host quote (`>`
-    // lines in clipboard text), where dropChip's clipboard-offset arithmetic below cannot fold back on its own.
-    function chipDomSpan(chipEl){
-      const root=chipEl?.closest?.('[data-composer-input]')
-      if(!root||!root.contains(chipEl))return null
-      let pos=0,start=-1,next=''
-      const take=ch=>{if(start>=0&&next===''&&ch!=='')next=ch;pos+=ch.length}
-      const walk=node=>{
-        if(node.nodeType===3)return take(node.nodeValue||'')
-        if(node.nodeType!==1)return
-        if(node===chipEl){start=pos;pos+=1;return}
-        if(node.hasAttribute('data-composer-chip')||node.hasAttribute('data-composer-quote'))return take('\uFFFC')
-        if(node.tagName==='BR')return take('\n')
-        for(const c of node.childNodes)walk(c)
-      }
-      let first=true
-      for(const b of root.childNodes){
-        if(b.nodeType===1){if(!first)take('\n');first=false;walk(b)}
-        else if(b.nodeType===3)walk(b)
-      }
-      return start<0?null:{start,end:start+1+(next===' '?1:0)}
-    }
-    // 退格一下就删我们的条。宿主在每一条后面垫一个空格：光标停在那个空格之后，第一下退格只吃掉空格，第二下才删条。
-    // 宿主对自己「引用的话」是一下连空格带引用一起删（它的 deleteAdjacentQuote：光标在以空格开头的文字节点第 1 位、
-    // 前一个是引用），对条没有这一步；这里给我们自己的条补上同一个判法，别的一概不管：
-    //   输入法正在组字、带修饰键（按词 / 按行删）、有选区、光标不在那个位置、前一个不是我们的条 → null，宿主照旧。
-    // 只认出来，不拦这一下：宿主照常删掉空格，调用方随后把条拿走。纯函数（test/chip-x.test.js 跑它）。
-    function chipBeforeCaret(e,sel){
-      if(!e||e.key!=='Backspace'||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.defaultPrevented)return null
-      if(!sel||!sel.isCollapsed)return null
-      const n=sel.anchorNode
-      if(!n||n.nodeType!==3||sel.anchorOffset!==1||!/^[ \u00a0]/.test(n.data||''))return null
-      // 文字节点可能直接挨着条，也可能包在宿主的一层 span 里（那一层只有这一个文字节点时才往外看）。
-      let prev=n.previousSibling
-      if(!prev&&n.parentNode&&n.parentNode.childNodes.length===1&&!n.parentNode.hasAttribute?.('data-composer-input'))prev=n.parentNode.previousSibling
-      if(!prev||prev.nodeType!==1)return null
-      const source=prev.getAttribute('data-composer-chip')
-      return source&&isChipXSource(source)?prev:null
-    }
-    function dropChip(sid,source,chipEl){
-      const ctx=host?.sessions.binding(sid)?.ctx
-      if(!ctx)return true
-      const input=host.conversation.input.for(ctx),s=input.state.getSnapshot()
-      const o=s.occurrences.find(x=>x.source===source)
-      if(!o)return true
-      if(s.phase!=='plain')return false
-      // 带 chipEl 的是他点了 ×（手删）；不带的是程序拿走：先登记（chipsLeft 认它是 program），再自己去输入口里找这
-      // 一条的元素——有宿主的「引用」时也能照位置拿走，不再放弃。
-      const byHand=!!chipEl
-      if(!byHand){
-        chipExpected.set(source,Date.now())
-        try{chipEl=[...document.querySelectorAll('[data-composer-input] [data-composer-chip]')].find(el=>el.getAttribute('data-composer-chip')===source)||null}catch{}
-      }
-      const out=dropChipAt(ctx,input,s,o,source,chipEl)
-      if(!out&&!byHand)chipExpected.delete(source)
-      return out
-    }
-    function dropChipAt(ctx,input,s,o,source,chipEl){
-      let span
-      const root=chipEl?.closest?.('[data-composer-input]')
-      if(root&&(root.querySelector('[data-composer-quote]')||chipsQuoted(s))){
-        // A host quote is in the draft (or a `>` line the clipboard fold cannot trust): read this chip's exact detect
-        // slot off the editor DOM (the × click hands its chip element; chips / quotes / line breaks count one, a newline
-        // between blocks). Callers without the element (撤回 / replace from a board) keep giving up rather than guess.
-        span=chipDomSpan(chipEl)
-        if(!span)return false
-      }else{
-        if(!chipsMovable(s))return false
-        const start=o.offset-s.occurrences.filter(x=>x.offset<o.offset).reduce((n,x)=>n+x.length-1,0)
-        span={start,end:start+1+(s.draft[o.offset+o.length]===' '?1:0)}
-      }
-      ctx.bail(ctx,'slash/input-consume-token',{guard:{kind:'span',span:{...span,draftRev:s.draftRev}}})
-      return !input.state.getSnapshot().occurrences.some(x=>x.source===source)
-    }
-    // The composer lets a chip out only when it is idle and holds no quote (see above).
-    function chipsQuoted(s){
-      let rest=s.draft
-      for(const x of [...s.occurrences].sort((a,b)=>b.offset-a.offset))rest=rest.slice(0,x.offset)+rest.slice(x.offset+x.length)
-      return /(^|\n)>/.test(rest)
-    }
-    function chipsMovable(s){return s.phase==='plain'&&!chipsQuoted(s)}
     // ---- Which chip stands for what: this one place. A chip a board puts in carries what it is about in its own ref, its
     // key (story:<film>, cast:<film>:<card>, ask:<film>:<version>:<shot>:<look>, wall:<film>:<set>, recam:<film>:<version>:<shot>,
     // retext:<film>:<version>:<shot>:<line>), so a board that comes back after a remount or another film finds its chip in the
@@ -236,9 +119,7 @@ SOFTWARE.
     const chipKey=r=>r?.key||(r?.kind==='story'&&r.film?'story:'+r.film:'')
     // Our chips in his composer now: {source, r (the ref), label}.
     function chipList(sid){
-      let list=[]
-      try{if(sid)list=host.conversation.input.for(host.sessions.binding(sid).ctx).state.getSnapshot().occurrences}catch{}
-      return list.filter(o=>o.source.startsWith('clapperboard-')&&o.source!==legacy).map(o=>{const r=parse(o.ref);return {source:o.source,r,label:o.label??r?.label??''}})
+      return composerChips(sid).filter(o=>o.source.startsWith('clapperboard-')&&o.source!==legacy).map(o=>{const r=parse(o.ref);return {source:o.source,r,label:o.label??r?.label??''}})
     }
     function chipAt(sid,key){
       if(!sid||!key)return null
@@ -247,10 +128,7 @@ SOFTWARE.
     // Could the chip for this key come out now (true when there is none)?
     function chipFree(sid,key){
       if(!chipAt(sid,key))return true
-      try{
-        const s=host.conversation.input.for(host.sessions.binding(sid).ctx).state.getSnapshot()
-        return chipsMovable(s)||s.phase==='plain'&&!!document.querySelector('[data-composer-input] [data-composer-chip]')
-      }catch{return false}
+      return composerFree(sid)
     }
     const chipStuck=()=>Object.assign(Error('composer'),{code:'composer'})
     // Out of the composer: what was there (to put back), or null. One that cannot come out throws and nothing changed.
@@ -281,6 +159,7 @@ SOFTWARE.
     // 驻留/放开时宿主会发）和 Director 的上报重试；拿到输入对象后先按当前快照核一次（这中间条可能已经变了）再订它。
     // 卸载退订；换 sid 重订；binding 被放开也退订，重新驻留再订。
     const chipAwake=new Set()
+    // One listener that fails must not keep the others from waking; nothing of his is in here.
     function wakeChipInput(){chipAwake.forEach(fn=>{try{fn()}catch{}})}
     // Chips that left the composer with a message he sent (accepted by the host): the composer goes from its sending
     // phase back to plain and the chip is gone. Such a chip went out with his words — never a chip he deleted by hand, so
@@ -298,6 +177,7 @@ SOFTWARE.
     function settleSends(sid,heard){
       const input=chipInputOf(sid),film=roomsLive.get(sid)
       let qt='',draft=''
+      // The box is not held right now: judged without the queue this once, again on the next change or answer.
       try{const snap=input.state.getSnapshot();qt=queueText(snap);draft=snap.draft||''}catch{}
       const now=Date.now(),out={queued:[],sent:[],unsent:[]}
       if(film)heldLoad(film,sid,now)
@@ -345,7 +225,8 @@ SOFTWARE.
           chipAccepted.delete(source);chipSentOut.delete(source);out.unsent.push(source)
           // 确实没到导演手里（表里第 4 行）：这件事回到「还没发」，条放回输入口。已经在输入口里的（他在队列条上点了
           // 「编辑」、那段话回来了）不再放；后台已经没有这条意见的也不放。
-          if(e.chip&&account==='draft'&&!draft.includes(source)&&!chipIn(sid,source))backChip(sid,e.chip)
+          if(e.chip&&account==='draft'&&!draft.includes(source)&&!chipIn(sid,source))
+            Promise.resolve(backChip(sid,e.chip)).then(ok=>{if(ok===false)chipAside(sid,e.chip)})
         }
       }
       if(out.sent.length){draftSent(sid,out.sent);emitThings({type:'sent',sid,film,sources:out.sent})}
@@ -392,7 +273,7 @@ SOFTWARE.
         }
         if(list.length)localStorage.setItem(key,JSON.stringify(list));else localStorage.removeItem(key)
         e.saved=true
-      }catch{}
+      }catch{}   // storage refused: this page still knows it is on its way; only a reload would ask Host afresh
       return true
     }
     // Which chips a send took along: the composer was sending (`prev.phase`) and has settled to plain, and chips that
@@ -427,16 +308,9 @@ SOFTWARE.
       if(sent.length)for(const ms of [500,1700,4000,8000])setTimeout(()=>{if(sent.some(x=>chipAccepted.has(x)))emitThings({type:'check',sid,film:roomsLive.get(sid)})},ms)
       settleSends(sid)
       if(hand.length)handGone(sid,input,hand)
-      if(left.length||!prev||prev.sources.length!==sources.length+carry.length){emitThings({type:'chips',sid,film:roomsLive.get(sid)});pendingWatch.forEach(f=>{try{f()}catch{}})}
+      if(left.length||!prev||prev.sources.length!==sources.length+carry.length){emitThings({type:'chips',sid,film:roomsLive.get(sid)});pendingWatch.forEach(f=>{try{f()}catch{}})}   // a list that fails to redraw is not his words
       keepDraft(sid,input)
       return JSON.stringify(sources)
-    }
-    function chipInputOf(sid){
-      try{
-        const b=host.sessions.binding(sid)
-        const input=b?.ctx&&host.conversation.input.for(b.ctx)
-        return typeof input?.state?.subscribe==='function'?input:null
-      }catch{return null}
     }
     // 输入口的订阅按会话只挂一份：板子、灯、Room 都要跟着条的进出重画，各登记一个重画函数（useChipRev）；最后一个走了才退订。
     // 以前三处各订各的，同一次变动 trackChipSend 走三遍。冷换绑时输入口后到：跟着 retainInfo / chipAwake 重订。
@@ -445,7 +319,7 @@ SOFTWARE.
       let hub=chipHubs.get(sid)
       if(hub)return hub
       hub={subs:new Set(),input:null,stop:null,untie:null,seen:''}
-      const tell=()=>hub.subs.forEach(f=>{try{f()}catch{}})
+      const tell=()=>hub.subs.forEach(f=>{try{f()}catch{}})   // redraws only
       hub.attach=()=>{
         const next=chipInputOf(sid)
         if(!next){if(hub.input){hub.stop?.();hub.stop=null;hub.input=null}return}
@@ -458,7 +332,7 @@ SOFTWARE.
       hub.close=()=>{hub.untie?.();chipAwake.delete(hub.attach);hub.stop?.();hub.stop=null;hub.input=null;if(chipHubs.get(sid)===hub)chipHubs.delete(sid)}
       chipHubs.set(sid,hub)
       hub.attach()
-      try{hub.untie=host.sessions.retainInfo?.(sid)?.subscribe?.(hub.attach)||null}catch{}
+      hub.untie=composerWatch(sid,hub.attach)
       chipAwake.add(hub.attach)
       return hub
     }
@@ -571,11 +445,11 @@ SOFTWARE.
     // 或重载时一起摘掉——不然旧的那份还在替已经不在的板子回话。
     function pageListeners(){
       const hide=()=>{pageLeaving=true;for(const sid of keepers.keys())flushDraft(sid,true)},show=()=>{pageLeaving=false}
-      try{window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);window.addEventListener('storage',draftCleared)}catch{}
+      try{window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);window.addEventListener('storage',draftCleared);window.addEventListener('storage',startStored)}catch{}   // no window: a test
       openPeers()
       return ()=>{
-        try{window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);window.removeEventListener('storage',draftCleared)}catch{}
-        try{peers?.close()}catch{}
+        try{window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);window.removeEventListener('storage',draftCleared);window.removeEventListener('storage',startStored)}catch{}
+        try{peers?.close()}catch{}   // closed already
         peers=null
       }
     }
@@ -584,7 +458,7 @@ SOFTWARE.
     const hiddenNotes=new Set(),thingWatch=new Set(),trashNow=new Map(),knownNotes=new Map()
     const noteHidden=id=>hiddenNotes.has(id)
     function emitThings(e){thingWatch.forEach(f=>{try{f(e)}catch(err){console.warn('[clapperboard] things',err)}})}
-    // e.type: gone（刚删，分身先藏）| settled（后台答应了）| back（恢复了，或没删成补回来了）| purged（过期，真的清了）| sent（条跟着话发出去了）| chips（输入口里的条变了）| peer（同一浏览器里别的页动了这部片）
+    // e.type: gone（刚删，分身先藏）| settled（后台答应了）| back（恢复了，或没删成补回来了）| purged（过期，真的清了）| begun（起始框刚给这部空片请来导演）| sent（条跟着话发出去了）| chips（输入口里的条变了）| peer（同一浏览器里别的页动了这部片）
     function onThings(f){thingWatch.add(f);return ()=>{thingWatch.delete(f)}}
     function useThings(fn,all){
       const [rev,bump]=React.useReducer(n=>n+1,0),ref=useRef(fn)
@@ -758,9 +632,7 @@ SOFTWARE.
       useLayoutEffect(()=>{
         const bar=me.current?.firstElementChild
         if(!bar)return
-        let el=me.current,box=null
-        while(el&&!(box=el.querySelector?.('[data-composer-input]')))el=el.parentElement
-        const r=(box?.closest('form')||box?.parentElement||box)?.getBoundingClientRect(),b=bar.getBoundingClientRect()
+        const r=composerBox(me.current),b=bar.getBoundingClientRect()
         if(!r)return
         const dx=Math.round(r.left-b.left),dy=Math.round(r.top-8-b.height-b.top)
         if(dx||dy||!at?.ok)place(p=>({left:(p?.left||0)+dx,top:(p?.top||0)+dy,ok:true}))
@@ -786,12 +658,15 @@ SOFTWARE.
     let peers=null
     function openPeers(){try{
       if(peers)return
+      // Without it (an old browser) two pages of one film just do not know of each other, as before.
       peers=new BroadcastChannel('clapperboard-composer')
       peers.onmessage=e=>{
         const m=e.data||{}
         if(m.have&&m.to===tabId)heldElsewhere.add(m.have)
         // 别的页刚删了 / 恢复了 / 发了这部片的东西：这一页马上重读，不等 10 秒那一轮。
         if(m.changed&&m.tab!==tabId)emitThings({type:'peer',film:m.changed})
+        // The same for the sentence in the start box (34-start.js): is this the window he is writing it in?
+        if(m.words&&m.tab!==tabId&&sidOfFilm(m.words)&&startKept.get(m.words)?.text)peers?.postMessage({have:startKey(m.words),to:m.tab})
         if(!m.ask||m.tab===tabId)return
         const input=chipInputOf(sidOfFilm(m.ask))
         if(!input)return
@@ -807,7 +682,7 @@ SOFTWARE.
     //   写入一次一个、带序号、失败就重试，直到后台答应；跟着话发出去的「要小样 / 拼法 / 故事」条同时报一笔 sent，
     //   后台和本地都记着，之后不管哪份旧稿都不许把它带回输入口。
     const draftBody=s=>({text:s.draft,references:s.occurrences.map(o=>({source:o.source,ref:o.ref,offset:o.offset,length:o.length,label:o.label,clipboardText:o.clipboardText}))})
-    const ownChip=isChipXSource
+    const ownChip=source=>isChipXSource(source)
     const ownChips=body=>body.references.filter(r=>ownChip(r.source)).map(r=>({source:r.source,ref:r.ref,...(typeof r.label==='string'?{label:r.label}:{})}))
     const draftKey=(film,sid)=>'cb-draft:'+film+':'+sid
     function localDraft(film,sid){
@@ -820,18 +695,22 @@ SOFTWARE.
       if(body&&(body.text||body.references.length))return {...body,tab,...(sending?{sending:now}:{})}
       return had&&had.tab&&had.tab!==tab?had:null
     }
+    // true：存下了（或本来就不用动）；false：浏览器不让存，这段话只在这一页上——调用方不许当成存好了。
     function keepLocal(film,sid,body,sending){
       try{
         const had=localDraft(film,sid),next=localNext(had,body,tabId,sending,Date.now())
-        if(next===had)return
+        if(next===had)return true
         if(next)localStorage.setItem(draftKey(film,sid),JSON.stringify(next))
         else localStorage.removeItem(draftKey(film,sid))
-      }catch{}
+        return true
+      }catch(e){console.warn('[clapperboard] draft not stored',e);return false}
     }
+    // What did not go back into the box is stored along with what is in it now, so neither pushes the other out.
+    const withAside=(k,body)=>!k.aside?body:body.text||body.references.length?{...body,aside:k.aside}:k.aside
     // 刷新、重开之后这一页的记号是新的，存着的那份还记着上一页：没有别的页拿着它（restoreDraft 问过了）时它归这一页，
     // 之后这一页清空 / 发掉才清得掉它（不认领的话，发出去的话会留在本地、下次重开又回到输入口——真窗口实测过）。
     function adoptLocal(film,sid){
-      try{const had=localDraft(film,sid);if(had&&had.tab!==tabId)localStorage.setItem(draftKey(film,sid),JSON.stringify({...had,tab:tabId}))}catch{}
+      try{const had=localDraft(film,sid);if(had&&had.tab!==tabId)localStorage.setItem(draftKey(film,sid),JSON.stringify({...had,tab:tabId}))}catch{}   // still stored under the old mark: at worst it comes back once more
     }
     // 别的页把这份稿清掉了（它先写过、又清空或发掉了），而这一页的输入口里还有没发的东西：把这一页的再写回去——
     // 不然这一页不再改字就关掉，重开时字就没了。只在「被清掉」时写，两页都有内容时不抢。
@@ -839,8 +718,8 @@ SOFTWARE.
       if(!e||e.newValue!=null||!String(e.key||'').startsWith('cb-draft:'))return
       for(const [sid,k] of keepers)if(k.ready&&e.key===draftKey(k.film,sid))try{
         const body=draftBody(k.input.state.getSnapshot())
-        if(body.text||body.references.length)keepLocal(k.film,sid,body)
-      }catch{}
+        if(body.text||body.references.length||k.aside)keepLocal(k.film,sid,withAside(k,body))
+      }catch{}   // the box is being let go: what is in it was stored at its last change
     }
     // 后台对一次清单写入的回话算什么（纯函数）：'written' 记下了 | 'stale' 没写：同一页更晚的一次已经写了 |
     //   'foreign' 没写：片绑到别的会话了（不重试）| 'retry' 没成，过会儿再来。没写的那两种，这次带去的「已发」不许当成记下了。
@@ -851,7 +730,7 @@ SOFTWARE.
         const key='cb-sent:'+film,had=JSON.parse(localStorage.getItem(key)||'[]'),list=Array.isArray(had)?had:[]
         if(!add)return list
         localStorage.setItem(key,JSON.stringify([...new Set([...list,...add])].slice(-100)))
-      }catch{}
+      }catch{}   // Host keeps the same list (composer.json `sent`); this is the second copy
       return []
     }
     // 后台只有条、没有字的时候（别的浏览器、本地清过）：照条的清单拼一份能放回输入口的稿。纯函数。
@@ -907,14 +786,15 @@ SOFTWARE.
       const s=input.state.getSnapshot(),body=draftBody(s)
       // 正在发送：这份稿先标上「在发」。发成了输入口会空（下面清掉）；没发成它原样回来（下面改回普通的一份）；
       // 途中页面走了，回来时照 draftToRestore 判，不直接塞回去。
-      if(s.phase==='sending'){if(!k.marked){k.marked=true;keepLocal(k.film,sid,body,true)}return}
+      if(s.phase==='sending'){if(!k.marked){k.marked=true;keepLocal(k.film,sid,withAside(k,body),true)}return}
       const sig=JSON.stringify(body)
       if(sig===k.last&&!k.marked)return
       k.last=sig;k.marked=false
-      keepLocal(k.film,sid,body)
+      const lost=!keepLocal(k.film,sid,withAside(k,body))&&draftHas(body)
+      if(lost!==!!k.unsaved){k.unsaved=lost;asideTell()}
       const chips=ownChips(body),csig=JSON.stringify(chips)
       if(csig!==k.chips||k.tomb?.length){k.chips=csig;pushChips(sid,chips)}
-      pendingWatch.forEach(f=>{try{f()}catch{}})
+      pendingWatch.forEach(f=>{try{f()}catch{}})   // redraws only
     }
     // 这几条确实发出去了（trackChipSend 判的）：没有意见可对账的那几种记一笔，本地当场、后台跟着下一次写入。
     function draftSent(sid,sources){
@@ -924,17 +804,20 @@ SOFTWARE.
       if(k){k.tomb=[...(k.tomb||[]),...gone];k.chips=null}
     }
     function flushDraft(sid,leaving){const k=keepers.get(sid);if(k?.want)pushChips(sid,null,leaving)}
-    async function restoreDraft(sid,film){
-      const input=chipInputOf(sid)
-      if(!input||keepers.get(sid)?.input===input)return
-      const k={film,input,ready:false,last:'',chips:'[]'}
+    // `again`：上次没放回去的（k.aside），或后台那次没读到（k.unread），再来一次。返回后 k.aside 为空才是都放回去了。
+    async function restoreDraft(sid,film,again){
+      const input=chipInputOf(sid),was=keepers.get(sid)
+      if(!input||was?.input===input&&(!again||!was.ready))return
+      const kept=again&&was?.input===input?was.aside:null
+      const k={film,input,ready:false,last:'',chips:'[]',aside:kept,...(again&&was?{tomb:was.tomb}:{})}
       keepers.set(sid,k)
       const mine=()=>keepers.get(sid)===k&&chipInputOf(sid)===input
-      let free=true,saved=null
+      let free=true,saved=null,failed=false
       try{
         saved=await request('composer',{film})
         if(!mine())return
-        let local=localDraft(film,sid)
+        let local=kept||localDraft(film,sid)
+        if(!kept&&draftHas(local?.aside))k.aside=local.aside
         // 升级：旧 composer.json 里的字搬到本地一次。
         // 读回来确认真存进了本地，才告诉后台可以把文件里的字抹掉（moved）；存不进（存储满了 / 被禁用）就留在后台，下次再搬。
         if(!local&&saved.legacy){
@@ -969,26 +852,41 @@ SOFTWARE.
             for(const r of refs){const m=/^clapperboard-note:(.+)$/.exec(r.source);if(m&&notes.find(n=>n.id===m[1])?.state!=='draft')dead.add(r.source)}
           }
           if(refs.some(r=>r.source.startsWith('clapperboard-cut:'))){
-            const cut=await request('cut',{film}).catch(()=>null)
+            // Host says null when there is none; an answer that did not come is not that: the chip is kept and tried again.
+            const cut=await request('cut',{film})
             for(const r of refs)if(r.source.startsWith('clapperboard-cut:')&&!(cut?.state==='draft'&&r.source==='clapperboard-cut:'+cut.id))dead.add(r.source)
           }
           if(refs.some(r=>r.source.startsWith('clapperboard-story:'))){
-            const story=await request('story',{film}).catch(()=>null)
+            const story=await request('story',{film})
             for(const r of refs)if(r.source.startsWith('clapperboard-story:')&&!(story?.changes?.state==='draft'&&r.source==='clapperboard-story:'+story.changes.id))dead.add(r.source)
           }
           const live=draftToRestore(doc,dead,source=>notes.find(n=>'clapperboard-note:'+n.id===source)?.state==='draft')
           if(!mine())return
           const now=input.state.getSnapshot()
-          if(!live){if(!now.draft&&!now.occurrences.length)keepLocal(film,sid,null)}
-          else if(!now.draft&&!now.occurrences.length){
-            live.references.forEach(r=>ensureSource(r.source))
-            host.conversation.input.requestDraftInitialization(host.sessions.binding(sid),{prompt:live})
-          }else if(!now.occurrences.some(o=>ownChip(o.source))){
-            // 宿主已经把他打的字放回来了，条没回来：只把条补上，字不动。
-            for(const r of live.references)if(ownChip(r.source))try{insertChip(sid,parse(r.ref),r.label)}catch(e){console.warn('[clapperboard] chip back',e)}
+          const empty=!now.draft&&!now.occurrences.length,left=live&&!empty?draftMissing(live,now):live
+          if(kept)k.aside=null
+          if(!live){if(empty&&!k.aside)keepLocal(film,sid,null)}
+          else if(empty){
+            left.references.forEach(r=>ensureSource(r.source))
+            if(composerFill(sid,left)!=='applied')k.aside=left
+          }else if(left){
+            // 他按了「放回输入框」，框里又已经有字：DSH 只收纯文字追加在后面，条随后一颗颗补。
+            const words=draftWords(left),wrote=!!kept&&!!words&&composerFill(sid,{text:words,references:[]},true)==='applied'
+            // 宿主已经把他打的字放回来了，条没回来：只把条补上，字不动。没补上的、和他现在写的对不上的字，留着给他看。
+            const may=kept||!now.occurrences.some(o=>ownChip(o.source))
+            const out=left.references.filter(r=>{
+              if(!may||!ownChip(r.source))return false
+              try{insertChip(sid,parse(r.ref),r.label);return false}catch(e){console.warn('[clapperboard] chip back',e);return true}
+            })
+            if(words&&!wrote)k.aside=draftWithout(left,new Set(left.references.filter(r=>!out.includes(r)).map(r=>r.source)))
+            else if(out.length)k.aside=chipsDoc(out,ref=>clip(blockOf(parse(ref))))
           }
         }
-      }catch(e){console.warn('[clapperboard] draft back',e)}
+      }catch(e){
+        console.warn('[clapperboard] draft back',e);failed=true
+        // 没读到后台，或放回时出错：存着的那份先留在一边，不许被他接下来打的字盖掉。
+        if(mine()&&!k.aside){const doc=localDraft(film,sid);if(draftHas(doc)){const left=draftMissing(doc,input.state.getSnapshot());k.aside=left&&{...left,...(doc.sending?{sending:doc.sending}:{})}}}
+      }
       finally{
         // 从这一刻的样子算起。别的页拿着草稿时，这一页空着的输入口不许把它存成「空」；读后台没读成（saved 是 null）
         // 也不许拿这一页的空清单去盖。除此之外把后台的清单对成这一页现在的样子（旧文件里的字也就此抹掉）。
@@ -997,8 +895,10 @@ SOFTWARE.
             const body=draftBody(input.state.getSnapshot()),chips=ownChips(body)
             k.last=JSON.stringify(body);k.chips=JSON.stringify(chips)
             if(saved&&free&&(saved.legacy&&k.moved||saved.tab!==tabId&&(saved.chips?.length||chips.length)))pushChips(sid,chips)
-          }catch{}
-          k.ready=true;trackChipSend(sid,input)
+          }catch{}   // the box went away in between: its next hold starts this over
+          k.unread=failed
+          if(again)k.last=''
+          k.ready=true;trackChipSend(sid,input);asideTell()
         }
       }
     }
@@ -1008,9 +908,8 @@ SOFTWARE.
         if(!sid)return
         roomsLive.set(sid,film)
         const go=()=>{restoreDraft(sid,film)}
-        let untie=null
         chipAwake.add(go);go()
-        try{untie=host.sessions.retainInfo?.(sid)?.subscribe?.(go)||null}catch{}
+        const untie=composerWatch(sid,go)
         return ()=>{chipAwake.delete(go);untie?.();flushDraft(sid,true);keepers.delete(sid);if(roomsLive.get(sid)===film)roomsLive.delete(sid)}
       },[sid,film])
     }
@@ -1032,12 +931,15 @@ SOFTWARE.
       if(sid)settleSends(sid,{notes,asked,delivered:data.delivered,working:!!data.film?.work})
       for(const [source] of chipSentOut){const m=/^clapperboard-note:(.+)$/.exec(source),n=m&&notes.find(x=>x.id===m[1]);if(n&&n.state!=='draft')chipSentOut.delete(source)}
       if(!sid)return
+      // Host answers again: what could not be read when the film was opened is put back now.
+      if(keepers.get(sid)?.unread)restoreDraft(sid,film,true)
       for(const c of chipList(sid)){
         const m=/^clapperboard-note:(.+)$/.exec(c.source)
         if(!m||c.r?.film!==film||!(chipBorn.get(c.source)<asked)||hiddenNotes.has(m[1]))continue
         const n=notes.find(x=>x.id===m[1])
         if(/^(cast|wall):/.test(c.r?.key||'')&&(!n||n.state==='draft')&&typeof syncBoardChoice==='function'){syncBoardChoice(sid,c,notes);continue}
         if(n?.rev!==before?.find(x=>x.id===m[1])?.rev)emitThings({type:'revision',sid,film})
+        // Not now (sending): Host's next answer finds it here still and takes it then.
         if(!n||n.state!=='draft')try{dropChip(sid,c.source)}catch{}
       }
       // 已经到导演手里的条：从这一页的输入口拿走（程序拿走，不是手删：不进「已删掉」），各处照「已发」显示，
@@ -1086,7 +988,20 @@ SOFTWARE.
       const s=input.state.getSnapshot()
       return draftWithout({text:s.draft,references:s.occurrences},new Set(s.occurrences.map(o=>o.source))).text.trim()
     }
-    function onPending(fn){pendingWatch.add(fn);return ()=>{pendingWatch.delete(fn)}}
+    // pendingKept(filmId) → 他写了、但不在输入口里的：放不回去的，或这里没有输入口、只存在浏览器里的。{words, notes}
+    // pendingCount(filmId) → 上面三样一共几条：「现在」那一行、清单、板头「和导演说话」上的数，都是这一个。
+    function pendingKept(filmId){
+      const sid=sidOfFilm(filmId)
+      // Judged gone though it can still be read: pending and pendingWords have it already.
+      if(!sid||boxGone.has(sid)&&chipInputOf(sid))return {words:'',notes:0}
+      const {words,notes}=keptOut(sid)
+      return {words,notes}
+    }
+    function pendingCount(filmId){
+      const kept=pendingKept(filmId)
+      return pending(filmId).length+(pendingWords(filmId)?1:0)+kept.notes+(kept.words?1:0)
+    }
+    function onPending(fn){pendingWatch.add(fn);asideWatch.add(fn);return ()=>{pendingWatch.delete(fn);asideWatch.delete(fn)}}
     function removeThing(filmId,key){
       const sid=sidOfFilm(filmId),c=sid&&chipAt(sid,key)
       return c?forgetThings(sid,[c],{inComposer:true}):Promise.resolve()
@@ -1094,7 +1009,7 @@ SOFTWARE.
     // ---- 板上原位的「撤销」（刚加入的那件事旁边那颗，约 5 秒）。offer 是各功能交给板子的那个对象；它放进输入口的那一条
     // 记在 offer.source（条的名字）；圈和灯里的回答从 offer.note 认。不带 source 的撤销不是「把这件事整件拿掉」
     // （改回上一步、拿回扔掉的圈、收起的片），照旧走它自己的 act。
-    function offerSource(o){return o?.source||(o?.note&&(o.kind==='note'||o.kind==='pick')?'clapperboard-note:'+o.note:'')}
+    function offerSource(o){return o?.source||(o?.note&&o.kind==='note'?'clapperboard-note:'+o.note:'')}
     // undoThing(sid,film,offer) → 按「撤销」= 和「意见」里的垃圾桶、输入口手删同一件事、同一条路（forgetThings）：各处分身
     // 同时消失，出「已删掉 · 恢复」。返回 Promise；返回 null = 这颗撤销不归这里（调用方走自己的 act）。
     // offer.absent：这件事不带条（回看点），照样进回收（要 offer.rev）。
@@ -1152,7 +1067,7 @@ SOFTWARE.
     // picture and the composer never tell two stories. `fn` gets what came out; its answer is returned.
     async function withdraw(sid,key,fn){
       const c=sid?takeChip(sid,key):null
-      try{return await fn(c)}catch(e){backChip(sid,c);throw e}
+      try{return await fn(c)}catch(e){if(c)Promise.resolve(backChip(sid,c)).then(ok=>{if(ok===false)chipAside(sid,c)});throw e}
     }
     // A change to the thing behind a chip, the same way: the old chip out, the host, then the new chip (what `fn` returns,
     // {r,label}, or none) in its place. Kept by the host but not let into the composer: the board stays as the host has it
@@ -1187,15 +1102,14 @@ SOFTWARE.
       // 「已删掉 · 恢复」在的时候不说（两样都贴在输入口上方，会盖住）。
       useThings()
       const anyChip=chips.length>0&&!trashNow.has(sessionId)
-      useEffect(()=>anyChip?firstTime('first-pending',page=>page.querySelector('[data-composer-input] [data-composer-chip]'),
+      useEffect(()=>anyChip?firstTime('first-pending',composerFirstChip,
         t('记下了，还没发给导演。想好了按右下角的发送。')):undefined,[anyChip])
       useLayoutEffect(()=>{
-        editors.set(sessionId,inputActions)
-        return ()=>{if(editors.get(sessionId)===inputActions)editors.delete(sessionId)}
+        return composerHold(sessionId,inputActions)
       },[sessionId,inputActions])
       useLayoutEffect(()=>{
-        let input
-        try{input=host.conversation.input.for(host.sessions.binding(sessionId).ctx)}catch{return}
+        const input=chipInputOf(sessionId)
+        if(!input)return
         function read(){
           const list=input.state.getSnapshot().occurrences.filter(o=>o.source.startsWith('clapperboard-')&&o.source!==legacy)
           list.forEach(o=>ensureSource(o.source))
@@ -1204,33 +1118,7 @@ SOFTWARE.
         read()
         return input.state.subscribe(read)
       },[sessionId])
-      // The × on one of our chips: only the 16×16 box at its leading cell (where the × is drawn) counts; pointerdown
-      // is held off the editor so the caret/selection does not move, and the click rides dropChip with the chip element
-      // (so it can find the span even when a host quote is in the draft). What follows is the composer's own change,
-      // exactly what a Backspace removal leaves behind.
-      useEffect(()=>{
-        function targetOf(e){
-          const t=e.target instanceof Element?e.target:null,chip=t?.closest?.('[data-composer-chip]')
-          if(!chip)return null
-          const source=chip.getAttribute('data-composer-chip')
-          if(!isChipXSource(source))return null
-          const inner=chip.firstElementChild
-          return inner instanceof Element&&chipXHit(inner.getBoundingClientRect(),e.clientX,e.clientY)?{chip,source}:null
-        }
-        function down(e){if(targetOf(e)){e.preventDefault();e.stopPropagation()}}
-        function click(e){const hit=targetOf(e);if(!hit)return;e.preventDefault();e.stopPropagation();try{dropChip(sessionId,hit.source,hit.chip)}catch(err){console.warn('[clapperboard] chip x',err)}}
-        // 退格一下就删（见 chipBeforeCaret）：宿主照常吃掉条后面那个空格，这里紧跟着把条拿走——和点 × 同一条路。
-        function key(e){
-          const chip=chipBeforeCaret(e,document.getSelection())
-          if(!chip||!chip.closest?.('[data-composer-input]'))return
-          const source=chip.getAttribute('data-composer-chip')
-          setTimeout(()=>{try{if(chip.isConnected)dropChip(sessionId,source,chip)}catch(err){console.warn('[clapperboard] chip backspace',err)}},0)
-        }
-        document.addEventListener('pointerdown',down,true)
-        document.addEventListener('click',click,true)
-        document.addEventListener('keydown',key,true)
-        return ()=>{document.removeEventListener('pointerdown',down,true);document.removeEventListener('click',click,true);document.removeEventListener('keydown',key,true)}
-      },[sessionId])
+      useEffect(()=>composerHands(sessionId),[sessionId])
       const conflicts=chips.map(o=>{
         const r=parse(o.ref),n=knownNotes.get(r?.film)?.find(n=>n.id===r.id)
         const board=choiceConflicts.get(o.source)
@@ -1316,7 +1204,7 @@ SOFTWARE.
     function FixedChat(props){return props.renderSlot('conversation.session',{view:'chat'})}
     let welcomeSid
     function Welcome(){
-      return div('cb-welcome',h(Wordmark,{act:()=>{try{host.conversation.input.for(host.sessions.binding(welcomeSid).ctx).focus()}catch{}}}))
+      return div('cb-welcome',h(Wordmark,{act:()=>composerFocus(welcomeSid)}))
     }
     function ChatBody({sessionId,useSession,useConversation,useSessions,renderFactorySlot}){
       const session=useSession(s=>s)
@@ -1348,23 +1236,36 @@ SOFTWARE.
       return ()=>{disposed=true;ref?.release()}
     }
     function Director({sid,SessionProvider,renderSlot,focus}){
-      const [session,set]=useState(),[attempt,retry]=useState(0)
+      const [session,set]=useState(),[attempt,retry]=useState(0),[trying,busy]=useState(false)
       useEffect(()=>{
-        const drop=holdDirector(host.sessions,sid,ref=>{set(ref);wakeChipInput()},()=>set(null))
-        return ()=>{drop();wakeChipInput()}
+        // A no can come back at once: 连接中… stands long enough to be read, or the press looks like nothing happened.
+        let timer
+        const until=Date.now()+(attempt?600:0)
+        const drop=holdDirector(host.sessions,sid,ref=>{busy(false);set(ref);wakeChipInput()},()=>{set(null);timer=setTimeout(()=>busy(false),Math.max(0,until-Date.now()))})
+        return ()=>{clearTimeout(timer);drop();wakeChipInput()}
       },[sid,attempt])
       useEffect(()=>{
         if(session&&focus){
-          const frame=requestAnimationFrame(()=>{try{host.conversation.input.for(host.sessions.binding(sid).ctx).focus()}catch{}})
+          const frame=requestAnimationFrame(()=>composerFocus(sid))
           return ()=>cancelAnimationFrame(frame)
         }
       },[session,focus])
-      if(session===null)return div('cb-blank',span('',t('没连上这部片的导演，仍可看片和直接改。')),btn(t('重新连接'),()=>{set(undefined);retry(n=>n+1)},'cb-primary'))
-      return session&&h(SessionProvider,{session},renderSlot('clapperboard.chat',{}))
+      if(session===null)return div('cb-lost',chatGlyph(),h('strong',null,t('没连上这部片的导演，仍可看片和直接改。')),btn(t(trying?'连接中…':'重新连接'),()=>{busy(true);retry(n=>n+1)},'',{disabled:trying}))
+      return session&&group(h(ComposerHelp,{key:'help',sid}),h(SessionProvider,{key:'chat',session},renderSlot('clapperboard.chat',{})))
     }
-    function Bind({film,done,inline=false}){
+    // Not under @scope, like the rest of what the board puts into this column: its rules stop at the column's edge.
+    STYLES.push(`
+ .cb-page .cb-lost{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center}
+ .cb-page .cb-lost>svg{flex:none;width:32px;height:32px;color:var(--sub)}
+ .cb-page .cb-lost>strong{margin-bottom:8px;font-size:16px;line-height:24px;font-weight:600;text-wrap:balance}
+ .cb-page .cb-lost>button{all:unset;box-sizing:border-box;height:44px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:14px;font-weight:600;cursor:pointer}
+ .cb-page .cb-lost>button:not(:disabled):hover{background:color-mix(in oklab,var(--ink) 88%,var(--paper))}
+ .cb-page .cb-lost>button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+ .cb-page .cb-lost>button:disabled{background:var(--chip);color:var(--sub);cursor:default}
+`)
+    function Bind({film,done}){
       const {data,error,reload}=useLoad('sessions',{})
-      const [q,query]=useState(''),[issue,fail]=useState(),[busy,wait]=useState(false),[list,show]=useState(!inline)
+      const [q,query]=useState(''),[issue,fail]=useState(),[busy,wait]=useState(false)
       async function select(session){
         if(busy)return
         wait(true);fail()
@@ -1375,35 +1276,34 @@ SOFTWARE.
           if(e.code==='stale'){await refreshList();done(true)}else{wait(false);fail(e)}
         }
       }
-      const create=btn(group(icon('add'),t(busy?'连接中…':'新建导演会话')),()=>select(),'cb-primary',{disabled:busy})
-      if(!list)return div('cb-no-director',chatGlyph(),h('strong',null,t('还没有导演会话')),create,
-        btn(t('选择已有会话'),()=>{fail();show(true)},'cb-ref-action',{disabled:busy}),failure(issue))
+      const create=btn(group(icon('add'),t(busy?'连接中…':'新建导演会话')),()=>select(),'cb-bind-new',{disabled:busy})
       const matches=data?.sessions.filter(s=>match(nameOf(s),q)),empty=matches&&!matches.some(s=>!s.takenBy)
-      return div('cb-bind',h(Finder,{label:'找会话',q,set:x=>x!==null?query(x):!busy&&(inline?show(false):done())}),
+      return div('cb-bind',h(Finder,{label:'找会话',q,set:x=>x!==null?query(x):!busy&&done()}),film.latest&&h(StartSaid,{film:film.id}),
         empty&&div('cb-bind-empty',t(q&&!matches.length?'没有匹配的会话':'没有可用的会话')),
-        (!inline||empty)&&create,failure(issue||error,issue?null:reload),matches?.map(s=>s.takenBy?
+        create,failure(issue||error,issue?null:reload),matches?.map(s=>s.takenBy?
           // A conversation already directing another film stays in the list, greyed, with that film's name.
           btn(span('cb-takeninfo',cut(nameOf(s)),span('cb-taken',t('《{f}》的导演').replace('{f}',s.takenBy))),null,'cb-takenrow',{key:s.id,disabled:true}):
           btn(cut(nameOf(s)),()=>select(s.id),'',{key:s.id,disabled:busy})))
     }
-    // A film before its first cut: the stage it will play on, empty; its controls are there but dimmed and off.
     function Void({film,home,talk,end,more,board,desk,setDesk}){
-      const close=()=>setDesk(null),ready=()=>{close();refreshList();emitThings({type:'peer',film:film.id})}
-      const tools=div(board?'cb-tools':'cb-create',btn(t('拆参考试拍'),()=>setDesk('study'),'cb-series-open',{'data-tip':t('选视频，再用自己的图片试拍')}),btn(t('一张图做短片'),()=>setDesk('studio'),'cb-series-open'))
-      const off={disabled:true},why=s=>({disabled:true,'data-tip':t(s)})
+      // seed: what he put into the start box (34-start.js); the desk it opens begins with it.
+      const [seed,plant]=useState(null),open=(name,from)=>{plant(from||null);setDesk(name)}
+      const close=()=>{plant(null);setDesk(null)},ready=()=>{
+        // As the thing's name his words are in the film. Any others wait for the director's box (useStartHand).
+        if(desk==='studio'&&studioName(seed?.text))startDone(film.id)
+        close();refreshList();emitThings({type:'peer',film:film.id})
+      }
+      useStartHand(film.id,sidOf(film),!!board&&!desk)
+      const tools=board&&div('cb-tools',btn(t('拆参考试拍'),()=>setDesk('study'),'cb-series-open',{'data-tip':t('选视频，再用自己的图片试拍')}),btn(t('一张图做短片'),()=>setDesk('studio'),'cb-series-open'))
       return h('section',{className:'cb-view cb-void'},
         div('cb-head',home,cut(film.title),more,span('cb-grow'),h('span',{className:'cb-lamp','data-tip':t('导演有话时，这盏灯会亮'),'data-tip-at':'left'},h(LampIcon,{lit:false})),end),
-        board,board&&h(TurnLine,{film,sid:sidOf(film),over:true,showChat:talk}),div('cb-screen',div('cb-empty',h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),
+        board,board&&h(TurnLine,{film,sid:sidOf(film),over:true,showChat:talk}),!board?h(FilmStart,{film,open,desk,talk:sidOf(film)?talk:()=>emitThings({type:'begun',film:film.id})}):div('cb-screen',div('cb-empty',h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),
             h('svg',{viewBox:'0 0 776 436','aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:1.2},
               h('circle',{cx:388,cy:218,r:130}),h('circle',{cx:388,cy:218,r:102}),h('path',{d:'M213 218H563M388 60V376'})),
-            !board&&tools,h(VoidSay,{film})),
-          !board&&talk&&div('cb-tools',btn(t('跟导演说想拍什么'),talk,'cb-ref-open'))),
-        div('cb-desk',board&&tools,!board&&div('cb-strip',div('cb-film off',div('cb-reel',h('i',{className:'cb-playhead',style:{left:'0px'}}))),div('cb-cap')),
-          !board&&div('cb-transport',span('cb-clock',time(0),span('cb-total',' / '+time(0))),
-            div('cb-deck',tool('left','上一个镜头',null,off),btn(h(PlayIcon,{playing:false}),null,'cb-play',{...why('等第一版片子出来就能放'),'data-tip-at':'up','aria-label':t('播放')}),tool('right','下一个镜头',null,off)),
-            div('cb-util',tool('volume','静音',null,off),tool('expand','放大',null,off)))),
-        desk==='study'&&h(ReferenceDesk,{id:film.id,sid:sidOf(film),connect:talk,close,ready}),
-        desk==='studio'&&h(SeriesStudio,{id:film.id,close,ready}))
+            h(VoidSay,{film}))),board&&div('cb-desk',tools),
+        desk==='try'&&h(TryDesk,{key:film.id,id:film.id,head:film.latest||null,seed:seed?.clips,close,ready}),
+        desk==='study'&&h(ReferenceDesk,{id:film.id,sid:sidOf(film),seed,connect:talk,close,ready}),
+        desk==='studio'&&h(SeriesStudio,{id:film.id,seed,close,ready}))
     }
     // A film poll that comes back the same keeps the value it had (no redraw). What hangs under the board still asks
     // Host whether it changed: each Room tells the parts under its own Viewer, through this. The empty stage has no
@@ -1430,6 +1330,7 @@ SOFTWARE.
       // 条的去留在这里订一次（没有版本的空片也订得上）；没发的字和条按片存、回来放回（useDraftKeep）。
       useChipRev(sid)
       useDraftKeep(sid,id)
+      useStartHand(id,sid,!desk&&!!data?.versions.length)
       async function pull(quiet){
         const token=++ticket.current,asked=Date.now()
         try{
@@ -1449,7 +1350,9 @@ SOFTWARE.
       // 他自己这一页删了、恢复了、发了：马上问后台，不等 10 秒那一轮（发出的那条要后台对账，隔一下再问一次）。
       useThings(e=>{
         if(e.film!==id||e.type==='gone'||e.type==='busy')return
+        if(e.type==='begun')return meet(n=>n+1)
         pull(false);refreshList()
+        // The other page asks by itself every ten seconds; this only makes it sooner.
         if(e.type!=='peer'&&e.type!=='chips')try{peers?.postMessage({changed:id,tab:tabId})}catch{}
         if(e.type==='sent')setTimeout(()=>{if(roomsLive.get(sid)===id)pull(false)},1500)
       })
@@ -1473,23 +1376,31 @@ SOFTWARE.
         set.add(f);revealers.set(sid,set)
         return ()=>{set.delete(f);if(!set.size&&revealers.get(sid)===set)revealers.delete(sid)}
       },[sid])
-      const embedded=!!slot&&!!(sid||shell)
+      // Nobody directs this film yet: no column for that. What was said in it stands at the end of the head, one quiet
+      // button (the film has the width, and an empty film's start box the one primary); the column comes once there is one.
+      const embedded=!!slot&&!!sid
+      const bar=shell&&(sid?shell.bar:{...shell.bar,chat:btn(t(film.latest?'找导演':'选择已有会话'),()=>bind(true),'cb-bind-btn cb-bind-end')})
+      // He started or chose one here: his words are waiting in its box, so the column opens on it, folded or not.
+      const [met,meet]=useState(0)
+      useEffect(()=>{if(met&&sid){meet(0);showChat()}},[met,sid])
       // In the page the films rail's switch stands where the way back used to be.
       const home=shell?shell.bar.rail:back&&tool('back','片库',back)
       return h('div',{ref:room,className:'cb-room'+(embedded?' split':'')+(chat?' talking':'')+(wide?' wide':'')},
         embedded&&div('cb-tabs',home,btn(t('板子'),()=>talk(false),chat?'':'cb-on'),btn(t('对话'),showChat,chat?'cb-on':'')),
         div('cb-board',failure(error,refresh),
-          !desk&&data?.versions.length?h(FilmPoll.Provider,{value:hub.current},h(Viewer,{data,refresh,sid,back,bar:shell?.bar,wide,expand,showChat:embedded?showChat:null})):
-            desk||!film.latest?h(StoryVoid,{desk,setDesk,film,home,end:embedded&&shell?.bar.chat,talk:embedded?showChat:sid?()=>{try{host.conversation.input.for(host.sessions.binding(sid).ctx).focus()}catch{}}:()=>bind(true)}):group(div('cb-head',home),div('cb-blank')),
+          !desk&&data?.versions.length?h(FilmPoll.Provider,{value:hub.current},h(Viewer,{data,refresh,sid,back,bar,wide,expand,showChat:embedded?showChat:shell?()=>bind(true):null})):
+            desk||!film.latest?h(StoryVoid,{desk,setDesk,film,home,end:bar?.chat,talk:embedded?showChat:sid?()=>composerFocus(sid):()=>bind(true)}):group(div('cb-head',home),div('cb-blank')),
           !sid&&!shell&&btn(t('找导演'),()=>bind(true),'cb-bind-btn'),
-          binding&&h(Bind,{film,done:()=>{bind(false);refresh()}})),
-        embedded&&shell?.gap,embedded&&(sid?div('cb-chat',h(Director,{...slot,key:sid,sid,focus})):
-          div('cb-chat cb-unbound',h(Bind,{film,inline:true,done:()=>{refresh();aim(n=>n+1)}}))))
+          binding&&!sid&&h(Bind,{film,done:ok=>{bind(false);refresh();if(ok&&shell)meet(n=>n+1)}})),
+        embedded&&shell?.gap,embedded&&div('cb-chat',h(Director,{...slot,key:sid,sid,focus})))
     }
     function Page(props){
       return div('cb-page',h('style',null,CSS+STYLES.join('')),h(Shell,{slot:props}))
     }
     function Board({sessionId}){
-      const films=useFilms(),film=films?.find(f=>sidOf(f)===sessionId)
-      return div('cb-page',h('style',null,CSS+STYLES.join('')),film?h(Room,{key:film.id,film}):films&&div('cb-blank',h(Logo,{size:44})))
+      const films=useFilms(),film=films?.find(f=>sidOf(f)===sessionId),[error,fail]=useState()
+      // Docked beside a conversation that directs no film: say so, and the way to the films.
+      const open=()=>{fail();try{host.layout.selectPanel(PANEL_ID)}catch(e){console.warn('[clapperboard] panel',e);fail(e)}}
+      return div('cb-page',h('style',null,CSS+STYLES.join('')),film?h(FilmGuard,{key:film.id},h(Room,{key:film.id,film})):
+        films&&div('cb-nofilm',h('p',null,t('这个会话没有片子')),btn(t('打开看片板'),open,'cb-nofilm-act'),failure(error,open)))
     }

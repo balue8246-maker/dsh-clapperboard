@@ -29,6 +29,43 @@ export async function currentStudy(store,id){
   }
   catch(e){if(e.code==='ENOENT')return null;throw e}
 }
+// A source sheet is a frozen observation, never a live link between two directors.
+// A small preview is sufficient to choose it. Never send other films' transcripts,
+// plans, session ids, file paths or original media in this picker.
+export async function recentStudies(store,target){
+  if(!isId(target)||!await store.getFilm(target))return fail('no_film')
+  const films=(await store.listFilms()).filter(f=>f.id!==target&&f.state!=='archived'&&isId(f.id))
+    .sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')))
+  const items=[]
+  for(const film of films.slice(0,32)){
+    const ref=await currentStudy(store,film.id).catch(()=>null)
+    if(!ref?.rev||ref.platform==='samples'||!ref.frames?.[0]?.image||!ref.local?.beats?.length)continue
+    const ix=ref.local.beats[0].frame
+    const image=ref.frames[ix]?.image||ref.frames[0].image
+    if(!/^data:image\/jpeg;base64,/.test(image))continue
+    items.push({film:film.id,title:film.title,rev:ref.rev,image,duration:ref.duration,beats:ref.local.beats.length})
+    if(items.length===6)break
+  }
+  return {items}
+}
+
+export async function reuseStudy(store,target,{film,rev}={}){
+  if(!isId(target)||!isId(film)||target===film||!rev)return fail('bad_body')
+  // Read the source once. The new film gets independent identities and no audio capability.
+  const original=await store.getFilm(film)
+  if(!original||original.state==='archived')return fail('stale')
+  const ref=await currentStudy(store,film)
+  if(!ref||ref.platform==='samples'||ref.rev!==rev||!ref.frames?.length||!ref.local?.beats?.length)return fail('stale')
+  const {frames,local,duration,ocr=false}=ref
+  const study={id:randomUUID(),rev:randomUUID(),platform:'samples',frames,local,duration,ocr,caption:'',audio:false}
+  return store.withFilmLock(target,async()=>{
+    const dest=await store.getFilm(target)
+    if(!dest||dest.state==='archived'||await currentStudy(store,target))return fail('stale')
+    await store.atomicWrite(pathFor(store,target),JSON.stringify(study))
+    return {study}
+  })
+}
+
 export async function importStudy(store,hub,id,expected,source,extract){
   if(!isId(id))return fail('no_film')
   return withFrameSlot(async decode=>{

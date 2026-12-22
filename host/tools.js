@@ -141,7 +141,10 @@ async function cutCommands(cut, film, filmId, label, store, versions) {
     return { instruction: `先在本片导演会话用 clapperboard_film（action=register，id=${filmId}，dir=工作区内本片独占子目录的绝对路径）登记，再取 clapperboard_notes（action=list）；拼接单照 ${spliceDoc} 做。` }
   }
   if (await cutNeedsReframe(store, filmId, versions, cut)) {
-    return { instruction: `照 ${spliceDoc} 核对。来源可能烧有全片进度线，不能直接切拼成片。回原素材按新顺序、时长和停顿重新套框、重新合成并查形式锁（${skillFile('references/ui-frame.md')} §1–2）；按 ${cut.edlPath} 做，交片带 --base ${cut.base} --cut-id ${cut.id} 和新版剪辑表。` }
+    // A new cut sheet is written by hand here, so say what the base was: without it the checks judge a fast promo.
+    const { kind, black } = (await store.readShots(filmId, cut.base)) || {}
+    const kept = kind ? `新版剪辑表顶层照底版写 "kind": "${kind}"${black ? `、"black": ${JSON.stringify(black)}` : ''}，界面镜照旧标 ui: true；漏了，检查会按快剪片判。` : ''
+    return { instruction: `照 ${spliceDoc} 核对。来源可能烧有全片进度线，不能直接切拼成片。回原素材按新顺序、时长和停顿重新套框、重新合成并查形式锁（${skillFile('references/ui-frame.md')} §1–2）；按 ${cut.edlPath} 做，交片带 --base ${cut.base} --cut-id ${cut.id} 和新版剪辑表。${kept}` }
   }
   const { filmsRoot } = store
   const baseVersion = versions.find(v => v.label === cut.base)
@@ -598,6 +601,11 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         let text = header + (notes.length
           ? '\n' + notes.map((note) => noteText(store, filmId, note, textTables.get(String(note.version || '')), context)).join('\n')
           : '\n（没有）')
+        // Said once for all of them: the script finds each circle from the picture path, so the notes carry no coordinates.
+        const circled = notes.filter((note) => note.kind === 'frame' && note.image && Array.isArray(note.strokes) && note.strokes.length)
+        if (circled.length) {
+          text += `\n圈过的（${circled.map((note) => note.id).join('、')}）如果只想改圈里那一处：照 ${skillFile('references/circle.md')} 第 4 节整镜重拍，并告诉他原因和可能会跟着变的地方。`
+        }
         const cut = await readCut(store, filmId)
         const versions = await store.readVersions(filmId)
         const editions = versions.filter(v => v.series && (v===versions.at(-1) || notes.some(n=>n.version===v.label) || v.label===a.version))
@@ -945,7 +953,8 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
   })
   const referenceTool={
     name:'clapperboard_reference',
-    description:'When the owner sends a reference study id and rev, read that film’s sampled evidence. Omit plan to inspect first. Return the same id and rev with plan to deliver the shot-by-shot interpretation, not a film.',
+    description:'When the owner sends a reference study id and rev, read that film’s sampled evidence. Omit plan to inspect first. Return the same id and rev with plan to deliver the shot-by-shot interpretation, not a film. ' +
+      `He reads the plan on the board: plain Chinese with no inside words (rules and a word table: ${SPEAK_DOC}).`,
     parameters:studyParameters,output,isConcurrencySafe:()=>false,
     async execute(args,exec){
       await ready

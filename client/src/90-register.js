@@ -14,6 +14,7 @@
           if(!scope.uiConversation?.userText)return
           scope.effect(()=>scope.uiConversation.userText.register(textRule),'clapperboard: sent chips')
         })
+        if(typeof ctx.inject==='function')accountDoor(ctx)
         function slot(name,meta,Component){
           ctx.slots.inject(name,()=>ctx.slots.register({name,...meta},Component))
         }
@@ -28,7 +29,8 @@
         }),'clapperboard: board tab')
         slot('sidebar.right.pane.tab',{key:tab},Board)
         slot('sidebar.right.pane.tab.title',{key:tab},()=>span('','Clapperboard'))
-        slot('conversation.view',{id:PANEL_ID,order:20,label:()=>'Clapperboard'},Board)
+        // Not a conversation.view: DSH shows such a tab in every session, whatever it is about, and has no way to show it
+        // for a film's own session only. The board is in the left panel list and docks on the right.
         slot('sidebar.panellist',{id:PANEL_ID,order:22,locale:NS,label:()=>t('panel')},PanelIcon)
       }
     }

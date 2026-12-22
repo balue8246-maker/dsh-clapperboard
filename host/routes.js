@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { seriesFile } from './series.js'
 import { seriesCopy, makeLocal } from './series-local.js'
-import { currentStudy, importStudy } from './study.js'
+import { currentStudy, importStudy, recentStudies, reuseStudy } from './study.js'
 import { storeVoiceAsset, draftVoice, makeVoice, readVoice, voiceError } from './voice.js'
 import {
   filmNew, filmSessionApiError, findSession, listSessions, provisionFilmSession,
@@ -25,17 +25,20 @@ import { createPythonRunner } from './python.js'
 import { createRecamService, FIRST_DEPTH_SAY } from './recam.js'
 import { reactionFor, readReactions, setReaction } from './reactions.js'
 import { arrangeStory, clearStory, getStory, storyMedia } from './story.js'
-import { fileResponse, thumbFor } from './media.js'
+import { attachment, fileResponse, thumbFor } from './media.js'
 import { draftsReplacedBy, draftsReplacedByDecision, isId, MAX_NOTE_BYTES } from './store.js'
 import { takesCounts, takesList } from './takes.js'
 import { filmAttachments, reconcileBeforeWrite, reconcileFilm, deliveredChips } from './thread.js'
 import { buildFilmRow, buildFilmRows, decorateDecideVersions } from './views.js'
 import { withWork } from './work.js'
 import { readMigrationReport } from './migrate.js'
-import { markInboxIgnored, markInboxSeen, readInbox } from './inbox.js'
+import { markInboxIgnored, markInboxSeen, noteForOwner, readInbox } from './inbox.js'
 import { resetLampIgnored } from './lamp-state.js'
+import { tryRoutes } from './try.js'
+import { readBody, skipBody } from './body.js'
 
-const json = (status, body) => new Response(JSON.stringify(body), {
+// Every note leaves through here, so a write hands the page the same plain sentence as a read.
+const json = (status, body) => new Response(JSON.stringify(body?.note ? { ...body, note: noteForOwner(body.note) } : body), {
   status,
   headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
 })
@@ -50,9 +53,9 @@ function errorStatus(code) {
 }
 
 async function readJson(request) {
-  const text = await request.text()
-  if (text.length > MAX_NOTE_BYTES * 1.4) throw new Error('too_big')
-  return JSON.parse(text)
+  const bytes = await readBody(request, MAX_NOTE_BYTES * 1.4)
+  if (!bytes) throw new Error('too_big')
+  return JSON.parse(bytes.toString('utf8'))
 }
 
 function has(obj, key) {
@@ -109,6 +112,9 @@ export function createRouteHandlers({
     return 500
   }
 
+  /** 「针织小橘 第 2 版.mp4」: the page sends the cut's name in his language; without it the plain name stands. */
+  const savedAs = (film, sp, ext) => sp.get('name') ? `${film.title || film.id} ${sp.get('name').slice(0, 60)}.${ext}` : ''
+
   async function findVersion(filmId, label) {
     if (!isId(filmId) || !isId(label)) return { film: null, version: null }
     const film = await store.getFilm(filmId)
@@ -124,7 +130,10 @@ export function createRouteHandlers({
 
   const handlers = []
   const get = (path, fn) => handlers.push({ path, methods: ['GET', 'HEAD'], fetch: wrap(fn) })
-  const post = (path, fn) => handlers.push({ path, methods: ['POST'], fetch: wrap(fn) })
+  const post = (path, fn) => {
+    const answer = wrap(fn)
+    handlers.push({ path, methods: ['POST'], fetch: async (request) => { const response = await answer(request); await skipBody(request); return response } })
+  }
 
   function wrap(fn) {
     return async (request) => {
@@ -138,6 +147,7 @@ export function createRouteHandlers({
     }
   }
 
+  tryRoutes({store,get,post,json,failResult})
   get('/api/clapperboard.reference',async request=>{
     const id=query(request).get('film')
     if(!isId(id)||!await store.getFilm(id))return fail(404,'no_film')
@@ -145,20 +155,32 @@ export function createRouteHandlers({
     if(query(request).has('rev'))return json(200,{rev:study?.rev||''})
     return json(200,{study,hub:await hub?.status()})
   })
+  get('/api/clapperboard.reference.recent',async request=>{
+    const result=await recentStudies(store,query(request).get('film'))
+    return result.error?failResult(result):json(200,result)
+  })
+  post('/api/clapperboard.reference.reuse',async request=>{
+    if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(400,'bad_body')
+    let body
+    try{body=await readJson(request)}catch{return fail(400,'bad_body')}
+    if(!body||typeof body!=='object')return fail(400,'bad_body')
+    const result=await reuseStudy(store,query(request).get('film'),body)
+    return result.error?failResult(result):json(200,result)
+  })
   post('/api/clapperboard.reference.key',async request=>{
     if(!hub||!request.headers.get('content-type')?.startsWith('application/json'))return fail(400,'HOLD_CREDENTIALS')
-    const raw=await request.text()
-    if(raw.length>4096)return fail(400,'HOLD_KEY')
+    const raw=await readBody(request,4096)
+    if(!raw)return fail(400,'HOLD_KEY')
     let body
-    try{body=JSON.parse(raw)}catch{return fail(400,'HOLD_KEY')}
+    try{body=JSON.parse(raw.toString('utf8'))}catch{return fail(400,'HOLD_KEY')}
     return json(200,await hub.save(body))
   })
   post('/api/clapperboard.reference.read',async request=>{
     const q=query(request),type=request.headers.get('content-type')?.split(';')[0]
     let input
     if(type==='application/octet-stream'){
-      input=Buffer.from(await request.arrayBuffer())
-      if(input.length>32*1024*1024)return fail(413,'ref_too_large')
+      input=await readBody(request,32*1024*1024)
+      if(!input)return fail(413,'ref_too_large')
     }else if(type==='application/json'){
       try{input=await readJson(request)}catch{return fail(400,'bad_body')}
     }else return fail(400,'bad_body')
@@ -201,6 +223,7 @@ export function createRouteHandlers({
   }
   get('/api/clapperboard.models', () => modelRoute('get'))
   post('/api/clapperboard.models.key', request => modelRoute('key', request))
+  post('/api/clapperboard.models.gateway', request => modelRoute('gateway', request))
   post('/api/clapperboard.models.route', request => modelRoute('route', request))
   post('/api/clapperboard.models.test', request => modelRoute('test', request))
 
@@ -223,7 +246,7 @@ export function createRouteHandlers({
     const delivered = await deliveredChips(store, getController(), id, reconciled)
     film = await store.getFilm(id) || film
     const rawVersions = await decorateVersions(store, id, await store.readVersions(id))
-    const notes = (await store.readNotes(id)).map((note) => store.noteWithImagePaths(id, note))
+    const notes = (await store.readNotes(id)).map((note) => noteForOwner(store.noteWithImagePaths(id, note)))
     const row = await withWork(store, await buildFilmRow(store, getController(), film, rawVersions, notes))
     const versions = decorateDecideVersions(rawVersions, notes)
     // Which things sit unsent in a composer right now, and which tab wrote that: a page whose own composer does
@@ -330,7 +353,7 @@ export function createRouteHandlers({
     if (!version) return fail(404, 'no_version')
     if (!version.video) return fail(404, 'no_video')
     const extra = sp.get('download') === '1'
-      ? { 'content-disposition': `attachment; filename="${filmId}-${label}.mp4"` }
+      ? { 'content-disposition': attachment(`${filmId}-${label}.mp4`, savedAs(film, sp, 'mp4')) }
       : {}
     return fileResponse(store.mediaPath(filmId, label), 'video/mp4', request, extra)
   })
@@ -339,19 +362,11 @@ export function createRouteHandlers({
     post('/api/clapperboard.voice.'+name,async request=>{
       if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(400,'bad_body')
       const limit=name==='asset'?32*1024*1024+512:128*1024
-      if(Number(request.headers.get('content-length'))>limit)return fail(413,'voice_invalid')
-      const reader=request.body?.getReader(),chunks=[]
-      if(!reader)return fail(400,'bad_body')
-      let total=0,body
+      let body
       try {
-        while(true){
-          const {done,value}=await reader.read()
-          if(done)break
-          total+=value.byteLength
-          if(total>limit){await reader.cancel();return fail(413,'voice_invalid')}
-          chunks.push(value)
-        }
-        body=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        const bytes=await readBody(request,limit)
+        if(!bytes)return fail(413,'voice_invalid')
+        body=JSON.parse(bytes.toString('utf8'))
         if(!isId(body?.film))return fail(400,'bad_body')
       }catch{return fail(400,'bad_body')}
       try{
@@ -385,7 +400,7 @@ export function createRouteHandlers({
     }
     const data = seriesFile(store.filmDir(id), version, item)
     if (!data) return fail(404, 'no_media')
-    const extra = data.type === 'application/zip' ? { 'content-disposition': `attachment; filename="${id}-${label}-${item}.zip"` } : {}
+    const extra = data.type === 'application/zip' ? { 'content-disposition': attachment(`${id}-${label}-${item}.zip`, savedAs(film, sp, 'zip')) } : {}
     return fileResponse(data.path, data.type, request, { ...extra, 'x-content-type-options': 'nosniff' })
   })
 

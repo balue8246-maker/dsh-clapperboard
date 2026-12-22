@@ -97,7 +97,7 @@ export function createPythonRunner({
       const commandArgs = ['run']
       let env = process.env
       if (script === 'doctor.py') {
-        // The gateway origin must come from the host, never a project or uv dotenv file.
+        // The gateway origin comes from this process or the board's own record, never a project or uv dotenv file.
         commandArgs.push('--no-env-file', '--no-project')
         const allow = new Set(['HOME','PATH','USER','LOGNAME','SHELL','TMPDIR','TMP','TEMP','LANG','LC_ALL','LC_CTYPE',
           'XDG_CONFIG_HOME','XDG_CACHE_HOME','SSH_AUTH_SOCK','CODEX_HOME','SSL_CERT_FILE','SSL_CERT_DIR',

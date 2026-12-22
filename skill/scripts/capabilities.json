@@ -148,17 +148,39 @@
   "local.python",
   "local.text"
  ],
+ "gaps": {
+  "_about": "一项能力差哪一步的说法，只写在这里：doctor.py、板子的「模型」、clapperboard_film 的回包都从这里取。{p}=哪一家 {h}=哪台电脑 {need}=差什么。先后按「离能用还有多远」排。",
+  "gateway": {"say": "{p} 的密钥已经有了，还差网关地址", "fix": "在板子的「模型」里填上网关地址，填好马上能用"},
+  "gateway_env": {"say": "启动应用时给 {p} 设的网关地址不能用", "fix": "改好或去掉启动环境里的 MOPASS_BASE_URL，再重开应用"},
+  "key_new": {"say": "{p} 换了网关地址，原来的密钥不会发过去，还差新地址的密钥", "fix": "在板子的「模型」里填上新地址的密钥，只改密钥文件不管用"},
+  "slow": {"say": "{h} 上的 {p} 没有及时回答", "fix": "过一会儿再查一次"},
+  "host_down": {"say": "{h} 现在连不上，不知道那边的 {p} 能不能用", "fix": "让 {h} 开机并连上网，再查一次"},
+  "not_running": {"say": "{h} 上的 {p} 没有在运行", "fix": "在 {h} 上打开它，再查一次"},
+  "login": {"say": "{h} 上的 {p} 还没登录", "fix": "在 {h} 上登录一次，再查一次"},
+  "key_part": {"say": "{p} 的密钥只填了一部分，还差 {need}", "fix": "把剩下的那把也填上"},
+  "host_unset": {"say": "配置里没写怎么连 {h}，用不了那边的 {p}", "fix": "在配置里补上 {h} 的连接方式（hosts.{h}.run）"},
+  "file": {"say": "{p} 还缺文件 {need}", "fix": "把缺的文件放回原处，再查一次"},
+  "not_installed": {"say": "{h} 上没找到 {p}", "fix": "在 {h} 上装好它，再查一次"},
+  "key_bad": {"say": "{p} 的密钥没通过", "fix": "换一把能用的密钥"},
+  "key": {"say": "{p} 还没填密钥", "fix": "在板子的「模型」里填上它的密钥"},
+  "gateway_key": {"say": "{p} 还差网关地址和密钥", "fix": "在板子的「模型」里先填网关地址，再填密钥"},
+  "no_adapter": {"say": "{p} 还没接上，导演用不了", "fix": "换一家能直接用的"},
+  "unknown": {"say": "配置里写的 {p} 不认识，或做不了这件事", "fix": "在配置里换成认识的一家"}
+ },
  "capabilities": {
   "img.gen": {
+   "owner": {"name": "出图", "without": "没有它，导演做不出新画面", "gain": "每一镜都能现画新画面"},
    "name": "文生图",
    "gen": true
   },
   "img.ref": {
+   "owner": {"name": "改图", "without": "不能照着参考图改画面", "gain": "人物和产品能照着参考图保持一致"},
    "name": "参考图/改图",
    "gen": true,
    "workaround": "重新生成，靠挑"
   },
   "vid.i2v": {
+   "owner": {"name": "让图片动起来", "without": "不能把选好的图拍成视频", "gain": "选好的图能真的动起来，人物、镜头和光都会动"},
    "name": "图生视频（首帧）",
    "gen": true,
    "subcaps": {
@@ -171,16 +193,19 @@
    }
   },
   "vid.flf": {
+   "owner": {"name": "指定开头和结尾", "without": "不能指定视频从哪张图变到哪张图", "gain": "一镜能从定好的开头动到定好的结尾，接得更顺"},
    "name": "首尾帧",
    "gen": true,
    "workaround": "只锁首帧，尾帧取生成视频最后一帧给代码镜头接（blend.md 第 2 节）"
   },
   "vid.t2v": {
+   "owner": {"name": "按文字拍视频", "without": "要先准备图片才能拍视频", "gain": "不用先出图，一句话就能拍一镜"},
    "name": "文生视频",
    "gen": true,
    "workaround": "先出图再图生视频（形式更稳）"
   },
   "aud.music": {
+   "owner": {"name": "配乐", "without": "需要自己提供音乐", "gain": "能按片子的长短和节奏现做一段配乐"},
    "name": "配乐/乐器素材",
    "gen": true,
    "subcaps": {
@@ -197,11 +222,13 @@
    }
   },
   "aud.sfx": {
+   "owner": {"name": "音效", "without": "需要自己提供声音素材", "gain": "能直接给画面配上声音"},
    "name": "音效",
    "gen": true,
    "workaround": "手动下载 Freesound CC0 实录，逐条核许可证"
   },
   "aud.tts": {
+   "owner": {"name": "配音", "without": "需要自己录旁白", "gain": "不用真人录，旁白就能出声"},
    "name": "配音",
    "gen": true,
    "subcaps": {
@@ -214,6 +241,7 @@
    }
   },
   "asr": {
+   "owner": {"name": "把语音转成文字", "without": "不能自动听写对白", "gain": "能自动听出每句话和它的时间，剪口播、对字幕都快"},
    "name": "转写",
    "gen": false,
    "workaround": "口播片必配；没有就只能人工对字幕"
@@ -352,8 +380,9 @@
  "providers": {
   "mopass": {
    "name": "Mopass 兼容网关（可选）",
+   "short": "Mopass",
    "private": true,
-   "note": "仅当启动进程显式设置 MOPASS_BASE_URL（可信 HTTPS 主机和可选端口）时启用；请使用该网关签发的密钥。",
+   "note": "要先有网关地址才启用：在板子的「模型」里填，或在启动进程的环境里设 MOPASS_BASE_URL（以它为准）；请使用该网关签发的密钥。",
    "probe": {"method": "GET", "path": "/v1/models", "auth": "bearer", "ok": "HTTP 200"},
    "probe_note": "只查询模型列表，不验证生成权限。",
    "docs": [],
@@ -441,6 +470,7 @@
   },
   "codex-cli": {
    "name": "codex CLI 内置出图（gpt-image-2）",
+   "short": "Codex",
    "probe": null,
    "probe_note": "本地命令 codex login status（退出码 0=已登录），可在 config.hosts 里的主机上跑",
    "docs": [
@@ -1010,6 +1040,7 @@
       "aud.music"
      ],
      "needs": "acestep",
+     "by_hand": "gen.py 不经手，直接在 {h} 上跑它自己的命令",
      "status": "local",
      "subcaps": {
       "aud.music": [
@@ -1058,6 +1089,7 @@
   },
   "whisper": {
    "name": "本地 Whisper（mlx-whisper large-v3-turbo + silero-vad 人声门，scripts/asr.py）",
+   "short": "Whisper",
    "probe": null,
    "docs": [
     "https://github.com/ml-explore/mlx-examples/tree/main/whisper",
@@ -1071,6 +1103,7 @@
       "asr"
      ],
      "needs": "whisper",
+     "by_hand_remote": "refscan 只用本机的权重；要在 {h} 上自己跑 scripts/asr.py，再把 speech.json 取回来",
      "status": "tested",
      "model": "mlx-community/whisper-large-v3-turbo",
      "note": "refscan 在本机转写 16k 单声道音轨，使用 VAD 和置信度过滤误识别。",

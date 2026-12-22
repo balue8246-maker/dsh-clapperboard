@@ -8,7 +8,6 @@
     //
     // 「第一次出现时说一句」 — how to use it (ux-turn: the lamp, 设定, the 还没发 list call this):
     //   const off=firstTime(key,anchor,text,{pri,action})      // anywhere; call off() when the thing goes away for good
-    //   useFirstTime(key,ref,text,{pri,action},when)           // inside a component: offered while mounted and `when`
     //     key     one name per note, remembered per machine (localStorage cb-first-seen): said once, then never again
     //     anchor  the element it stands beside: an element, a function (root)=>element|null, or a selector inside the page.
     //             The note shows only while the anchor is on screen; when it leaves, the note goes uncounted and waits.
@@ -20,6 +19,10 @@
     //   firstTimeAgain() forgets what was read (怎么用 → 把提示再出一遍).
     // One switch for walk-throughs and recordings: localStorage cb-quiet === '1' → the first screen never opens by itself
     // and no note shows (nothing is marked read by it; 怎么用 pressed by hand still opens). It is read each time, no reload.
+    const guideWords={'写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':'Write it in the middle, put it in the box on the right, and send it with the blue arrow. Or drop in a picture, clips or a link.',
+      '要 AI 导演出画面，还差：':'For the AI director to make pictures, still needed: '}
+    Object.assign(en,guideWords)
+    Object.assign(zh,Object.fromEntries(Object.keys(guideWords).map(k=>[k,k])))
     // <pure:tips>
     const tipIdle=(seen,quiet)=>({seen:[...(seen||[])],offers:[],here:[],cur:null,quiet:!!quiet})
     // The one showing stays while its thing is on screen; otherwise the most important of those on screen, first offered first.
@@ -85,9 +88,6 @@
       tipHub.reg.set(key,entry)
       tipDo({type:'offer',key,pri:entry.pri})
       return ()=>{if(tipHub.reg.get(key)===entry){tipHub.reg.delete(key);tipDo({type:'withdraw',key})}}
-    }
-    function useFirstTime(key,ref,text,opts,when=true){
-      useEffect(()=>when?firstTime(key,()=>ref.current,text,opts):undefined,[key,when,text])
     }
     function firstTimeAgain(){
       tipDo({type:'reset'});onceReset()
@@ -182,12 +182,18 @@
       },[])
     }
     const guideSeen=()=>{try{return localStorage.getItem(GUIDE_KEY)==='1'}catch{return true}}
+    // What is still to be set up, said for what it is needed for: combining takes and a short from one photo work without it,
+    // so neither the first screen nor the start box may read as if nothing here works yet.
+    function directorLacks(list){
+      const names=modelsNames(list)
+      return names?t('要 AI 导演出画面，还差：')+names:t('还有东西没配好，导演可能做不出画面。')
+    }
     // One sentence, three pictures, whether this machine is ready, one button. Everything else is a press away (模型).
     function Guide({close,auto,has,models,start}){
       const {error,list}=useModels(),root=useRef(),[again,said]=useState(false)
       useEffect(()=>{modelsLoad();root.current?.focus()},[])
       useEsc(root,close)
-      const ask=!!list&&!list.ready,names=list?modelsNames(list):''
+      const ask=!!list&&!list.ready
       // 把提示再出一遍 only once there is a note he has put away: before that there is nothing to bring back.
       const read=tipHub.state.seen.length>0||again
       const step=(n,pic,title,body)=>h('li',null,pic,div('cb-guide-step',h('b',null,span('cb-guide-n',n),title),h('p',null,body)))
@@ -196,36 +202,41 @@
         div('cb-first-body',div('cb-first-col',
           h('h1',null,t('说出你想拍什么，AI 导演替你做成短片。')),
           h('ol',{className:'cb-guide-steps'},
-            step(1,guideSay(),t('说一句想拍什么'),t('在右边的输入口里打字，按发送。')),
+            step(1,guideSay(),t('说一句想拍什么'),t(here('写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。'))),
             step(2,guideMake(),t('导演做出第一版'),t('要等一阵。做好了，片子出现在中间。')),
             step(3,guideMark(),t('圈、挑、拖，再按发送'),t('这些只是先记下，按了发送导演才收到。'))),
           !list?(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
               div('cb-models-none',h('i',{className:'cb-models-spin','aria-hidden':true}),span('',t('正在检查这台电脑')))):
-            h('div',{className:'cb-guide-ready'+(ask?' ask':''),role:'status'},modelsMark(ask?'denied':'ok'),
-              ask?h('b',null,list.unsupported?modelsWord(list.unsupported):names?modelsTitle(list)+t('：')+names:t('还有东西没配好，导演可能做不出画面。')):span('',t('这台电脑可以做片了')),
-              ask&&!list.unsupported&&span('cb-grow'),ask&&!list.unsupported&&btn(t('去配置'),models,'cb-first-main')))),
+            h('div',{className:'cb-guide-ready'+(list.unsupported?' ask':''),role:'status'},(!ask||list.unsupported)&&modelsMark(ask?'denied':modelsSure(list)),
+              list.unsupported?h('b',null,modelsWord(list.unsupported)):span('',ask?directorLacks(list):modelsTitle(list)),
+              (ask||list.doubt)&&!list.unsupported&&btn(t('去配置'),models,'cb-first-text cb-guide-setup')))),
         // The way on sits right under what it follows, and stays in sight when the screen is short (the part above scrolls).
-        // While something is missing the one solid button is 去配置; starting a film is still allowed (he can talk to the
-        // director, who will say what is missing), so it stays, as plain words.
-        div('cb-guide-foot',div('cb-guide-go',btn(t(has?'开一部新片':'开第一部片'),start,ask?'cb-first-text cb-guide-start':'cb-first-main cb-guide-start'),
+        // Starting a film is the one solid button whatever is missing: learning from a clip, combining takes and a short
+        // from one photo all work on this machine as it is. Only the director's own pictures need 去配置, so that is plain words.
+        div('cb-guide-foot',div('cb-guide-go',btn(t(has?'开一部新片':'开第一部片'),start,'cb-first-main cb-guide-start'),
             auto&&btn(t('稍后再说'),close,'cb-first-text'),span('cb-grow'),
             !auto&&read&&btn(t(again?'好，提示会再出现':'把提示再出一遍'),()=>{firstTimeAgain();said(true)},'cb-first-text',{'aria-disabled':again}))))
     }
     // An empty film's stage says what happens next, all the time: nothing else on the screen did. While the director is at
     // it, the same line says so (the films list row carries the same dot).
     // And while this machine lacks something the director cannot do without, it says that first, with the way to fix it.
-    function VoidSay({film}){
+    // need: whether what he is about to do needs the director's models at all (34-start.js).
+    // put: that his words wait in the director's box has just been said under the start box (34-start.js).
+    function VoidSay({film,need=true,put=false}){
       // 「现在轮到谁」（18-turn.js）：发没发出去、导演做到哪了、你有几条还没发，和有片时画面下面那一行是同一句。
       // 都没有时才是这里原来的话（缺什么、接下来会怎样）。
       const list=useModels().list,lack=list?.lack||0,sid=sidOf(film),{pick,say}=useTurn({film,sid})
-      const kind=pick?.kind,turn=say&&kind!=='start',working=kind==='doing'||kind==='quiet'||kind==='sent'
+      const kind=pick?.kind,working=kind==='doing'||kind==='quiet'||kind==='sent'
+      const lacks=need&&(lack>0||!!list?.unsupported)&&!working&&(!say||kind==='start'||kind==='unsent'),turn=say&&kind!=='start'&&!(kind==='unsent'&&put)
+      const acts={login:()=>account.open?.(),chat:()=>{revealChat(sid);setTimeout(turnChatBottom,120)}}
       const send=()=>turnToComposer(sid,true)
       // 缺东西那一句在他按发送之前一直在（正要发的时候最该看到）；导演已经在做了才让位。
       return div('cb-void-say'+(working?' doing':''),
-        (lack>0||!!list?.unsupported)&&!working&&!turn&&h('p',{className:'cb-void-lack',role:'status'},t('导演生成未配置'),btn(t(list.unsupported?'看原因':'去配置'),()=>firstRun.open('models'),'cb-void-fix')),
         turn?group(h('p',{role:'status','data-kind':kind,className:'cb-turn-void'+(say.warn?' warn':'')},say.spin&&h('i',{className:'cb-turn-spin','aria-hidden':true}),say.ok&&icon('check'),say.text,
-            kind==='unsent'||kind==='failed'?btn(t('去发送'),send,'cb-void-fix'):null),
-          say.more&&h('p',{className:'cb-turn-more'},say.more)):null)
+            kind==='unsent'||kind==='failed'?btn(t('去发送'),send,'cb-void-fix'):null,
+            kind==='stopped'?say.acts.filter(a=>acts[a.id]).map(a=>btn(a.label,acts[a.id],'cb-void-fix',{key:a.id})):null),
+          say.more&&h('p',{className:'cb-turn-more'},say.more)):null,
+        lacks&&h('p',{className:'cb-void-lack',role:'status'},span('',list.unsupported?modelsTitle(list):directorLacks(list)),btn(t(list.unsupported?'看原因':'去配置'),()=>firstRun.open('models'),'cb-void-fix')))
     }
     // What the rail's 模型 and 怎么用 press, and what 「开第一部片」 asks of the rail (12-rail.js sets newFilm).
     const firstRun={open:()=>{},newFilm:null}
@@ -261,7 +272,8 @@
     }
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
- .cb-first{position:absolute;inset:0;z-index:45;display:flex;padding:12px;background:var(--paper)}
+ /* Over every desk on the board (.cb-series is 50): 模型 pressed from inside one must come to the front. */
+ .cb-first{position:absolute;inset:0;z-index:60;display:flex;padding:12px;background:var(--paper)}
  .cb-split-narrow .cb-first{padding:0}
  .cb-first-slab{--stage:light-dark(#161618,#0B0B0D);--well:light-dark(#0D0D0F,#050506);--raise:light-dark(#26262B,#212125);
   --raise-2:light-dark(#323238,#2D2D32);--hair:rgba(255,255,255,.09);--ink:#F2F2F0;--sub:#AEAEB4;--dim:#808087;
@@ -271,20 +283,17 @@
   container-type:inline-size;animation:cb-arrive 240ms var(--curve)}
  .cb-split-narrow .cb-first-slab{border-radius:0}
  .cb-first-head{flex:none;display:flex;align-items:center;gap:8px;height:60px;padding:0 8px 0 24px}
- .cb-first-head h2{font-size:17px;line-height:24px;font-weight:600;letter-spacing:.02em;color:var(--sub)}
+ .cb-first-head h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:.02em;color:var(--sub)}
  .cb-first-head .cb-tool{border-radius:50%;color:var(--sub)}
  .cb-first-head .cb-tool:hover{background-color:var(--raise);color:var(--ink)}
  .cb-first .cb-first-back{margin-left:-14px;padding:0 12px 0 6px;border-radius:999px;color:var(--sub);font-size:14px}
  .cb-first .cb-first-back:hover{background-color:var(--raise);color:var(--ink)}
  .cb-first-body{flex:1;min-height:0;overflow-y:auto;padding:4px 24px 32px;scrollbar-color:var(--raise-2) transparent}
  .cb-first-col{margin:0 auto;max-width:640px}
- .cb-first h1{margin:8px 0 10px;font-size:28px;line-height:38px;font-weight:700;letter-spacing:.01em;text-wrap:balance}
- .cb-first-lead{margin:0;color:var(--sub);font-size:16px;line-height:26px}
- .cb-first .cb-first-main,.cb-first .cb-first-plain{flex:none;height:48px;padding:0 24px;border-radius:999px;font-size:15px;font-weight:600;white-space:nowrap}
+ .cb-first h1{margin:8px 0 10px;font-size:22px;line-height:32px;font-weight:700;letter-spacing:.01em;text-wrap:balance}
+ .cb-first .cb-first-main{flex:none;height:48px;padding:0 24px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
  .cb-first .cb-first-main,.cb-first .cb-first-main:hover{background:var(--ink);color:var(--stage)}
  .cb-first .cb-first-main:hover{transform:scale(1.03)}
- .cb-first .cb-first-plain{background:var(--raise-2);color:var(--ink)}
- .cb-first .cb-first-plain:hover{background:color-mix(in oklab,var(--raise-2) 82%,var(--ink))}
  .cb-first .cb-first-text{flex:none;padding:0 12px;border-radius:999px;color:var(--sub);font-size:14px;font-weight:500;white-space:nowrap}
  .cb-first .cb-first-text:not(:disabled):hover{background-color:var(--raise);color:var(--ink)}
  .cb-guide-steps{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -292,27 +301,26 @@
  .cb-guide-pic{display:block;width:100%;height:auto;aspect-ratio:16/10;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--hair)}
  .cb-guide-pic text{font-family:inherit;font-weight:500}
  .cb-guide-ping{transform-box:fill-box;transform-origin:center;animation:cb-ping 2s var(--curve) infinite}
- .cb-guide-step b{display:flex;align-items:center;gap:8px;font-size:15px;line-height:22px;font-weight:600}
+ .cb-guide-step b{display:flex;align-items:center;gap:8px;font-size:14px;line-height:22px;font-weight:600}
  .cb-guide-n{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--raise-2);font-size:13px;font-variant-numeric:tabular-nums}
  .cb-guide-step p{margin:4px 0 0;color:var(--sub);font-size:14px;line-height:21px}
  /* the sentence, the three steps, what is ready and the way on are one block in the middle of the screen: the way on is
     not a bar at the far bottom. On a short screen the part above the buttons scrolls and the buttons stay. */
  .cb-guide .cb-first-body{flex:0 1 auto;margin-top:auto;padding-bottom:20px}
  .cb-guide .cb-first-col{width:100%}
- .cb-guide-ready{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:44px;margin-top:32px;padding:0 2px;color:var(--sub);font-size:15px;line-height:22px}
+ .cb-guide-ready{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:44px;margin-top:32px;padding:0 2px;color:var(--sub);font-size:14px;line-height:22px}
  .cb-guide-ready b{flex:1 1 200px;color:var(--ink);font-size:16px;line-height:24px;font-weight:600}
  .cb-guide-ready.ask{min-height:64px;padding:8px 8px 8px 16px;border-radius:12px;background:color-mix(in srgb,var(--pink) 16%,var(--raise))}
  .cb-guide .cb-models-none{margin-top:32px}
  .cb-guide-foot{flex:none;margin-bottom:auto;padding:4px 24px 60px}
  .cb-guide-go .cb-first-text{height:44px}
- .cb-guide-go .cb-first-text.cb-guide-start{margin-left:-12px;color:var(--ink)}
+ .cb-guide-ready .cb-guide-setup{height:44px;color:var(--ink)}
  @media (max-height:640px){.cb-guide-foot{padding:10px 24px 12px;box-shadow:0 -1px 0 var(--hair)}}
  .cb-guide-go{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 auto;max-width:640px}
  @container (width < 560px){
   .cb-first-body{padding:0 16px 24px}
   .cb-guide-foot{padding:10px 16px 12px}
   .cb-first-head{padding-left:16px}
-  .cb-first h1{font-size:23px;line-height:32px}
   .cb-guide-steps{grid-template-columns:minmax(0,1fr);gap:14px}
   .cb-guide-steps li{flex-direction:row;align-items:center;gap:12px}
   .cb-guide-pic{flex:none;width:128px}
@@ -322,20 +330,20 @@
  .cb-void-say p{margin:0;padding:3px 10px;border-radius:8px;background:var(--stage);display:flex;align-items:center;justify-content:center;gap:8px;
   color:var(--sub);font-size:14px;line-height:21px;text-align:center;text-wrap:balance}
  .cb-void-say.doing p{color:var(--ink);font-weight:500}
- .cb-void-say p.cb-void-lack{padding:0 0 0 12px;border-radius:999px;background:var(--stage);color:var(--sub);white-space:nowrap}
- .cb-void .cb-void-fix{flex:none;min-height:44px;margin:-4px 0;padding:0 14px 0 8px;border-radius:999px;color:var(--blue);font-size:14px;font-weight:600;pointer-events:auto}
+ .cb-void-say p.cb-void-lack{padding:0 0 0 12px;border-radius:12px;background:var(--stage);color:var(--sub)}
+ .cb-void .cb-void-fix{flex:none;min-height:44px;margin:-4px 0;padding:0 12px 0 8px;border-radius:999px;color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap;pointer-events:auto}
  .cb-void .cb-void-fix:hover{background-color:transparent;color:var(--ink)}
  @container (height < 240px){.cb-void .cb-void-say p:not(.cb-void-lack){display:none}}
  @container (height < 150px){.cb-void .cb-void-say{display:none}}
  /* 「第一次出现时说一句」 */
  .cb-tip-layer{position:absolute;inset:0;z-index:44;pointer-events:none;overflow:hidden}
- .cb-tip{position:absolute;left:0;top:0;max-width:min(320px,calc(100% - 16px));display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:14px;
+ .cb-tip{position:absolute;left:0;top:0;max-width:min(320px,calc(100% - 16px));display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:12px;
   background:#F2F2F0;color:#161618;font-size:14px;line-height:20px;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:auto;visibility:hidden}
  .cb-tip.placed{visibility:visible;animation:cb-pop 240ms cubic-bezier(.34,1.56,.64,1);transform-origin:var(--cb-tip-x,50%) 0}
  .cb-tip::before{content:'';position:absolute;left:var(--cb-tip-x,50%);top:-5px;width:12px;height:12px;margin-left:-6px;border-radius:2px;background:inherit;rotate:45deg}
  .cb-tip.up::before{top:auto;bottom:-5px}
  .cb-tip-text{flex:1;min-width:0;padding:4px 0}
- .cb-tip button{flex:none;min-height:44px;min-width:0;padding:0 12px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;color:#161618}
+ .cb-tip button{flex:none;min-height:44px;min-width:0;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap;color:#161618}
  .cb-tip button:hover{background-color:rgba(0,0,0,.08)}
  .cb-tip .cb-tip-ok{background:rgba(0,0,0,.08)}
  .cb-tip .cb-tip-ok:hover{background:rgba(0,0,0,.14)}

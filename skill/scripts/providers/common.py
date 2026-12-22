@@ -26,9 +26,9 @@ import urllib.request
 from datetime import date
 from http.client import HTTPException
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
-from _env import child_env, load_env, read_env_file  # noqa: F401  doctor.py / gen.py 共用同一套解析
+from _env import child_env, gateway, load_env, read_env_file  # noqa: F401  doctor.py / gen.py 共用同一套解析
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 CATALOG_PATH = SCRIPTS / "capabilities.json"
@@ -44,12 +44,16 @@ class GenError(Exception):
         self.sent = sent          # 请求是否已经发出（发出了就别直接重发，先按 task_id 查）
 
 
-MOPASS_SETUP = '请在启动进程的环境中设置 MOPASS_BASE_URL，使用可信的 HTTPS 网关地址（只含主机和可选端口）。'
+def mopass_setup() -> str:
+    """没有能用的地址时说什么。启动环境里设错了的，板子上填不了，不能叫人去那里填。"""
+    if gateway()[1] == 'env':
+        return '启动应用时设的网关地址不能用。改好或去掉 MOPASS_BASE_URL，再重开应用。'
+    return '还差 Mopass 的网关地址。请负责人在板子的「模型」里填，填好马上能用。'
 
 
 def mopass_origin() -> str | None:
-    """Never use project data, panel credentials or merged env files to select a credential destination."""
-    value = os.environ.get('MOPASS_BASE_URL', '')
+    """Where the keys go: the process environment, else the address the owner confirmed on the board. Never project data or merged env files."""
+    value = gateway()[0]
     if not re.fullmatch(r'https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?', value):
         return None
     try:
@@ -67,7 +71,7 @@ def mopass_origin() -> str | None:
 def mopass_base() -> str:
     base = mopass_origin()
     if not base:
-        raise GenError(MOPASS_SETUP)
+        raise GenError(mopass_setup())
     return base
 
 
@@ -164,7 +168,7 @@ def env_status(ad: dict, env: dict) -> tuple[bool, list[str], str]:
     anyof, allof = ad.get("env") or [], ad.get("env_all") or []
     have = [n for n in anyof + allof if env.get(n, "").strip()]
     if ad.get('provider') == 'mopass' and not mopass_origin():
-        return False, have, MOPASS_SETUP
+        return False, have, mopass_setup()
     if allof:
         miss = [n for n in allof if n not in have]
         return (not miss), have, ("缺 " + "、".join(miss)) if miss else ""
@@ -357,7 +361,7 @@ def free_get(cat: dict, pid: str, env: dict, timeout: float = 8) -> tuple[str, s
     if pid == 'mopass':
         base = mopass_origin()
         if not base:
-            return 'no_endpoint', MOPASS_SETUP
+            return 'no_endpoint', mopass_setup()
         url = base + '/v1/models'
     else:
         url = pr['url']
@@ -1377,8 +1381,43 @@ def _check_media_url(url):
     else:
         addresses = [ipaddress.ip_address(addr[4][0]) for addr in
                      socket.getaddrinfo(host, p.port or 443, type=socket.SOCK_STREAM)]
+        if any(_is_fake_ip(ip) for ip in addresses):
+            # 一个真内网地址混在里面也照样拦，假地址本身不算数，换成公共 DNS 查到的真实地址再判。
+            addresses = [ip for ip in addresses if not _is_fake_ip(ip)] + _public_addresses(host)
     if not addresses or any(not ip.is_global or ip.is_multicast for ip in addresses):
         raise invalid
+
+
+# Clash 等代理的虚拟 IP 模式：系统 DNS 给每个域名回一个测速专用段里的假地址，连上以后由代理按域名转发。
+# 这个地址说明不了域名在公网还是内网，所以不直接放行，改问公共 DNS（只发域名，不发完整下载地址）。
+FAKE_IP_NETS = tuple(ipaddress.ip_network(net) for net in ('198.18.0.0/15', '2001:2::/48'))
+PUBLIC_DNS = ('https://223.5.5.5/resolve', 'https://1.1.1.1/dns-query', 'https://8.8.8.8/resolve')
+
+
+def _is_fake_ip(ip) -> bool:
+    return any(ip.version == net.version and ip in net for net in FAKE_IP_NETS)
+
+
+def _public_addresses(host: str) -> list:
+    """域名在公共 DNS 上的全部地址；查无此名回空表。几家都问不到就报错，不当作安全。"""
+    for server in PUBLIC_DNS:
+        found = []
+        try:
+            for kind, code in (('A', 1), ('AAAA', 28)):
+                req = urllib.request.Request(f'{server}?name={quote(host)}&type={kind}',
+                                             headers={'Accept': 'application/dns-json'})
+                with urllib.request.build_opener(_NoRedirect()).open(req, timeout=5) as f:
+                    reply = json.loads(f.read(65536))
+                if reply['Status'] == 3:      # NXDOMAIN：公网上没有这个名字
+                    return []
+                if reply['Status'] != 0:
+                    raise ValueError('dns')
+                found += [ipaddress.ip_address(row['data']) for row in reply.get('Answer') or []
+                          if row.get('type') == code]
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, HTTPException):
+            continue
+        return found
+    raise GenError('这台电脑开着代理的虚拟 IP 模式，现在查不到下载地址的真实位置，先没下载。检查网络后再取一次。', sent=True)
 
 
 class _HTTPSOnly(urllib.request.HTTPRedirectHandler):

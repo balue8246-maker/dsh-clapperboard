@@ -1,0 +1,121 @@
+{
+ "version": "v12",
+ "fps": 24,
+ "size": [
+  1920,
+  1080
+ ],
+ "print": {
+  "grade": true,
+  "soften": 0.4,
+  "grain": 0.03,
+  "grain_seed": 7
+ },
+ "lens": {
+  "vignette": 0.1,
+  "ca": 0
+ },
+ "shots": [
+  {
+   "id": "a1",
+   "src": "../gen/a1.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 96,
+   "motion": "model",
+   "note": "屋顶上，一只纸风筝靠着烟囱",
+   "act": "roof",
+   "cam": "gen",
+   "start_s": 0.0
+  },
+  {
+   "id": "a2",
+   "src": "../gen/a2.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 120,
+   "motion": "model",
+   "note": "风起来，风筝线绷紧",
+   "act": "roof",
+   "start_s": 4.0
+  },
+  {
+   "id": "b1",
+   "src": "../plates/b1",
+   "kind": "live",
+   "in": 0,
+   "frames": 72,
+   "motion": "info",
+   "note": "实拍：手里的线轴在转",
+   "act": "street",
+   "start_s": 9.0
+  },
+  {
+   "id": "b2",
+   "src": "../gen/b2.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 144,
+   "motion": "model",
+   "note": "风筝掠过晾衣绳",
+   "act": "street",
+   "start_s": 12.0
+  },
+  {
+   "id": "c1",
+   "src": "../gen/c1.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 96,
+   "motion": "info",
+   "note": "广场的钟指向五点",
+   "act": "square",
+   "start_s": 18.0
+  },
+  {
+   "id": "c2",
+   "src": "../gen/c2.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 168,
+   "motion": "model",
+   "note": "风筝绕钟楼一圈",
+   "act": "square",
+   "cam": "gen",
+   "start_s": 22.0
+  },
+  {
+   "id": "d1",
+   "src": "../gen/d1.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 120,
+   "motion": "model",
+   "note": "线松开，风筝越来越小",
+   "act": "end",
+   "start_s": 29.0
+  },
+  {
+   "id": "end",
+   "src": "../gen/end.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 144,
+   "motion": "info",
+   "note": "片尾：Paper Town / The Kite",
+   "act": "end",
+   "cam": "gen",
+   "start_s": 34.0
+  }
+ ],
+ "audio": {
+  "src": "../audio/mix.wav",
+  "offset": 0
+ },
+ "music": {
+  "bpm": 100,
+  "bar_frames": 57.6,
+  "stop_beat_before": "d1",
+  "stop_frames": 12
+ }
+}

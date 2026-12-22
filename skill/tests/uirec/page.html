@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>uirec 测试页</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f4f1ea; }
+  body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif; color: #1d1d1f; }
+  #app { position: relative; width: 1280px; height: 720px; animation: intro .25s ease-out both; }
+  @keyframes intro { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  h1 { position: absolute; left: 80px; top: 34px; margin: 0; font-size: 26px; letter-spacing: .01em; }
+  .btn {
+    position: absolute; left: 80px; top: 110px; width: 160px; height: 50px;
+    border: 0; border-radius: 12px; background: #1d1d1f; color: #fff;
+    font: 600 17px/1 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    cursor: pointer; transition: transform .12s ease, background .12s ease;
+  }
+  .btn:hover { transform: translateY(-2px); background: #33333a; }
+  .btn:active { transform: translateY(1px) scale(.98); }
+  #noteIn {
+    position: absolute; left: 80px; top: 190px; width: 440px; height: 50px;
+    box-sizing: border-box; padding: 0 14px; border: 2px solid #2f6fed; border-radius: 10px;
+    background: #fff; color: #1d1d1f; font: 500 20px/1 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    outline: none;
+  }
+  #noteIn:focus { border-color: #e8452c; }
+  #status { position: absolute; left: 80px; top: 256px; color: #5b5b60; font-size: 15px; }
+  #hoverZone {
+    position: absolute; left: 580px; top: 110px; width: 200px; height: 100px;
+    border-radius: 14px; background: #e7dfd0; display: flex; align-items: center; justify-content: center;
+    color: #6b6255; font-size: 14px; cursor: pointer;
+  }
+  #hoverPop {
+    position: absolute; left: 580px; top: 220px; width: 200px; height: 42px; border-radius: 10px;
+    background: #1d1d1f; color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; opacity: 0; transition: opacity .12s ease; pointer-events: none;
+  }
+  #hoverPop.show { opacity: 1; }
+  #pulse {
+    position: absolute; left: 1080px; top: 120px; width: 56px; height: 56px; border-radius: 50%;
+    background: #2f6fed; animation: pulse 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes pulse {
+    from { transform: scale(.7); background: #2f6fed; }
+    to   { transform: scale(1.15); background: #e69a1f; }
+  }
+  #tiny { position: absolute; left: 1180px; top: 132px; width: 24px; height: 24px; opacity: .85; }
+  #board {
+    position: absolute; left: 320px; top: 300px; width: 640px; height: 330px;
+    display: block; background: #fff; border-radius: 12px; box-shadow: 0 0 0 2px #1d1d1f inset;
+    cursor: crosshair; touch-action: none;
+  }
+</style>
+</head>
+<body>
+  <div id="app">
+    <h1>uirec 测试页</h1>
+    <button class="btn" id="bSend" type="button">留下</button>
+    <input id="noteIn" type="text" aria-label="说一句" autocomplete="off" spellcheck="false">
+    <div id="status">待操作</div>
+    <div id="hoverZone">悬停测试区</div>
+    <div id="hoverPop">悬停浮层</div>
+    <canvas id="board" width="640" height="330"></canvas>
+    <div id="pulse"></div>
+    <img id="tiny" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%232f6fed'/%3E%3C/svg%3E">
+  </div>
+<script>
+(() => {
+  const stats = window.__stats = {
+    clicks: 0, enters: 0, downs: 0, ups: 0, canvasMoves: 0, windowMoves: 0,
+    hovers: 0, capture: false, keys: []
+  };
+  const $ = id => document.getElementById(id);
+  const bSend = $('bSend'), noteIn = $('noteIn'), status = $('status');
+  bSend.addEventListener('click', () => {
+    stats.clicks++;
+    status.textContent = '已点按钮';
+  });
+  noteIn.addEventListener('input', () => {
+    status.textContent = '输入中：' + noteIn.value;
+  });
+  noteIn.addEventListener('keydown', e => {
+    stats.keys.push(e.key);
+    if (e.key === 'Enter') {
+      stats.enters++;
+      status.textContent = '已回车：' + noteIn.value;
+    }
+  });
+
+  const hoverZone = $('hoverZone'), hoverPop = $('hoverPop');
+  hoverZone.addEventListener('pointerenter', () => {
+    stats.hovers++;
+    hoverPop.classList.add('show');
+  });
+  hoverZone.addEventListener('pointerleave', () => {
+    hoverPop.classList.remove('show');
+  });
+
+  const cvs = $('board');
+  const ctx = cvs.getContext('2d');
+  ctx.strokeStyle = '#e8452c';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  let drawing = false, lastX = 0, lastY = 0;
+  const cpos = e => {
+    const r = cvs.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  cvs.addEventListener('pointerdown', e => {
+    stats.downs++;
+    if (e.button !== undefined && e.button !== 0) return;
+    try { cvs.setPointerCapture(e.pointerId); stats.capture = true; }
+    catch (err) { stats.captureError = String((err && err.message) || err); }
+    drawing = true;
+    const p = cpos(e);
+    lastX = p[0]; lastY = p[1];
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    e.preventDefault();
+  });
+  cvs.addEventListener('pointermove', e => {
+    if (!(e.buttons & 1)) return;
+    stats.canvasMoves++;
+    if (!drawing) return;
+    const p = cpos(e);
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(p[0], p[1]);
+    ctx.stroke();
+    lastX = p[0]; lastY = p[1];
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', e => {
+    if (e.buttons & 1) stats.windowMoves++;
+  });
+  const endStroke = () => {
+    if (drawing) { drawing = false; stats.ups++; }
+  };
+  window.addEventListener('pointerup', endStroke);
+  window.addEventListener('pointercancel', endStroke);
+})();
+</script>
+</body>
+</html>

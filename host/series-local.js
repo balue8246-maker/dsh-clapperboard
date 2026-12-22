@@ -5,11 +5,12 @@ import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { realpath, mkdtemp, mkdir, lstat, writeFile, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { realpath, mkdtemp, mkdir, lstat, readFile, writeFile, rm } from 'node:fs/promises'
 import { isId } from './store.js'
 import { publishDelivery } from './publish.js'
 import { seriesFile } from './series.js'
-import { openSeries, saveProject, attachPhotos } from '../skill/scripts/series.mjs'
+import { openSeries, saveProject, attachPhotos, version as engineVersion } from '../skill/scripts/series.mjs'
 import { currentStudy } from './study.js'
 import { studyGrid } from './study-plan.js'
 import { author, revise, sha, structure } from '../skill/scripts/series/compose.mjs'
@@ -77,7 +78,17 @@ export function prepareLocal(src, body, ref=null) {
   return {doc:Object.keys(photos).length?attachPhotos(doc,photos):doc,bytes:asset.bytes,photos}
 }
 
+/** Popost comes from npm when the plugin is installed. A copy put in place some other way may not have it. */
+export async function hasEngine(from=script) {
+  try { return JSON.parse(await readFile(createRequire(from).resolve('popost/package.json'),'utf8')).version===engineVersion }
+  catch { return false }
+}
+// What is missing decides what he has to do, so it must not all read as 「check Chrome and FFmpeg」.
+const lacks = code => Object.assign(Error(code),{lacks:code})
+export const makeError = e => bad(e?.lacks || (e?.code==='ENOENT' && String(e.syscall).startsWith('spawn') ? 'series_node' : 'series_failed'))
+
 async function runLocal(root) {
+  if (!await hasEngine()) throw lacks('series_engine')
   // Never block the Host on Chromium/FFmpeg. No session credentials or caller-supplied flags.
   const env={HOME:root,PATH:[process.env.PATH,'/opt/homebrew/bin','/usr/local/bin','/usr/bin','/bin'].filter(Boolean).join(':'),LANG:'en_US.UTF-8'}
   if (process.versions.electron) env.ELECTRON_RUN_AS_NODE='1'
@@ -169,7 +180,7 @@ async function renderOne(store,body,material,run,board,head,baseKey,visualChange
     await run(root)
     return await publishDelivery(store,board.film,join(root,'out/delivery.json'),null,{head,baseKey,root,
       newVisuals:visualChanges===null,visualChanges,studyRev:body.reference?.rev})
-  } catch { return bad('series_failed') }
+  } catch (e) { return makeError(e) }
   finally {
     if (root && owned) {
       const current=await lstat(root).catch(()=>null)

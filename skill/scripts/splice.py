@@ -281,7 +281,7 @@ def load_plan(edl_arg: str, score_continuous: bool = False) -> dict:
                 )
             if sid in b_map:
                 raise CtvError(f"base.timeline 里镜头号 {sid} 重复")
-            shot = {"id": sid, "start": st, "end": en, "frames": en - st}
+            shot = {"id": sid, "start": st, "end": en, "frames": en - st, "ui": s.get("ui") is True}
             b_shots.append(shot)
             b_map[sid] = shot
             b_order.append(sid)
@@ -291,6 +291,7 @@ def load_plan(edl_arg: str, score_continuous: bool = False) -> dict:
             "video": b_video,
             "timeline": b_tl,
             "video_info": b_vinfo,
+            "film": _film_of(b_tdata),
             "shots": b_shots,
             "shot_map": b_map,
             "order": b_order,
@@ -395,6 +396,12 @@ def load_plan(edl_arg: str, score_continuous: bool = False) -> dict:
         if caption is not None and not isinstance(caption, str):
             raise CtvError(f"{label}（{cid}）的 caption 要写字符串")
 
+        # 界面镜的标记（check.py 靠它换量法）：拼接单写了就用，底版的镜没写就照底版的镜头表；
+        # 底版没写片种的，标记本来就不起作用，不抄
+        ui = rc.get("ui")
+        if ui is None and base_cfg is not None and base_cfg["film"].get("kind") and frm == base_cfg["version"]:
+            ui = base_cfg["shot_map"].get(cid, {}).get("ui")
+
         fit = rc.get("fit", "contain")
         if fit not in ("contain", "cover"):
             raise CtvError(f"{label}（{cid}）的 fit 只能是 \"contain\" 或 \"cover\"（现在是 {fit!r}）")
@@ -467,6 +474,7 @@ def load_plan(edl_arg: str, score_continuous: bool = False) -> dict:
             "speed": speed,
             "hold": hold,
             "caption": caption,
+            "ui": ui is True,
             "fit": fit,
             "src_fps": src_fps,
             "src_size": list(sinfo["size"]),
@@ -887,6 +895,11 @@ def _ffmpeg(args: list[str], what: str) -> None:
         raise CtvError(f"{what}失败：{r.stderr.strip()[:400]}")
 
 
+def _film_of(timeline: dict) -> dict:
+    """底版写了的种类和留黑原样跟着走，不管是哪一种：重剪以后还是这类片子，检查要用同一套数。没写的什么都不加。"""
+    return {k: timeline[k] for k in ("kind", "black") if timeline.get(k)}
+
+
 def _timeline_of(plan: dict, out_path: Path) -> dict:
     fps = plan["fps"]
     W, H = plan["size"]
@@ -909,6 +922,8 @@ def _timeline_of(plan: dict, out_path: Path) -> dict:
         }
         if clip.get("caption") is not None:
             row["caption"] = clip["caption"]
+        if clip.get("ui"):
+            row["ui"] = True
         shots.append(row)
         k += clip["frames"]
     return {
@@ -918,6 +933,7 @@ def _timeline_of(plan: dict, out_path: Path) -> dict:
         "duration": round(k / fps, 4),
         "output": str(out_path),
         "edl": str(plan["edl_path"]),
+        **((plan.get("base") or {}).get("film") or {}),
         "shots": shots,
     }
 

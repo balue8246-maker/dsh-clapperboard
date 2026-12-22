@@ -8,6 +8,13 @@ import { Readable } from 'node:stream'
 export const FFMPEG = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find((path) => existsSync(path)) || 'ffmpeg'
 export const FFPROBE = ['/opt/homebrew/bin/ffprobe', '/usr/local/bin/ffprobe'].find((path) => existsSync(path)) || 'ffprobe'
 
+/** A download's name. Header text is ASCII, so the real name goes in the encoded form beside a plain one. */
+export function attachment(plain, name = '') {
+  const clean = String(name).replace(/[\s\x00-\x1f\x7f-\x9f/\\:*?"<>|]+/g, ' ').trim().toWellFormed()
+  return `attachment; filename="${plain}"` + (clean ? `; filename*=UTF-8''` +
+    encodeURIComponent(clean).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()) : '')
+}
+
 export async function fileResponse(path, type, request, extraHeaders = {}) {
   let info
   try { info = await stat(path) } catch { return jsonResponse(404, { error: 'missing_file' }) }

@@ -59,8 +59,8 @@ def estimate(a, b):
     return M
 
 
-def changed(a, b, M, thr):
-    """把 a 按 M 对齐到 b 之后，变化像素占比（只看两帧都有画面的区域）。"""
+def change_map(a, b, M, thr):
+    """把 a 按 M 对齐到 b 之后，(哪些像素变了, 哪些像素两帧都有画面)；两帧重合不到三成时返回 None。"""
     h, w = a.shape
     if M is None:
         M = np.float32([[1, 0, 0], [0, 1, 0]])
@@ -68,9 +68,14 @@ def changed(a, b, M, thr):
     valid = cv.warpAffine(np.full((h, w), 255, np.uint8), M, (w, h), flags=cv.INTER_NEAREST, borderValue=0)
     valid = cv.erode(valid, np.ones((9, 9), np.uint8)) > 0
     if valid.sum() < 0.3 * h * w:
-        return 1.0
-    d = np.abs(_blur(b).astype(np.int16) - wa.astype(np.int16))
-    return float((d[valid] > thr).mean())
+        return None
+    return np.abs(_blur(b).astype(np.int16) - wa.astype(np.int16)) > thr, valid
+
+
+def changed(a, b, M, thr):
+    """把 a 按 M 对齐到 b 之后，变化像素占比（只看两帧都有画面的区域）。"""
+    got = change_map(a, b, M, thr)
+    return 1.0 if got is None else float(got[0][got[1]].mean())
 
 
 def new_info(a, b, thr):

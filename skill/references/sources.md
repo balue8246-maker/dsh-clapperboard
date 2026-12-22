@@ -24,4 +24,4 @@
 
 ## 其他工具
 
-OpenMontage、Remotion、托管视频服务和 MoneyPrinterTurbo 不属于本技能的必需依赖。如自行接入，请核对许可、素材授权和数据流向。
+本技能都不依赖，自行接入前留意：[OpenMontage](https://github.com/OpenMontageInc/OpenMontage) 是 AGPL-3.0，改了再分发或做成网络服务，要按同一许可公开源码；Remotion 的收费条件见 `capabilities.md`；托管的视频 MCP 会让素材经过第三方。

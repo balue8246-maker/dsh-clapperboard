@@ -1,0 +1,125 @@
+{
+ "version": "v04",
+ "fps": 24,
+ "size": [
+  1920,
+  1080
+ ],
+ "print": {
+  "grade": true,
+  "soften": 0.4,
+  "grain": 0.03,
+  "grain_seed": 7
+ },
+ "lens": {
+  "vignette": 0.1,
+  "ca": 0
+ },
+ "shots": [
+  {
+   "id": "m1",
+   "src": "../plates/m1",
+   "kind": "code",
+   "in": 0,
+   "frames": 30,
+   "motion": "info",
+   "note": "窗台上的日历翻到夏至"
+  },
+  {
+   "id": "m2",
+   "src": "../plates/m2",
+   "kind": "code",
+   "in": 0,
+   "frames": 240,
+   "motion": "info"
+  },
+  {
+   "id": "m3",
+   "src": "../plates/m3",
+   "kind": "code",
+   "in": 0,
+   "frames": 60,
+   "motion": "info",
+   "note": "光斑爬上墙"
+  },
+  {
+   "id": "p1",
+   "src": "../gen/p1.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 120,
+   "motion": "model",
+   "note": "向日葵慢慢转头"
+  },
+  {
+   "id": "p2",
+   "src": "../gen/p2.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 120,
+   "motion": "model"
+  },
+  {
+   "id": "p3",
+   "src": "../plates/p3",
+   "kind": "code",
+   "in": 0,
+   "frames": 90,
+   "motion": "info"
+  },
+  {
+   "id": "q1",
+   "src": "../plates/q1",
+   "kind": "code",
+   "in": 0,
+   "frames": 150,
+   "motion": "info",
+   "note": "影子越缩越短"
+  },
+  {
+   "id": "q2",
+   "src": "../gen/q2.mp4",
+   "kind": "gen-video",
+   "in": 0,
+   "frames": 120,
+   "motion": "model"
+  },
+  {
+   "id": "q3",
+   "src": "../plates/q3",
+   "kind": "code",
+   "in": 0,
+   "frames": 90,
+   "motion": "info"
+  },
+  {
+   "id": "r1",
+   "src": "../plates/r1",
+   "kind": "code",
+   "in": 0,
+   "frames": 180,
+   "motion": "info",
+   "note": "百分比数到六十"
+  },
+  {
+   "id": "logo",
+   "src": "../plates/logo",
+   "kind": "code",
+   "in": 0,
+   "frames": 120,
+   "motion": "info"
+  },
+  {
+   "id": "last",
+   "src": "../plates/last",
+   "kind": "code",
+   "in": 0,
+   "frames": 120,
+   "motion": "info"
+  }
+ ],
+ "audio": {
+  "src": "../audio/score.wav",
+  "offset": 0
+ }
+}

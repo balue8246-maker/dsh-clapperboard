@@ -189,7 +189,7 @@
       }
       function down(e){
         const L=live.current
-        if(e.button||!L.mesh||L.posting||e.target.closest('.cb-recam-keys'))return
+        if(e.button||!L.mesh||L.posting||e.target.closest('.cb-recam-keys,.cb-recam-x'))return
         e.currentTarget.setPointerCapture(e.pointerId)
         L.drag={x:e.clientX,y:e.clientY,from:{...L.cam},w:e.currentTarget.clientWidth||800};L.camTo=null
         touch()
@@ -301,6 +301,7 @@
           h('path',{className:end(cam.up,r.up)?'limit':'',d:'M52 84l16 4 M52 366l16 -4'}),
           h('circle',{r:7,cx:400+x*18.66,cy:433-27*(x/15)**2}),h('circle',{r:7,cy:364-(y+5)*13.9,cx:42+18*((y-5)/10)**2}),
           h('path',{className:end(cam.back,r.back)?'limit':'',d:'M740 160v130'}),h('circle',{r:6,cx:740,cy:290-(z-.8)*433})),
+        btn(icon('close'),leave,'cb-tool cb-recam-x',{title:t('关闭'),'aria-label':t('关闭')}),
         phase!=='wait'&&div('cb-recam-keys',
           div('cb-group',btn(icon('minus'),()=>nudge({back:cam.back+.1}),'',{'aria-label':t('远一点')}),
             btn(t('回正'),()=>nudge(RECAM_HOME),'',{disabled:!recamMoved(cam)}),
@@ -321,8 +322,8 @@
   cb-recam-breathe 2.4s 6s ease-in-out infinite alternate}
  .cb-view .cb-recam.wait.first .cb-recam-still{animation:cb-recam-grey 40s cubic-bezier(.3,.7,.4,1) forwards,cb-recam-breathe 2.4s 40s ease-in-out infinite alternate}
  @keyframes cb-recam-grey{from{opacity:0}to{opacity:.9}}
- .cb-view .cb-recam-say{position:absolute;left:16px;right:16px;bottom:16px;width:fit-content;margin:0 auto;padding:7px 14px;border-radius:16px;background:var(--raise);color:var(--ink);
-  font-size:13.5px;line-height:19px;text-align:center;text-wrap:pretty;pointer-events:none;animation:cb-arrive 240ms var(--curve)}
+ .cb-view .cb-recam-say{position:absolute;left:16px;right:16px;bottom:16px;width:fit-content;margin:0 auto;padding:8px 16px;border-radius:16px;background:var(--raise);color:var(--ink);
+  font-size:13px;line-height:18px;text-align:center;text-wrap:pretty;pointer-events:none;animation:cb-arrive 240ms var(--curve)}
  @keyframes cb-recam-breathe{from{opacity:.9}to{opacity:.7}}
  .cb-view .cb-recam.flat .cb-recam-still{opacity:1;filter:grayscale(1) contrast(.7) brightness(1.15);transition:transform 140ms var(--curve)}
  .cb-view .cb-recam.keep .cb-recam-relief{animation:cb-recam-breathe 1.2s ease-in-out infinite alternate}
@@ -336,17 +337,14 @@
  .cb-view .cb-recam-orbit path,.cb-view .cb-recam-orbit circle{stroke:var(--sub);stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}
  .cb-view .cb-recam-orbit circle{fill:var(--accent);stroke:var(--white)}
  .cb-view .cb-recam-orbit .limit{stroke:var(--accent);stroke-width:4}
- .cb-view .cb-recam-keys{position:absolute;left:10px;top:8px;max-width:calc(100% - 20px);display:flex;align-items:center;flex-wrap:wrap;gap:8px;cursor:default;animation:cb-recam-in 240ms var(--curve)}
- .cb-view .cb-recam-keys .cb-told{background:var(--stage);border-radius:16px;padding:4px 10px}
+ .cb-view .cb-recam-x{position:absolute;z-index:1;right:8px;top:8px;border-radius:50%;background:var(--raise);color:var(--ink);cursor:pointer}
+ .cb-view .cb-recam-x:hover{background:var(--raise-2)}
+ .cb-view .cb-recam-keys{position:absolute;left:8px;top:8px;max-width:calc(100% - 68px);display:flex;align-items:center;flex-wrap:wrap;gap:8px;cursor:default;animation:cb-recam-in 240ms var(--curve)}
+ .cb-view .cb-recam-keys .cb-told{background:var(--stage);border-radius:16px;padding:4px 12px}
  .cb-view .cb-recam-keys button{min-width:44px;height:44px;padding:0 12px;justify-content:center;font-size:14px}
- .cb-view .cb-recam-keys .cb-group button{padding:0 10px}
- .cb-view .cb-recam-keys .cb-recam-keep{gap:6px;min-width:0}
- .cb-view:has(.cb-recam) .cb-pick-row>.cb-group:first-child>button:last-child{background-color:var(--tint);color:var(--blue)}
- .cb-view:has(.cb-recam) .cb-pick-row .cb-group>button.cb-pick-thin:last-child{width:auto;padding:0 12px 0 10px}
- .cb-view:has(.cb-recam) .cb-pick-row .cb-pick-thin:last-child .cb-pick-word{display:inline}
+ .cb-view .cb-recam-keys .cb-group button{padding:0 12px}
+ .cb-view .cb-recam-keys .cb-recam-keep{padding:0 20px}
  .cb-view:has(.cb-recam) .cb-saids{opacity:0;transition:opacity 200ms var(--curve)}
- .cb-view:has(.cb-recam) .cb-pick-row>.cb-group:first-child>button:not(:first-child):not(:last-child),
- .cb-view:has(.cb-recam) .cb-pick-row>.cb-group:last-child{display:none}
  .cb-recam-mark{position:absolute;z-index:3;left:6px;bottom:6px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;
   background:var(--accent);color:var(--white);pointer-events:none;animation:cb-pop 200ms var(--curve)}
  .cb-recam-mark svg{width:14px;height:14px}

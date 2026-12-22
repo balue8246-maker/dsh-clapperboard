@@ -1,7 +1,8 @@
     // ------------------------------------------------------------------ 「现在轮到谁」：板子上常驻的一条
     // 三位第一次用的人都不知道发没发、发了之后会怎样、要等多久；真做一部片时板子空了 33 分钟。所以板子上任何时候有一行
     // 答得出「现在轮到谁」，同一时间只说最要紧的一种（turnPick 一处定先后）：
-    //   没发出去 › 已发给导演（一闪）› 导演在做（已经几分钟、刚才在做什么；太久没动静就照实说）› 你有几条还没发给导演
+    //   没发出去 › 已发给导演（一闪）› 导演在做（已经几分钟、刚才在做什么；太久没动静就照实说）› 上一轮没做完（没登录就说
+    //   没登录，别的只说没做完）› 你有几条还没发给导演
     //   › 新的一版好了 / 导演回话了：没改成 › 导演有几件事等你回 › （空片）说一句想拍什么，按发送
     // 有片、又什么都不用说时这一行是空的（位置留着：它出来、走掉，画面都不动）。
     // 它在两处出现，说的是同一句：有片时在画面下面、工具行底下（TurnLine，70-viewer.js 挂）；空片时在取景框里（VoidSay，
@@ -23,11 +24,20 @@
     }
     // 片栏的动点、取景框、这一行，问的都是这一个：导演现在在不在做这部片。
     function turnDoing(film){return !!(film&&film.work)}
+    // 上一轮没做完（后台 director.stopped：{at, why}，why 只有 'login' 和空两种）→ 现在该怎么说：
+    //   'login'  还没登录  | 'again'  那一轮之后他登录了，叫他再发一次  | ''  没做完，原因不猜  | null  没有这回事
+    // login {on, at}：DSH 说他现在登没登录（不说就是 undefined）、什么时候登录的。登录着还失败，就不是登录的事。
+    function stoppedWhy(stopped,login){
+      if(!stopped)return null
+      if(stopped.why!=='login')return ''
+      if(!login?.on)return 'login'
+      return login.at>Date.parse(stopped.at)?'again':''
+    }
     // 导演答复「没改」的意见（后台回执 verdict==='not_fixed'，不看它说了什么话），新答复在前。答复之后他又追评了（回到
     // draft）的不算：那一轮已经是他的了。seenAt 之后答复的才算「还没看过」。
     function turnRefused(notes,seenAt){
       const since=Date.parse(typeof seenAt==='string'?seenAt:seenAt?.since)
-      return (notes||[]).filter(n=>n&&n.state!=='draft'&&n.answer&&n.answer.verdict==='not_fixed'&&
+      return (notes||[]).filter(n=>n&&n.state!=='draft'&&n.state!=='passed'&&n.answer&&n.answer.verdict==='not_fixed'&&
         !(n.answer.at&&seenAt?.seen?.[n.id]===n.answer.at)&&
         !(Number.isFinite(since)&&Date.parse(n.answer.at)<=since)).sort((a,b)=>String(b.answer.at).localeCompare(String(a.answer.at)))
     }
@@ -67,7 +77,7 @@
     //   flash    {type:'sent'|'failed',at} 刚按过发送的结果，没有是 null
     //   open / queued  带着条发出去、后台还没记账的有几条 / 其中照「排着」说的有几条（30-chat.js sendsOpen）
     //   work     film.work，导演不在做是 null
-    //   things   输入口里没发的条数；words 他自己打了还没发的字（有 / 没有）
+    //   things   没发的一共几条（30-chat.js pendingCount：条、他自己打的字、没放回输入口的）
     //   fresh    没看过的新版是第几版（他眼前不是它），没有是 0
     //   refused  没看过的「没改成」[{why}]（turnRefused 的结果长度和第一条的原因）
     //   waiting  导演等他回的件数（灯上的数）
@@ -78,7 +88,7 @@
     // 返回 null（不说）或 {kind,…}
     function turnPick(s){
       const now=s.now,flash=s.flash,age=flash?now-flash.at:0
-      const unsent=(s.things||0)+(s.words?1:0)
+      const unsent=s.things||0
       // 导演在做 / 刚发出 / 排着的时候又有东西没发：这一句照说，行尾带一个「还有 N 条没发」的入口（left）。
       // 他眼前是旧版：不管这一行在说什么，行尾都带「看新版」（板头不再另放一个）；没别的可说时就说他在看哪一版。
       const left={...(unsent>0?{left:unsent}:{}),...(s.old>0?{old:s.old}:{})},old=s.old>0?{old:s.old}:{}
@@ -98,6 +108,9 @@
         return {kind:'doing',ago:Number.isFinite(since)?turnAgo(now-since):null,say:age>=TURN_SAY_GONE?'':s.work.say||'',
           ...(age>=60000&&age<TURN_SAY_GONE?{sayAgo:Math.floor(age/60000)}:{}),first:!s.cuts,...left}
       }
+      // 上一轮没做完：一直说到导演又开工、或有一轮做完。刚又发了一次的，不拿上一次的失败说这一次。
+      if(s.stopped&&!(told&&age<TURN_HOLD&&!(Date.parse(s.stopped.at)>flash.at)))
+        return {kind:'stopped',why:s.stopped.why||'',...left,...(s.fresh>0?{old:s.fresh}:{})}
       // 发出去了，后台还没来得及说导演开工：先接着说「已发给导演」，别闪回「等你回」再跳成「导演在做」。
       // 这中间他又记下了新的：直接说「你有 N 条还没发」，别让「已发给导演」盖住它。
       if(told&&age<TURN_HOLD&&!unsent)return {kind:'sent',...old}
@@ -112,7 +125,7 @@
       return null
     }
     // 一种 → 界面上的字和钮。t 是翻译函数（测试里传原样返回的）。
-    // 返回 {text, more（第二句，只在取景框里有地方时说）, acts:[{id,label}], spin, go（整行点下去做什么）}
+    // 返回 {text, short（放不下 text 时说的那句，也要是整句）, more（第二句，只在取景框里有地方时说）, acts:[{id,label}], spin, go（整行点下去做什么）}
     function turnWords(p,t){
       if(!p)return null
       const put=(s,o)=>t(s).replace(/\{(\w+)\}/g,(_,k)=>o[k])
@@ -129,7 +142,13 @@
       }
       if(p.kind==='quiet')return {text:put('导演 {n} 分钟没动静',{n:p.ago.k==='hr'?p.ago.h*60+p.ago.m:p.ago.m}),
         acts:more,go:'chat',tip:t('去对话里看导演在做什么')}
-      if(p.kind==='unsent')return {text:put('你有 {n} 条还没发给导演',{n:p.n}),acts:[{id:'list',label:t('看看')},{id:'send',label:t('去发送'),main:true},...newer]}
+      if(p.kind==='stopped'){   // short: said instead where the line has no room for the long one
+        if(p.why==='login')return {text:t('导演没接上，因为 DSH 还没登录模型'),short:t('还没登录模型'),more:t(p.door?'你的话还在右边，登录后再发':'你的话还在右边。到 DSH「设置」的「模型」里填好密钥，再发一次'),
+          acts:[...(p.door?[{id:'login',label:t('去登录'),main:true}]:[]),...more],warn:true}
+        if(p.why==='again')return {text:t('登录好了，到右边把那句话再发一次'),short:t('登录好了，再发一次'),acts:[{id:'chat',label:t('看看'),main:true},...more],ok:true}
+        return {text:t('导演这一轮没做完，原因在右边'),short:t('这一轮没做完'),more:t('你的话没丢，也在右边'),acts:[{id:'chat',label:t('看看')},...more],warn:true}
+      }
+      if(p.kind==='unsent')return {text:put('你有 {n} 条还没发给导演',{n:p.n}),short:put('{n} 条没发',{n:p.n}),acts:[{id:'list',label:t('看看')},{id:'send',label:t('去发送'),main:true},...newer]}
       if(p.kind==='newcut')return {text:put('新的一版好了 · 第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
       if(p.kind==='refused')return {text:p.n>1?put('导演回话了：有 {n} 条没改成',{n:p.n}):t('导演回话了：没改成'),more:p.n>1?'':saidBody(p.why),acts:[{id:'refused',label:t('看看'),main:true},...newer]}
       if(p.kind==='checking')return {text:t('导演还在检查这一版'),acts:[]}
@@ -150,7 +169,7 @@
         if(!at||String(prev?.seen?.[n.id]||'')>=at)return
         all[id]={since:typeof prev==='string'?prev:prev?.since,seen:{...prev?.seen,[n.id]:at}}
         localStorage.setItem(TURN_READ,JSON.stringify(all))
-      }catch{}
+      }catch{}   // not stored: the line says it once more next time
     }
     // 他看过的最新一版（按片记在这台机器上）。后台的 film.seen 要等那一版的事都过完才记，在那之前他明明看过新版，回头看
     // 旧版时不该再说「新的一版好了」。
@@ -161,28 +180,28 @@
         const all=JSON.parse(localStorage.getItem(TURN_CUT)||'{}')
         if(!label||all[id]===label)return
         all[id]=label;localStorage.setItem(TURN_CUT,JSON.stringify(all))
-      }catch{}
+      }catch{}   // same
     }
-    // 输入口那一侧要做的两件事。宿主的东西只碰它公开的口子和输入口自己的标记（data-composer-input）。
-    function turnToComposer(sid,flashSend){
-      try{host.conversation.input.for(host.sessions.binding(sid).ctx).focus()}catch{}
-      if(!flashSend)return
-      // 发送键：输入口那一块里最后一个按钮。闪两下（不替他按）。找不到就只把光标放进去。
-      try{
-        const box=document.querySelector('.cb-page .cb-chat [data-composer-input]')
-        let el=box
-        for(let i=0;i<6&&el&&el.querySelectorAll('button').length<2;i++)el=el.parentElement
-        const send=el&&[...el.querySelectorAll('button')].filter(b=>b.offsetWidth>0).pop()
-        send?.animate?.([{boxShadow:'0 0 0 0 rgba(77,107,254,.9)'},{boxShadow:'0 0 0 9px rgba(77,107,254,0)'}],{duration:650,iterations:3,easing:'ease-out'})
-      }catch{}
-    }
-    function turnChatBottom(){
-      // 对话栏滚到最新处：栏里能滚的那几层都到底（宿主的列表是哪一层由它定）。
-      try{
-        for(const el of document.querySelectorAll('.cb-page .cb-chat *')){
-          if(el.scrollHeight>el.clientHeight+40&&/(auto|scroll)/.test(getComputedStyle(el).overflowY))el.scrollTo({top:el.scrollHeight,behavior:'smooth'})
+    // DSH 自己的登录：打开登录框（accountSignIn，DSH 留给别的插件用的入口）和他登没登录（accountUi）。两样都跟着 DSH 的
+    // 账号功能来去，没有就是没有：那时只写到哪里去登录，不去点 DSH 自己的界面。
+    const account={open:null,on:undefined,at:0},accountWatch=new Set()
+    function accountDoor(ctx){
+      const tell=()=>accountWatch.forEach(f=>f())
+      ctx.inject(['accountSignIn'],scope=>{scope.effect(()=>{
+        account.open=()=>scope.accountSignIn.open();tell()
+        return ()=>{account.open=null;tell()}
+      },'clapperboard: sign in')})
+      ctx.inject(['accountUi'],scope=>{scope.effect(()=>{
+        const read=()=>{
+          const view=scope.accountUi.getSnapshot()?.view,on=view?view.status==='credential-stored':undefined
+          if(on===account.on)return
+          if(on&&account.on===false)account.at=Date.now()
+          account.on=on;tell()
         }
-      }catch{}
+        const off=scope.on('account-ui/change',read)
+        read()
+        return ()=>{off?.();account.on=undefined;tell()}
+      },'clapperboard: signed in')})
     }
     // 发送那一刻：订这部片导演的输入口。冷换绑时输入口后到，跟着 chipAwake / retainInfo 重订（同 useChipRev）。
     function useSendWatch(sid,onSent){
@@ -191,7 +210,7 @@
       useEffect(()=>{
         setFlash(null)
         if(!sid)return
-        let input=null,stop=null,untie=null,prev=null
+        let input=null,stop=null,prev=null
         const read=()=>{
           let s
           try{s=input.state.getSnapshot()}catch{return}
@@ -211,7 +230,7 @@
           if(input){stop=input.state.subscribe(read);read()}
         }
         chipAwake.add(attach);attach()
-        try{untie=host.sessions.retainInfo?.(sid)?.subscribe?.(attach)||null}catch{}
+        const untie=composerWatch(sid,attach)
         return ()=>{chipAwake.delete(attach);untie?.();stop?.()}
       },[sid])
       // 后台记了账（30-chat.js settleSends 的 'sent'）：这才是「已发给导演」；条的去向变了（排着 / 撤下了）跟着重画。
@@ -239,10 +258,11 @@
       useEffect(()=>()=>{later.current.forEach(clearTimeout);later.current=[]},[id])
       const flash=useSendWatch(sid,()=>{
         // 发出去了：马上、隔一下各问一次后台（导演开工要一两秒才看得出来），不等 10 秒那一轮。
-        for(const ms of [600,2500,6000,11000])later.current.push(setTimeout(()=>{try{refresh?.()}catch{};refreshList()},ms))
+        for(const ms of [600,2500,6000,11000])later.current.push(setTimeout(()=>{try{refresh?.()}catch{};refreshList()},ms))   // the ten-second round asks again
       })
       const [,bump]=React.useReducer(n=>n+1,0)
       useEffect(()=>onPending(bump),[])
+      useEffect(()=>{accountWatch.add(bump);return ()=>{accountWatch.delete(bump)}},[])
       // 等你回的件数：和灯、片栏封面角标同一个数（19-said.js cbWaiting），它变了跟着重画。
       useWaiting()
       // 导演开工 / 停下的那一刻：片栏那一行跟着问一次，不等它自己那一轮（两处说的要是同一件事）。
@@ -262,26 +282,27 @@
       // 也不闪一下别的再跳回来。记了账就说已发；1.5 秒还没记上就照「排着」说。
       const lastPick=useRef(null)
       const unsure=!!flash&&flash.type==='sent'&&!flash.proven&&sends.open>0&&!sends.queued&&Date.now()-flash.at<1500
-      const pick=unsure&&lastPick.current?lastPick.current:turnPick({now:Date.now(),flash,open:sends.open,queued:sends.queued,work:film.work||null,things:pending(id).length,words:!!pendingWords(id),
+      const why=stoppedWhy(film.director?.stopped,account),pick=unsure&&lastPick.current?lastPick.current:turnPick({now:Date.now(),stopped:why===null?null:{at:film.director.stopped.at,why},flash,open:sends.open,queued:sends.queued,work:film.work||null,things:pendingCount(id),
         fresh:latest&&latest.label!==film.seen&&viewing!==latest.label&&turnCutSeen(id)!==latest.label?versions.length:0,
         refused:{n:no.length,why:no[0]?.answer?.text||''},waiting:hush?.wait?0:cbWaiting(film).n,cuts:versions.length||(film.latest?1:0),bound:!!sid,
         old:latest&&viewing&&viewing!==latest.label?versions.findIndex(x=>x.label===viewing)+1:0,cast:hush?.cast?0:castDue(id),
         checking:!hush?.wait&&!!latest&&(!viewing||viewing===latest.label)&&latest.checking===true})
       if(!unsure)lastPick.current=pick
-      return {pick,say:turnWords(pick,t),target:no[0],readRefused:()=>{turnMarkRead(id,no[0]);bump()}}
+      return {pick,say:turnWords(pick?.kind==='stopped'?{...pick,door:!!account.open}:pick,s=>t(here(s))),target:no[0],readRefused:()=>{turnMarkRead(id,no[0]);bump()}}
     }
     // 「还没发」清单：每行缩图、一句话、× 删掉（走 removeThing：各处分身一起消失，原位出「已删掉 · 恢复」）。
     // 他自己打的、还没发的字算一条，只列出来（要改要删在输入口里）。
     function TurnList({film,close,send}){
-      const [,bump]=React.useReducer(n=>n+1,0),[busy,lock]=useState(''),box=useRef()
+      const [,bump]=React.useReducer(n=>n+1,0),[busy,lock]=useState(''),[stuck,fail]=useState(null),box=useRef()
       useEffect(()=>onPending(bump),[])
       useEffect(()=>{box.current?.focus({preventScroll:true})},[])
-      const list=pending(film),own=pendingWords(film)
-      useEffect(()=>{if(!list.length&&!own)close()},[list.length,!!own])
+      const list=pending(film),own=pendingWords(film),kept=pendingKept(film),out=!!(kept.words||kept.notes)
+      useEffect(()=>{if(!list.length&&!own&&!out)close()},[list.length,!!own,out])
       const off=async x=>{
         if(busy)return
-        lock(x.key)
-        try{await removeThing(film,x.key)}catch{}
+        lock(x.key);fail(null)
+        // Host or the box said no: nothing was deleted, the row is still here, and he is told.
+        try{await removeThing(film,x.key)}catch(err){fail({err,x})}
         lock('')
       }
       return h('div',{ref:box,className:'cb-pop cb-turn-list',role:'dialog','aria-label':t('还没发给导演的'),tabIndex:-1,
@@ -292,12 +313,36 @@
           cut(words(x.say)||t('意见')),span('cb-grow'),
           tool('close','删掉这条',()=>off(x),{disabled:!!busy}))),
           own&&h('div',{className:'cb-line cb-turn-item',key:'own'},span('cb-turn-nopic',icon('pen')),
-            h('span',{className:'cb-turn-own'},h('b',null,t('你写的一段话')),cut(own)))),
+            h('span',{className:'cb-turn-own'},h('b',null,t('你写的一段话')),cut(own))),
+          // Not in the box: 去发送 brings out the director's column, where the card with these words and what to do is.
+          out&&h('div',{className:'cb-line cb-turn-item',key:'kept'},span('cb-turn-nopic',icon('pen')),
+            h('span',{className:'cb-turn-own'},h('b',null,t('没放进输入框的')),cut([kept.words,kept.notes&&t('{n} 条意见').replace('{n}',kept.notes)].filter(Boolean).join(' · '))))),
+        stuck&&list.some(x=>x.key===stuck.x.key)&&failure(stuck.err,()=>off(stuck.x)),
         div('cb-line cb-turn-list-foot',span('cb-grow'),btn(t('去发送'),()=>{close();send()},'cb-turn-main')))
     }
     // 工具行下面的那一行。位置一直留着（空着也占这一行的高），所以它出现、换话、走掉，画面和胶片都不动。
     // over：还没有片、板子上摆着故事的时候（30-chat.js Void），这一行在板头下面，故事让出这一行的高。那时不说「说一句
     // 想拍什么」（他已经说过了），别的照说：发没发出去、导演做到哪了、你有几条还没发。
+    // 放不下的时候换短句，不截断：先按长句量一次，装不下才换（.cb-turn-tight，样式在下面）；短句也装不下，「看看」先收起。
+    function turnFit(pill){
+      if(!pill)return
+      pill.classList.remove('cb-turn-tight','cb-turn-least')
+      // 按小数量：scrollWidth 是取整的，差半个像素也会出省略号。
+      const wide=s=>pill.querySelector(s)?.getBoundingClientRect().width||0
+      const tight=wide('.cb-turn-long')>wide('.cb-turn-text')+.05
+      pill.classList.toggle('cb-turn-tight',tight)
+      pill.classList.toggle('cb-turn-least',tight&&wide('.cb-turn-short')>wide('.cb-turn-say')+.05)
+    }
+    function TurnFit({long,short}){
+      const at=useRef(),fit=()=>turnFit(at.current?.closest('.cb-turn-pill'))
+      useLayoutEffect(fit)
+      useLayoutEffect(()=>{
+        const seen=new ResizeObserver(fit)
+        seen.observe(at.current.closest('.cb-turn-row'))
+        return ()=>seen.disconnect()
+      },[])
+      return group(h('span',{ref:at,className:'cb-turn-long'},long),h('span',{className:'cb-turn-short'},short))
+    }
     function TurnLine({film,data,sid,viewing,refresh,goLatest,openNotes,openLamp,showChat,over}){
       // 一屏只说一件事（21-say.js）：气泡弹着、灯的清单或设定开着时，这一行不再说「等你回」「给你挑」（它们正在说）；
       // 「还没发」清单开着时，行上的「看看 / 去发送」让给清单里的那一个。
@@ -305,7 +350,8 @@
       useSayUp('unsent',list)
       const rule=sayNow({panel:sayPanel(up),bubble:up.bubble,turn:'waiting'})
       const turn=useTurn({film,data,sid,viewing,refresh,hush:{wait:!rule.turn,cast:!!up.cards||!!up.bubble||!!sayPanel(up)}}),{readRefused}=turn
-      const pick=over&&turn.pick?.kind==='start'?null:turn.pick,say=pick&&turn.say
+      const pick=over&&turn.pick?.kind==='start'?null:turn.pick
+      const said=pick&&turn.say,say=said?.short?{...said,text:h(TurnFit,{long:said.text,short:said.short})}:said
       const kind=pick?.kind||''
       const hasList=kind==='unsent'||!!pick?.left
       useEffect(()=>{if(!hasList)setList(false)},[hasList])
@@ -327,13 +373,13 @@
           watch=observer;watch.observe(el)
         }})
       }
-      const acts={list:()=>setList(x=>!x),send:toSend,newcut:goLatest,lamp:openLamp,refused,cast:()=>openCast(film.id)}
+      const acts={login:()=>account.open?.(),chat:toChat,list:()=>setList(x=>!x),send:toSend,newcut:goLatest,lamp:openLamp,refused,cast:()=>openCast(film.id)}
       const shownActs=say?say.acts.filter(a=>acts[a.id]&&!(list&&kind==='unsent'&&a.id!=='newcut')):[]
       const body=say&&group(
         say.spin&&h('i',{className:'cb-turn-spin','aria-hidden':true}),
         say.ok&&icon('check'),
         h('span',{className:'cb-turn-text'},say.text),
-        say.more&&kind==='refused'&&h('span',{className:'cb-turn-why'},'「'+say.more+'」'))
+        say.more&&(kind==='refused'||kind==='stopped')&&h('span',{className:'cb-turn-why'},kind==='refused'?'「'+say.more+'」':say.more))
       return h('div',{className:'cb-turn-row'+(over?' cb-turn-over':'')},
         list&&hasList&&h(TurnList,{film:film.id,close:()=>setList(false),send:toSend}),
         say&&h('div',{key:kind==='sent'||kind==='failed'?'send':kind,className:'cb-turn-pill'+(say.warn?' warn':'')+(say.ok?' ok':''),'data-kind':kind,role:'status'},
@@ -343,23 +389,36 @@
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
  /* The row under the tools row: always 44 high, so the picture never moves when the line comes, changes or goes. */
- .cb-turn-row{position:relative;flex:none;display:flex;align-items:center;min-width:0;height:44px;padding:4px 16px 0}
- .cb-turn-pill{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;height:36px;padding:0 4px 0 12px;border-radius:999px;background:var(--raise);
+ .cb-turn-row{position:relative;flex:none;display:flex;align-items:center;min-width:0;height:44px;padding:0 16px}
+ /* The director's column as an open drawer lies over the end of this row, and with it over the button he needs. */
+ .cb-split-drawer .cb-under>.cb-turn-row{transition:padding-right 240ms var(--curve)}
+ .cb-split-open .cb-under>.cb-turn-row{padding-right:calc(var(--cb-chat-w) + 4px)}
+ .cb-turn-pill{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;height:44px;padding:0 0 0 16px;border-radius:999px;background:var(--raise);
   color:var(--ink);font-size:14px;line-height:20px;animation:cb-turn-in 220ms var(--curve)}
  .cb-turn-pill.warn{background:color-mix(in srgb,var(--pink) 24%,var(--stage))}
  .cb-turn-pill.ok svg{flex:none;width:16px;height:16px;color:var(--blue)}
- .cb-turn-pill:not(:has(button)){padding-right:14px}
+ .cb-turn-pill:not(:has(button)){padding-right:16px}
  .cb-turn-say,.cb-turn-pill .cb-turn-go{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
- .cb-turn-pill .cb-turn-go{height:36px;margin:0 0 0 -12px;padding:0 6px 0 12px;border-radius:999px;font-weight:400;text-align:left}
+ .cb-turn-pill .cb-turn-go{height:44px;margin:0 0 0 -16px;padding:0 12px 0 16px;border-radius:999px;font-weight:400;text-align:left}
  .cb-turn-pill .cb-turn-go:hover{background-color:var(--raise-2)}
  .cb-turn-pill .cb-turn-go>svg:last-child{flex:none;width:14px;height:14px;color:var(--dim)}
  .cb-turn-text{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+ .cb-turn-pill:not(.cb-turn-tight) .cb-turn-short,.cb-turn-tight .cb-turn-long{display:none}
+ .cb-turn-tight .cb-turn-text{flex:none}
+ .cb-turn-pill.cb-turn-tight{gap:0;padding-left:12px}
+ .cb-turn-pill.cb-turn-tight .cb-turn-act{padding:0 8px}
+ .cb-turn-pill.cb-turn-least[data-kind=unsent] .cb-turn-act[aria-expanded]{display:none}
+ .cb-turn-pill.cb-turn-least[data-kind=unsent] .cb-turn-main{margin-left:8px}
  .cb-turn-why{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub)}
  /* 有原因跟在后面时，让的是原因，前面那句不截 */
  .cb-turn-pill:has(.cb-turn-why) .cb-turn-text{flex:none}
- .cb-turn-pill .cb-turn-act{flex:none;height:28px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;background:var(--raise-2)}
+ /* Whole or not at all: what does not fit beside the first sentence goes to a second row, which is not shown. */
+ .cb-turn-pill[data-kind=stopped] .cb-turn-say{flex-wrap:wrap;height:22px;line-height:22px;gap:0 8px;overflow:hidden}
+ .cb-turn-pill[data-kind=stopped] .cb-turn-text{flex:0 1 auto;max-width:100%}
+ .cb-turn-pill.cb-turn-least[data-kind=stopped] .cb-turn-act[aria-expanded]{display:none}
+ .cb-turn-pill .cb-turn-act{flex:none;height:44px;border:4px solid transparent;background-clip:padding-box;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;background:var(--raise-2)}
  .cb-turn-pill .cb-turn-act:hover{filter:brightness(1.15)}
- .cb-turn-pill .cb-turn-act.cb-turn-main,.cb-turn-list .cb-turn-main{background:var(--ink);color:var(--stage)}
+ .cb-turn-pill .cb-turn-act.cb-turn-main,.cb-turn-list .cb-turn-main{background-color:var(--ink);color:var(--stage)}
  .cb-turn-pill .cb-turn-act+.cb-turn-act{margin-left:2px}
  .cb-turn-pill .cb-turn-act:first-of-type{margin-left:6px}
  /* 还没有片、板子上是故事：这一行在板头下面，故事往下让 44 */
@@ -369,6 +428,7 @@
  /* 取景框里的同一句 */
  .cb-void-say p.cb-turn-void{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
  .cb-void-say p.cb-turn-void>svg{flex:none;width:16px;height:16px;color:var(--blue)}
+ .cb-void-say p.cb-turn-void[data-kind=stopped]{color:var(--ink)}
  .cb-void-say p.cb-turn-more{color:var(--sub)}
  /* 转动的小记号：导演在做 */
  .cb-turn-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--focus) 28%,transparent);border-top-color:var(--focus);
@@ -378,12 +438,13 @@
  /* 「还没发」清单：从这一行往上开，不动别的 */
  .cb-turn-list{left:12px;bottom:calc(100% + 2px);width:min(calc(100% - 24px),384px);max-height:min(60vh,420px);display:flex;flex-direction:column;padding:12px;
   outline:none;animation:cb-turn-in 200ms var(--curve)}
- .cb-turn-list-head b{font-size:15px;font-weight:600}
+ .cb-turn-list>.cb-notice{position:static;flex:none;align-self:stretch;translate:none;margin:8px 0 0;max-width:none}
+ .cb-turn-list-head b{font-size:14px;font-weight:600}
  .cb-turn-list-say{margin:2px 0 8px;font-size:13px;line-height:19px;color:var(--sub)}
  .cb-turn-list-rows{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
- .cb-turn-item{gap:10px;min-height:52px;padding:4px 0 4px 4px;border-radius:10px;font-size:14px}
+ .cb-turn-item{gap:10px;min-height:52px;padding:4px 0 4px 4px;border-radius:8px;font-size:14px}
  .cb-turn-item.going{opacity:.4}
- .cb-turn-item img,.cb-turn-nopic{flex:none;width:64px;height:40px;border-radius:6px;object-fit:cover;background:var(--well)}
+ .cb-turn-item img,.cb-turn-nopic{flex:none;width:64px;height:40px;border-radius:4px;object-fit:cover;background:var(--well)}
  .cb-turn-nopic{display:flex;align-items:center;justify-content:center;color:var(--dim)}
  .cb-turn-nopic svg{width:16px;height:16px}
  .cb-turn-own{display:flex;flex-direction:column;min-width:0}
@@ -394,7 +455,7 @@
  .cb-turn-list .cb-turn-main{height:36px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:600}
  /* 「意见」里：导演没改成 */
  .cb-note.cb-note-no{flex-wrap:wrap;row-gap:2px}
- .cb-note-state{flex:none;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--pink) 24%,var(--panel));font-size:12px;line-height:18px;font-weight:600;white-space:nowrap}
+ .cb-note-state{flex:none;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--pink) 24%,var(--panel));font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
  .cb-note-why{flex:1 0 100%;padding:0 4px 4px;font-size:13px;line-height:19px;color:var(--sub);user-select:text}
  /* 片栏：正在做的那部片，日期那一行换成「导演在做」 */
  .cb-rail-when.doing{color:var(--focus)}

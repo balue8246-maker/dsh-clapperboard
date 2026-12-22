@@ -19,7 +19,7 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
 
 ## 流程
 
-0. 能力自检 `uv run --script skill/scripts/doctor.py --film promo[,3d,voice,ui,code] --env-file <放钥匙的 env 文件>`（`--film` 只写这部片真用到的片型：不配人声、不拆参考片的台词就不写 `voice`，否则会多报一项这部片用不到的缺口）：缺必配能力（退出码 2）就停，告诉人缺什么、能配哪家。拍板：说。板子「能力」或生成报密钥被拒时，即使自检通过也先停下这项，不重试。告诉人哪项没开通，请管理员开通或点板子左下角「模型」补专用密钥。
+0. 能力自检 `uv run --script skill/scripts/doctor.py --film promo[,3d,voice,ui,code] --env-file <放钥匙的 env 文件>`（`--film` 只写这部片真用到的片型：不配人声、不拆参考片的台词就不写 `voice`，否则会多报一项这部片用不到的缺口）：缺必配能力（退出码 2）就停，告诉人缺什么、能配哪家。拍板：说。板子「能力」或生成报密钥被拒时，即使自检通过也先停下这项，不重试。告诉人哪项没开通，请给密钥的人开通，或点板子左下角「模型」补专用密钥。
    若环境限制了 uv 缓存目录，可将 `UV_CACHE_DIR` 指向工作区内可写的缓存目录，遵循宿主权限设置。
 1. 照 `templates/BRIEF.md` 的六问**自己先答**：从他已经给的话、参考、附件里能答的直接答；答不出来的分两种，之后改起来便宜的你定，改起来贵的照下面「怎么问他」拿画面去探（不把六问原样丢给他）。他已经说得够具体就直接开工。有已获授权的本地参考片先用 `refscan.py` 分析，不下载链接，照 `references/form-lock.md` 定形式，产出 `FORM.md` 和 `code/form_check.py`。
 2. 分镜：写 `cuts/cut_v01.json`，每镜写清观众要看的「变化」是什么、谁给（模型 / 程序）、`motion`。答案是「只是想让画面别停着」的镜头不写。剧本先过 `bridges.py lint`，同时写观众必须知道的事 `beats.json`，过 `audience.py beats`（`bridges.py lint` 吃剧本 `script.json` 的 `act/main/start/end/viewer_gets/…` 字段，不是剪辑表；`beats.json` 要 `beats[]` 的 `id/text/head/tail`，`head`/`tail` 是 `out/timeline.json` 里的镜头 id；两份最小例子见 `references/blend.md` 第 7 节）。
@@ -43,7 +43,7 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
 |---|---|
 | `assemble.py` | 剪辑表不合法；没写 `motion`；静图只靠运镜超过 1 秒 |
 | `motion.py` | 动态 PPT（model 镜没有真动作、只有镜头在动）；空震（震了但前后没新信息）；错位重剪（同一画面挪一点又切一刀） |
-| `check.py` | 时长、帧数、CFR、尺寸、色彩标签、音轨、响度 -14 LUFS、真峰值、黑帧、闪切（暗切亮）、孤立帧、最长不动、刀长分布；按剪辑表的 `kind` 选快剪或界面片那套数；核每一镜的源在不在、帧数够不够；`--dur` 是精确目标片长（±1 帧、帧数 = round(dur×24)），不是范围；`--max-mb` 默认 200（量的是交给它的成片文件）；最长不动对模型/实拍镜按全局帧差（只一只手在动、只缓推都可能判不动）；不过时逐镜列出镜号和原因（`--report` 存成 JSON） |
+| `check.py` | 时长、帧数、CFR、尺寸、色彩标签、音轨、响度 -14 LUFS、真峰值、黑帧、闪切（暗切亮）、孤立帧、最长不动、刀长分布；按 `kind` 选快剪、界面或叙事的数；核每一镜的源在不在、帧数够不够；`--dur` 是精确目标片长（±1 帧、帧数 = round(dur×24)），不是范围；`--max-mb` 默认 200（量的是交给它的成片文件）；最长不动对模型/实拍镜按全局帧差（只一只手在动、只缓推都可能判不动）；不过时逐镜列出镜号和原因（`--report` 存成 JSON） |
 | `uirec.mjs` | 录真实界面：无界面 Chrome、虚拟时钟、逐帧 PNG；`rec.json` 记每个操作落在哪一帧、哪些帧在动 |
 | `seams.py` | 剪点前后亮度、对比、色度、锐度、颗粒、运动的中等跳变 |
 | `halfcut.py` | 跳切（同一画面接同一画面；同页开头的相邻两条界面录像也会中，排镜要错开取景或用别的镜隔开）、同 take 重复帧、说半句就切（模型镜出点后还在缓推也会报；>20% 才 FAIL）、没头没尾的短镜 |
@@ -83,7 +83,7 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
 1. **「看」「听」不停下等。** 把片做到交得出去，照常交到板子。要他看、要他听的事写进交片：能配画面的写成 `decide[]`（带你的建议 `assume`，`blocking:false`），其余照 `references/speak.md` 用一句白话写进 `open`。你没法按正常速度带声音看片，这一点在 `open` 里照实写一句（「整片我没带声音连着看过」），不要写成看过。
 2. **你看不了图时找人代看。** 模型没有视觉，就把要看的图（接触表、密条、全分辨率帧）交给一个看得了图的子助手，给它具体的问题（「第 3 格到第 4 格手的位置连不连」），不要问「有没有问题」。回来的结论在 `LOG.md` 里标「代看」和是谁看的。找不到看得了图的人：这一项记「没看」，交片的 `open` 里写出来。
 3. **盲看要真的盲。** `bridges.py`、`audience.py` 的观众必须是没读过剧本、没看过你上下文的另一个会话，至少 3 位。宿主没有 workflow 工具时用普通子助手逐个起，一样算；一个子助手都起不了，这两个门记「没做」，不记通过，也不许自己扮观众。
-4. **门槛你不能放宽。** 一个门不过，先看是不是片种不对（界面产品片用 `kind: ui` 那套数，见 `references/ui-film.md`）。片种对了仍不过：能改片就改片；你认为这个门对这部片不适用，照样把 FAIL 的原文交上去（原文在 `gates` 里，他不看），`--gates-note` 用一句白话说哪里、你为什么留着、他想改怎么办（`references/speak.md` 第 4 节）。不改脚本里的数，不把输出文件删掉，不换一个会过的参数重跑后只交那一次。
+4. **门槛你不能放宽。** 一个门不过，先看片种对不对（界面 `kind: ui`，故事、访谈、长镜头 `story`，`references/form-lock.md`）。片种对了仍不过：能改片就改片；你认为这个门对这部片不适用，照样把 FAIL 的原文交上去（原文在 `gates` 里，他不看），`--gates-note` 用一句白话说哪里、你为什么留着、他想改怎么办（`references/speak.md` 第 4 节）。不改脚本里的数，不把输出文件删掉，不换一个会过的参数重跑后只交那一次。
 
 换机器跑之前先跑一遍 `doctor.py`。各台机器的 ffmpeg 编译选项不一样：画面上的字一律由程序画（PIL 或页面），不依赖 ffmpeg 的 `drawtext`、`subtitles` 滤镜；帧率参数用 `-fps_mode`，旧的 `-vsync` 新版本不认；macOS 没有 `timeout` 命令，限时用 `perl -e 'alarm N; exec @ARGV' <命令>`。
 
@@ -109,10 +109,10 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
      ```
      照板子拼接单合成的新版另带 `--base <拼接单里 base.version>` 和 `--cut-id <拼接单 id>`，见 `references/splice.md`。
      `--gates` 只放本版最终检查原文，一个门一个 txt（贴片一镜一个，seams 报告存 md）。脚本报错先修再跑，仍没读到结果或保留 FAIL 要加 `--gates-note '一句白话'`（明确不适用、跳过除外）；整版没验才改用 `--gates-skipped '原因'`；先给他看、检查接着做的第一版用 `--checking`（`references/first-cut.md`）。说明都会进 `open`，整份检查在他眼前只占一句。
-  3. `clapperboard_publish` 交片。版本号最多 64 字符，不重用，只改大小写或同号换文件会被拒。交的是压缩过的 mp4，母版留在项目目录。已经绑定这部片的导演会话不用传 `film`，交片文件里的 `film` 也可以省。
-- **收意见**：他的意见随他的消息进本会话，每条带那一镜的说法、分秒、位置、他的原话、镜头号和版本、带圈图的本机路径。先 `read_image` 看带圈图再改（模型看不了图时照位置那句和原话做，并在回话里说一句你没看到图）。也可以随时用 `clapperboard_notes`（action=list）拉。
-- **每条意见都要回**：随下一版的 `delivery_note.json` 一起交，或单独用 `clapperboard_notes`（action=answer）。只有三种回法：改了（改在哪一版哪几镜）、没改（为什么）、这一镜删了。没回的一直挂在「待改」。
-- **口头意见也进账**：人在会话里用话说的意见，用 `clapperboard_notes`（action=spoken）照原话记进去，带上你认出的镜头。意见只有一本账。
+  3. `clapperboard_publish` 交片。版本号最多 64 字符，不重用，只改大小写或同号换文件会被拒。交的是压缩过的 mp4，母版留在项目目录。已绑定这部片的会话不用传 `film`，交片文件里也可以省。
+- **收意见**：他的意见随消息进本会话，每条带那一镜的说法、分秒、位置、原话、镜头号和版本、带圈图的本机路径。先 `read_image` 看带圈图再改（模型看不了图时照位置那句和原话做，并说一句你没看到图）。**圈了一处、只想改那一处的**：照 `references/circle.md` 第 4 节整镜重拍，并告诉他原因和可能会跟着变的地方。也可以随时用 `clapperboard_notes`（action=list）拉。
+- **每条意见都要回**：随下一版的 `delivery_note.json` 一起交，或单独用 `clapperboard_notes`（action=answer）。只有三种回法：改了（哪版哪几镜）、没改（为什么）、这一镜删了。没回的一直挂在「待改」。
+- **口头意见也进账**：人在会话里说的意见，用 `clapperboard_notes`（action=spoken）照原话记进去，带上你认出的镜头。意见只有一本账。
 - **小样墙**：负责人要看同一镜的几种样子（画风、色调、时间、配乐、配音等）时，用 `clapperboard_samples` 交小样（2–6 项，每项给一句 label 和一条本机图片/视频/音频路径，文件会拷进面板存储），不要用文字描述。`shot` 写镜头号，`version` 省略就是最新一版；负责人点一张或点两张「介于之间」后，板子会把选择变成一条批注进账。
 
 ### 和板子配合
@@ -132,4 +132,4 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
 
 ## 其他文件
 
-`references/capabilities.md`（能力类型、各家的坑）· `references/recam.md`（换个角度：`depth.py` 出深度、`recam.py` 把画面转到新机位并出补全用的提示词，含建议范围）· `references/probing.md`（拿东西出来让他指）· `references/speak.md`（对他说话：白话、只说要他管的、要他定的给能点的）· `references/first-cut.md`（第一版先上板再检查、时间预算、试看上限）· `taste/README.md`（本地项目偏好）· 其余脚本：`deliver.py` 交片文件、`print.py` 底片、`sheet.py` 接触表、`score.py` 配乐、`refscan.py` 参考片、`asr.py` 转写，`--help` 看用法。
+`references/capabilities.md`（能力类型、各家的坑）· `references/recam.md`（换个角度：`depth.py` 出深度、`recam.py` 把画面转到新机位并出补全用的提示词，含建议范围）· `references/circle.md`（他圈了一处：哪些能只改圈里、哪些要整镜重拍，各怎么做）· `references/probing.md`（拿东西出来让他指）· `references/speak.md`（对他说话：白话、只说要他管的、要他定的给能点的）· `references/first-cut.md`（第一版先上板再检查、时间预算、试看上限）· `taste/README.md`（本地项目偏好）· 其余脚本：`deliver.py` 交片文件、`print.py` 底片、`sheet.py` 接触表、`score.py` 配乐、`refscan.py` 参考片、`asr.py` 转写，`--help` 看用法。

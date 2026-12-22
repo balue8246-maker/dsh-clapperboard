@@ -25,6 +25,9 @@ const pictureOrEmpty = "(() => { const v = document.querySelector('.cb-frame vid
 const SETTLED = "document.getAnimations().every(a => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))";
 export const settle = at => ({ at, type: 'waitFor', expr: SETTLED, timeout: 5, optional: true });
 
+// 宿主弹框上的关闭键：只有图标、没有字的那一个，或者名字就叫「关闭」的
+const DIALOG_CLOSE = "[...document.querySelectorAll('[role=dialog] button, dialog button')].find(b => b.getAttribute('aria-label') === '关闭' || !b.innerText.trim())";
+
 const r3 = v => Math.round(v * 1000) / 1000;
 
 // 进页面（setup）：before（清数据的 eval）→ 第一次打开才弹的「预览版说明」点「继续」→ 宿主侧栏点 Clapperboard → 收起宿主侧栏
@@ -51,7 +54,13 @@ export function enter({ film = null, rail = false, park = [760, 400], cards = fa
   for (const step of before) add(step, 0.1);
   add({ type: 'click', selector: 'button', text: '继续', optional: true, findWait: 3, move: 0 });
   add({ type: 'waitFor', selector: 'button', text: '继续', gone: true, timeout: 5 });
+  // 没登录模型的机器，宿主会晚几百毫秒弹出「开始使用」登录框，遮罩盖住整页：先等它出来、关掉（不点「登录」）；没有就跳过
+  add({ type: 'waitFor', expr: `!!${DIALOG_CLOSE}`, timeout: 2, optional: true }, 0.1);
+  add({ type: 'eval', expr: `(() => { const b = ${DIALOG_CLOSE}; if (!b) return 'no dialog'; b.click(); return 'dialog closed'; })()` }, 0.4);
   add({ type: 'click', selector: 'button[aria-label="Clapperboard"]', move: 0 }, 0.4);
+  // 页面刚打开时第一下可能点了没反应：等一会儿还没进看片页，就再点一次
+  add({ type: 'waitFor', selector: '.cb-split-root', timeout: 6, optional: true });
+  add({ type: 'eval', expr: `document.querySelector('.cb-split-root') ? 'in' : (document.querySelector('button[aria-label="Clapperboard"]')?.click(), 'clicked again')` }, 0.4);
   add({ type: 'waitFor', selector: '.cb-split-root', timeout: 20 });
   add({ type: 'click', selector: 'button[aria-label="收起侧边栏"]', move: 0, optional: true, findWait: 2 }, 0.8);
   if (film) {
@@ -80,14 +89,14 @@ export function tidy({ cards = true, bubble = true } = {}) {
   const waitOn = (sel, timeout) => ({ type: 'waitFor', expr: `!!document.querySelector(${JSON.stringify(sel)})`, timeout, optional: true });
   const waitOff = (sel, timeout) => ({ type: 'waitFor', expr: `!document.querySelector(${JSON.stringify(sel)})`, timeout, optional: true });
   const clickClose = (sel) => ({ type: 'click', selector: sel, move: 0, optional: true, findWait: 1 });
-  const any = ".cb-cards-panel, .cb-bubble";
+  const any = ".cb-cards-panel, .cb-ask";
   // 先等第一个自己弹出来的浮层（两样都没有就等满 2 秒走人）
   steps.push({ type: 'waitFor', expr: `!!document.querySelector(${JSON.stringify(any)})`, timeout: 2, optional: true });
   if (cards) {
     steps.push(waitOn('.cb-cards-panel', 0.7), clickClose('.cb-cards-panel [data-act="close"]'), waitOff('.cb-cards-panel', 2));
   }
   if (bubble) {
-    steps.push(waitOn('.cb-bubble', 0.7), clickClose('.cb-bubble [data-act="put-away"]'), waitOff('.cb-bubble', 2));
+    steps.push(waitOn('.cb-ask', 0.7), clickClose('.cb-ask [data-act="put-away"]'), waitOff('.cb-ask', 2));
     if (cards) steps.push(waitOn('.cb-cards-panel', 0.9), clickClose('.cb-cards-panel [data-act="close"]'), waitOff('.cb-cards-panel', 2));
   }
   return steps;

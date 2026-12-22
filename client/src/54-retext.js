@@ -11,6 +11,13 @@
     // What the strip reads for its cells (the view writes it while it renders, just before the strip).
     const retextSeen={film:null,label:null,shots:new Set()}
     const retextKey=(shot,line)=>shot+'/'+line
+    // Words whose saving failed, by film and cut, then by line: {to, frame, at}. They wait there (70-viewer.js inkOwed).
+    const retextOwed=keptBy('cb-retext-owed:',x=>!!x&&Object.values(x).length>0&&Object.values(x).every(w=>typeof w?.to==='string'&&Number.isInteger(w.frame)))
+    function retextOwe(cut,line,x){
+      const {[line]:was,...all}=retextOwed.get(cut)||{}
+      if(x)retextOwed.set(cut,{...all,[line]:x})
+      else if(was)Object.keys(all).length?retextOwed.set(cut,all):retextOwed.delete(cut)
+    }
     // Which way a line grows: a centred one stays centred, one at the right edge grows left, any other grows right.
     function retextAlign([x,,w]){return Math.abs(x+w/2-.5)<.04?'center':x+w>.97?'right':'left'}
     const retextStyle=box=>({'--x':box[0],'--y':box[1],'--w':box[2],'--h':box[3]})
@@ -130,11 +137,13 @@
       for(const [from,to] of changes)caption=caption.replace(from,()=>to)
       return caption
     }
-    function RetextField({style,start,keep,cancel}){
+    // `was`: the words the picture shows without this change; `start` may be words of his that failed to be saved.
+    function RetextField({style,start,was,focus,keep,cancel}){
       const el=useRef(),done=useRef(false)
       useLayoutEffect(()=>{
         const f=el.current
         f.textContent=start.replace(/\s*\n\s*/g,' ')
+        if(!focus||document.activeElement?.matches?.('input,textarea,[contenteditable]'))return
         f.focus({preventScroll:true})
         const r=document.createRange(),s=getSelection()
         r.selectNodeContents(f);s.removeAllRanges();s.addRange(r)
@@ -143,7 +152,7 @@
         if(done.current)return
         done.current=true
         const text=el.current.innerText.replace(/\s*\n\s*/g,' ').trim().slice(0,200)
-        if(kept&&text&&text!==start.replace(/\s*\n\s*/g,' '))keep(text,back)
+        if(kept&&text&&text!==was.replace(/\s*\n\s*/g,' '))keep(text,back)
         else cancel(back)
       }
       return h('div',{ref:el,className:'cb-retext-field',contentEditable:'plaintext-only',role:'textbox','aria-label':t('改字'),
@@ -159,7 +168,8 @@
     }
     function Retext({id,v,label,shot,frame,playing,sid,video,notes,refresh,reload,fail,setOffer,tellAdded,off}){
       const [editing,setEditing]=useState(null),[fresh,setFresh]=useState({}),[covers,setCovers]=useState({})
-      const hits=useRef({}),refocus=useRef(null),mineNow=useRef()
+      const hits=useRef({}),refocus=useRef(null),mineNow=useRef(),hot=useRef(null)
+      const cutKey=id+'|'+label,owed=useKept(retextOwed,cutKey)
       const texts=shot?.texts||[]
       // His changes on this cut, one per line (the newest wins), and what a line shows now: a change on its way first, then
       // the stored one; null is the line as the film has it.
@@ -170,7 +180,12 @@
       const keys=[...mine.keys(),...Object.keys(fresh).filter(k=>k.startsWith(label+'/')).map(k=>k.slice(label.length+1))]
       Object.assign(retextSeen,{film:id,label,shots:new Set(keys.filter(k=>nowOf(...k.split('/'))!=null).map(k=>k.split('/')[0]))})
       const seen=!playing&&shot?texts.filter(x=>frame>=shot.start+x.in&&frame<shot.start+x.out):[]
-      const edit=editing&&shot&&editing.shot===shot.id&&seen.some(x=>x.id===editing.line)?editing:null
+      const open=x=>({shot:shot.id,line:x.id,frame,box:x.box,from:x.text,now:nowOf(shot.id,x.id),expected:expectedDraft(mine.get(retextKey(shot.id,x.id)))})
+      const typing=editing&&shot&&editing.shot===shot.id&&seen.some(x=>x.id===editing.line)?editing:null
+      // Nothing being written: a line whose words failed stands open with them. It takes the keys only right where it failed.
+      const left=!typing&&!off&&owed&&seen.find(x=>owed[retextKey(shot.id,x.id)]),wait=left&&owed[retextKey(shot.id,left.id)]
+      const edit=typing||(left?{...open(left),typed:wait.to,at:wait.at}:null)
+      useEffect(()=>{hot.current=null})
       const need=seen.filter(x=>nowOf(shot.id,x.id)!=null||edit?.line===x.id).map(x=>x.id).join(' ')
       const ck=(shot?shot.id+'@'+frame:'')+'|'+need
       useEffect(()=>{if(playing)setEditing(null)},[playing])
@@ -231,7 +246,9 @@
         finally{forget(k)}
       }
       async function keep(e,to,back){
-        setEditing(null)
+        const line=retextKey(e.shot,e.line)
+        let saved=false
+        setEditing(null);retextOwe(cutKey,line)
         if(back)refocus.current=e.line
         const k=label+'/'+retextKey(e.shot,e.line),old=mineNow.current.get(retextKey(e.shot,e.line)),draft=old?.state==='draft'?old:null
         // Written back to the film's own words: his change not sent yet goes (and can come back); a sent one stays.
@@ -249,11 +266,15 @@
         show(k,to)
         try{
           const note=await send(e,to)
+          saved=true
           // Host answers which note it is: the draft written over in place (撤回 writes the words back), or a new one (撤回
           // deletes it) — also over a change that went out or was answered, which Host keeps as it was.
           setOffer({id:'retext'+note.id+performance.now(),kind:'retext',source:note.id!==draft?.id?'clapperboard-note:'+note.id:'',act:()=>takeBack({e,note,made:note.id!==draft?.id,k})})
           await refresh()
-        }catch(err){if(!moved(err)){fail(err);setEditing({...e,typed:to})}}
+        }catch(err){
+          // He may be on another cut or film by now: the words wait under the one they were written on.
+          if(!moved(err)){if(!saved)retextOwe(cutKey,line,{to,frame:e.frame,at:hot.current=performance.now()});fail(err)}
+        }
         finally{forget(k)}
       }
       return div('cb-retext',seen.map(x=>{
@@ -266,12 +287,12 @@
           p&&!p.tag&&h('i',{className:'cb-retext-cover',style:c?{...style,'--c':'linear-gradient(90deg,'+c[0]+','+c[1]+')'}:style}),
           !writing&&!off&&h('button',{type:'button',className:'cb-retext-hit',style,'aria-label':now??x.text,ref:b=>{hits.current[x.id]=b},
             onKeyDown:ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation()},
-            onClick:()=>{const n=mine.get(retextKey(shot.id,x.id));setEditing({shot:shot.id,line:x.id,frame,box:x.box,from:x.text,now,expected:expectedDraft(n)})}}),
+            onClick:()=>setEditing(open(x))}),
           // Hovered, a changed line is framed round its new words; an untouched one round its box.
           now!=null&&!writing?h('span',{key:'n'+now,className:'cb-retext-new','data-tag':p.tag,style:preview},p.words):
             !writing&&!off&&h('i',{className:'cb-retext-box',style}),
-          writing&&h(RetextField,{style:p.tag?{...preview,background:'rgba(11,11,13,.85)'}:preview,start:to,keep:(text,back)=>keep(edit,text,back),
-            cancel:back=>{setEditing(null);if(back)refocus.current=x.id}}))
+          writing&&h(RetextField,{key:'w'+(edit.at||''),was:now??x.text,focus:!edit.at||edit.at===hot.current,style:p.tag?{...preview,background:'rgba(11,11,13,.85)'}:preview,start:to,keep:(text,back)=>keep(edit,text,back),
+            cancel:back=>{setEditing(null);retextOwe(cutKey,retextKey(shot.id,x.id));if(back)refocus.current=x.id}}))
       }))
     }
     // A cell whose shot has a line he changed on this cut: a small red T at its bottom left, before the pick's stamps.
@@ -283,11 +304,11 @@
  .cb-retext{position:absolute;inset:0;container-type:size;pointer-events:none}
  .cb-retext>*{position:absolute;margin:0}
  .cb-retext-cover,.cb-retext-box{left:calc(var(--x)*100%);top:calc(var(--y)*100%);width:calc(var(--w)*100%);height:calc(var(--h)*100%)}
- .cb-retext-cover{border-radius:6px;corner-shape:round;background:var(--c,color-mix(in srgb,var(--stage) 62%,transparent));
+ .cb-retext-cover{border-radius:4px;corner-shape:round;background:var(--c,color-mix(in srgb,var(--stage) 62%,transparent));
   filter:blur(1.5px);animation:cb-retext-in 140ms var(--curve)}
- .cb-retext-box{border-radius:6px;corner-shape:round;box-shadow:0 0 0 2px var(--blue);background:color-mix(in srgb,var(--black) 18%,transparent);
+ .cb-retext-box{border-radius:4px;corner-shape:round;box-shadow:0 0 0 2px var(--blue);background:color-mix(in srgb,var(--black) 18%,transparent);
   opacity:0;transition:opacity 140ms var(--curve)}
- .cb-view .cb-retext-hit{pointer-events:auto;min-height:0;padding:0;border:0;border-radius:6px;background:none!important;transform:none!important;
+ .cb-view .cb-retext-hit{pointer-events:auto;min-height:0;padding:0;border:0;border-radius:4px;background:none!important;transform:none!important;
   cursor:text;width:max(44px,calc(var(--w)*100cqw));height:max(44px,calc(var(--h)*100cqh));
   left:clamp(0px,calc((var(--x) + var(--w)/2)*100cqw - max(22px,var(--w)*50cqw)),calc(100cqw - max(44px,var(--w)*100cqw)));
   top:clamp(0px,calc((var(--y) + var(--h)/2)*100cqh - max(22px,var(--h)*50cqh)),calc(100cqh - max(44px,var(--h)*100cqh)))}
@@ -297,7 +318,7 @@
  .cb-retext-new,.cb-retext-field{left:calc(var(--x)*100%);top:calc(var(--y)*100%);width:calc(var(--w)*100%);height:calc(var(--h)*100%);
   box-sizing:border-box;padding:0;font-weight:400;line-height:calc(var(--h)*100cqh);overflow:hidden;
   color:var(--white);white-space:pre;text-shadow:0 0 .08em var(--black);
-  border-radius:6px;corner-shape:round}
+  border-radius:4px;corner-shape:round}
  .cb-retext [data-tag]{background:rgba(11,11,13,.85)}
  .cb-retext-new{box-shadow:inset -3px 0 #FF4F3A;transition:box-shadow 140ms var(--curve);animation:cb-retext-in 200ms var(--curve)}
  .cb-retext-field{pointer-events:auto;outline:2px solid var(--blue);caret-color:#FF4F3A;cursor:text;user-select:text;-webkit-user-select:text;

@@ -1,4 +1,14 @@
     // ------------------------------------------------------------------ lamp
+    const lampWords={
+      '去看模型':'Check models','下一件':'Next',
+      '出图现在用不了，这一处还没改成。':'Pictures can’t be made right now, so this one isn’t changed yet.',
+      '出视频现在用不了，这一处还没改成。':'Clips can’t be made right now, so this one isn’t changed yet.',
+      '配音现在用不了，这一处还没改成。':'Voices can’t be made right now, so this one isn’t changed yet.',
+      '配乐现在用不了，这一处还没改成。':'Music can’t be made right now, so this one isn’t changed yet.',
+      '导演用的一个模型现在用不了，这一处还没改成。':'A model the director uses isn’t working right now, so this one isn’t changed yet.'
+    }
+    Object.assign(en,lampWords)
+    Object.assign(zh,Object.fromEntries(Object.keys(lampWords).map(k=>[k,k])))
     // Everything the director says on his own (ideas, questions, replies) comes out of one lamp at the right end
     // of the head. Host keeps the inbox, what he has seen, his answers and the quiet switch.
     const pic=src=>/^\/api\//.test(src)?new URL(src.slice(1),document.baseURI).href:src
@@ -83,7 +93,7 @@
       useEffect(()=>{const f=()=>door.current();lampDoors.set(id,f);return ()=>{if(lampDoors.get(id)===f)lampDoors.delete(id)}},[id])
       // The sentence said in place after a press: {id,key,where:'bubble'|'row',text,undo}. `pinned` keeps a row he has just
       // answered in the pile it was in while the list stays open (nothing moves under his eyes); 以前的 starts folded.
-      const [told,setTold]=useState(null),pinned=useRef(new Map()),[pastOpen,setPastOpen]=useState(false),pop=useRef()
+      const [told,setTold]=useState(null),pinned=useRef(new Map()),[pastOpen,setPastOpen]=useState(false)
       const asking=useAsking(),otherTip=useOtherTip([]),panel=sayPanel(asking)
       useSayUp('inbox',open)
       const boxNow=useRef()
@@ -140,17 +150,20 @@
       const bubbleUp=!!shown
       useEffect(()=>{bubbleWatch.forEach(fn=>fn(bubbleUp));setAsking('bubble',bubbleUp)},[bubbleUp])
       useEffect(()=>()=>setAsking('bubble',false),[])
-      // The bubble never lies over the picture: the stage gives it room for as long as it is up (and for the sentence
-      // said after a press), the way the 设定 panel takes its height from below.
-      const popUp=!!shown||told?.where==='bubble'
+      // The bar never lies over the picture and never moves it: 19-said.js bubblePlace says where there is room.
+      const popUp=!!shown||told?.where==='bubble',[place,setPlace]=useState(null)
       useLayoutEffect(()=>{
-        const el=pop.current,view=me.current?.closest('.cb-view'),screen=view?.querySelector(':scope>.cb-screen')
-        if(!el||!view||!screen)return
-        const fit=()=>view.style.setProperty('--cb-bubble-h',Math.max(0,el.offsetTop+el.offsetHeight-screen.offsetTop+8)+'px')
+        const view=me.current?.closest('.cb-view')
+        if(!popUp||!view)return
+        const parts=[view,...['.cb-head','.cb-stage','.cb-turn-row'].map(s=>view.querySelector(s))]
+        const fit=()=>{
+          const next=bubblePlace(...parts.map(el=>el?.getBoundingClientRect()))
+          setPlace(was=>was&&Object.keys(next).every(k=>was[k]===next[k])?was:next)
+        }
         fit()
         const watch=new ResizeObserver(fit)
-        watch.observe(el)
-        return ()=>{watch.disconnect();view.style.removeProperty('--cb-bubble-h')}
+        parts.forEach(el=>el&&watch.observe(el))
+        return ()=>watch.disconnect()
       },[popUp])
       // The same rule on the filmstrip: a yellow dot on every shot something fresh is about; the bubble's shot is outlined.
       const spots=waiting.filter(i=>i.at?.shot).map(i=>i.version+'/'+i.at.shot).join(' ')
@@ -161,18 +174,23 @@
         setHeld(s=>new Set(s).add(keyOf(shown)))
         post('inbox.seen',seenBody(id,shown)).then(()=>load(true),()=>{})
       },[shown&&keyOf(shown)])
+      // What it would put up by itself, and whether it is its turn: 19-said.js askFirst settles it with the 设定 panel.
+      const fresh=!box||box.quiet?[]:queue.filter(i=>!i.seen&&!offered.current.has(keyOf(i)))
+      const wants=!box?'wait':atWork||!fresh.length?false:fresh[0].mustNod?'nod':true
+      useEffect(()=>setAskNext(id,'bubble',wants),[id,wants])
+      useEffect(()=>()=>setAskNext(id,'bubble',undefined),[id])
+      const myTurn=askTurn(id)==='bubble'
       // It grows by itself only while he is stopped: not playing, circling, typing or in another popover.
       useEffect(()=>{
         // One question at a time: while the 设定 panel is up the bubble waits in the lamp (its number already counts it).
         // …and whether it may at all is one rule for the whole board (21-say.js): not over a sentence just said, not
         // while something he opened is up, not while the director is at work (it comes when he is done).
-        if(!box||box.quiet||bubble||open||!still||typing||cover||otherTip||!sayNow({told:!!told||!!asking.told,panel,working:atWork}).pop)return
-        const fresh=queue.filter(i=>!i.seen&&!offered.current.has(keyOf(i)))
+        if(!myTurn||askTurn(id)!=='bubble'||bubble||open||!still||typing||cover||otherTip||!sayNow({told:!!told||!!asking.told,panel,working:atWork}).pop)return
         if(!fresh.length)return
         queue.forEach(i=>offered.current.add(keyOf(i)))
         answered.current=false
         setBubble({id:keyOf(fresh[0]),at:queue.indexOf(fresh[0])})
-      },[box,still,typing,cover,bubble,open,panel,told,asking.told,otherTip,atWork])
+      },[box,still,typing,cover,bubble,open,panel,told,asking.told,otherTip,atWork,myTurn])
       // (No first-time note at the lamp: the 现在 line says 导演有 N 件事等你回 · 看看 all the time, in the same words.)
       // Something he opened himself (设定, 故事, …) while the bubble is up: the bubble goes back into the lamp, still lit.
       useEffect(()=>{if(panel&&panel!=='inbox'&&bubble)close()},[panel])
@@ -279,11 +297,11 @@
       // 不用 on something already sent changes nothing: it stays used, without a 撤回 that cannot work.
       const skip=(item,where)=>act(async()=>{const r=await decide(item,item.options[0]);if(r?.sent){setStuck(s=>new Set(s).add(keyOf(item)));return false}},
         {item,where,text:'好，不改这里'})
-      function redo(item){answered.current=true;setTold(null);close();setOpen(false);again(item)}
+      function redo(item){if(!sid)return fail(chipStuck());answered.current=true;setTold(null);close();setOpen(false);again(item)}
       // Which cut an item is about, in his words; '' for the newest.
       const cutWord=item=>{const i=versions.findIndex(v=>v.label===item.version),n=versions.length;return i===n-1||i<0?'':i===n-2?'上一版':'更早的一版'}
       // His words beside the tag: 导演没改成 + 「没改：…」 read twice, so the label at the front of the sentence is not shown.
-      const sayOf=item=>words(item.kind==='reply'||item.kind==='changed'?saidBody(item.say):item.say)
+      const sayOf=item=>item.trouble?modelsWord(item.say):words(item.kind==='reply'||item.kind==='changed'?saidBody(item.say):item.say)
       const kindTag=item=>h('span',{className:'cb-kind','data-kind':saidKind(item)},t(SAID_TAG[saidKind(item)]))
       const markOf=item=>markState(item,notes,stuckNow(item),chipped(item))
       // The three words about an answer of his — 还没发 / 已发 / 改好了 — all come from where its note is (30-chat.js thingState):
@@ -293,10 +311,22 @@
       function seeCut(version){setOpen(false);setTold(null);close();switchTo?.(version)}
       const named=(item,i)=>item.kind==='idea'?t(i?'导演想这样':'现在'):item.kind==='reply'&&item.images.length>1?(i?t('现在'):item.comment):''
       const spare=(item,shot,version)=>(shot=shot||item.at?.shot)?thumb(id,version||item.version,shot):null
-      // One thing the director said: the pictures, his sentence, the two moves. The bubble and an opened inbox row both
-      // render it through this one function (the row header already carries the sentence, so the row passes bare).
-      function said(item,extra,bare){
-        const q=item.kind==='ask'&&ask(item),options=q?.options||[],where=bare?'row':'bubble'
+      const ACT={'要':'yes','不要':'no','行':'ok','不行，我来圈':'redo','再说一句':'redo','知道了':'noted','可以改':'change','撤销':'undo','改成要':'yes','看改好的这一版':'see-cut','去看模型':'models','选一个':'pick','下一件':'next'}
+      const go=(label,fn,cls='',mark)=>btn(mark?group(icon(mark),t(label)):t(label),fn,cls,{key:label,disabled:working,'data-act':ACT[label]})
+      // The moves, by kind: 导演改好了 → 行 / 不行，我来圈; 导演没改成 → 知道了 / 再说一句 (nothing was done to say 行 to;
+      // 再说一句 is the same circle follow-up as in the 意见 list); 导演想这样改 → 要 / 不要; 导演问你 → the options themselves;
+      // a service that turned the director away → 去看模型 / 知道了.
+      function movesOf(item,where){
+        const k=item.kind,ok=()=>pass(item,where)
+        if(item.trouble)return [go('去看模型',()=>{setOpen(false);firstRun.open('models')},'cb-primary'),go('知道了',ok)]
+        if(k==='idea')return [go('要',()=>tryIt(item,where),'cb-primary'),go('不要',()=>skip(item,where))]
+        if(saidKind(item)==='no')return [go('知道了',ok,'cb-primary'),go('再说一句',()=>redo(item))]
+        if(k==='reply'||k==='changed')return [go('行',ok,'cb-primary'),go('不行，我来圈',()=>redo(item))]
+        return k==='open'?[go('知道了',ok,'cb-primary')]:[]
+      }
+      // What an opened row of the list shows under its sentence: the pictures and the moves.
+      function said(item){
+        const q=item.kind==='ask'&&ask(item),options=q?.options||[],where='row'
         const now=q&&(mine(item)??(item.state==='assumed'?leaning(q):null))
         const open=item.state==='new'||changing===keyOf(item)
         const pics=q?div('cb-picks',options.map((o,i)=>{
@@ -307,31 +337,47 @@
             {key:o.optionId,disabled:working||!o.optionId||!open,'aria-pressed':label!=null&&label===now,'aria-label':words(label)||t('选用')})
         })):div('cb-pics',item.images.map((src,i)=>h('figure',{key:src||i},h(Media,{src:pic(src),kind:item.kinds?.[i],spare:item.kind==='idea'&&i>0?null:spare(item)}),
           named(item,i)&&h('figcaption',{title:named(item,i)},named(item,i)))))
-        const ACT={'要':'yes','不要':'no','行':'ok','不行，我来圈':'redo','再说一句':'redo','知道了':'noted','可以改':'change','撤销':'undo','改成要':'yes','看改好的这一版':'see-cut'}
-        const k=item.kind,s=item.state,go=(label,fn,cls='',mark)=>btn(mark?group(icon(mark),t(label)):t(label),fn,cls,{disabled:working,'data-act':ACT[label]})
-        const fixed=fixedOf(item)
-        // The moves, by kind: 导演改好了 → 行 / 不行，我来圈; 导演没改成 → 知道了 / 再说一句 (nothing was done to say 行 to;
-        // 再说一句 is the same circle follow-up as in the 意见 list); 导演想这样改 → 要 / 不要; 导演问你 → the options themselves;
+        const k=item.kind,s=item.state,fixed=fixedOf(item)
         // 导演先替你选了 → 可以改. Afterwards: 撤销 takes back an answer not sent yet, or a 行.
-        const moves=s==='new'?(k==='idea'?[go('要',()=>tryIt(item,where),'cb-primary'),go('不要',()=>skip(item,where))]:
-            saidKind(item)==='no'?[go('知道了',()=>pass(item,where),'cb-primary'),go('再说一句',()=>redo(item))]:
-            k==='reply'||k==='changed'?[go('行',()=>pass(item,where),'cb-primary'),go('不行，我来圈',()=>redo(item))]:k==='open'?[go('知道了',()=>pass(item,where),'cb-primary')]:[]):
+        const moves=s==='new'?movesOf(item,where):
           s==='assumed'&&q?[changing!==keyOf(item)&&go('可以改',()=>setChanging(keyOf(item)),'','swap')]:
           s==='used'&&(k==='idea'||k==='ask')&&!stuckNow(item)&&!wentOut(item)?[go('撤销',()=>takeBack(item),'','undo')]:
           s==='used'&&(k==='reply'||k==='changed')?[go('撤销',()=>unpass(item,where),'','undo')]:
           s==='unused'&&k==='idea'?[go('改成要',()=>tryIt(item,where),'cb-primary')]:[]
         if(fixed&&versions.some(v=>v.label===fixed))moves.push(go('看改好的这一版',()=>seeCut(fixed),'cb-primary'))
         const ask1=(s==='new'||changing===keyOf(item))&&q&&h('span',{className:'cb-pickone'},t('选一个'))
-        const old=bare&&cutWord(item)&&h('p',{className:'cb-oldcut'},t(cutWord(item)==='上一版'?'画面已换到上一版':'画面已换到更早的一版'),
+        const old=cutWord(item)&&h('p',{className:'cb-oldcut'},t(cutWord(item)==='上一版'?'画面已换到上一版':'画面已换到更早的一版'),
           btn(t('回最新这一版'),()=>switchTo?.(latest),'cb-told-undo'))
-        const line=told&&told.where==='row'&&bare&&told.key===keyOf(item)&&h(Told,{key:told.id,text:told.text,stay:true})
-        return group(old,pics,!bare&&h('p',{className:'cb-words'},kindTag(item),sayOf(item)),
-          div('cb-moves',ask1,...moves.filter(Boolean),span('cb-grow'),extra),line)
+        const line=told&&told.where==='row'&&told.key===keyOf(item)&&h(Told,{key:told.id,text:told.text,stay:true})
+        // The same change said another way in the delivery (Host: item.also) is part of this one, not a second thing to answer.
+        const also=(item.also||[]).map((s,i)=>h('span',{key:i,className:'cb-also'},words(saidBody(s))))
+        return group(old,pics,also.length>0&&h('p',{className:'cb-alsos'},also),
+          div('cb-moves',ask1,...moves.filter(Boolean),span('cb-grow')),line)
       }
-      // Five dots at most, a window that follows the one showing.
-      const from=Math.min(Math.max(at-2,0),Math.max(queue.length-5,0))
-      const dots=queue.length>1&&btn(span('cb-dots',queue.slice(from,from+5).map((i,k)=>h('i',{key:keyOf(i),className:from+k===at?'on':''}))),
-        turn,'cb-turn',{...tip('下一条','right')})
+      // The bubble: one bar, one sentence, two moves in two places of a fixed width, so nothing moves from one thing to the
+      // next. The sentence (with what the delivery said differently about the same change) opens the list at its row, where
+      // the pictures and every word are. After a press the bar says what it did, 撤销 and 下一件 where the moves were: a
+      // second press on the same spot can only go on, never answer the next thing unread.
+      function reveal(item){
+        lamp();setUnfold(keyOf(item))
+        if(label&&item.version!==label&&versions.some(v=>v.label===item.version))switchTo?.(item.version)
+      }
+      function bar(){
+        const done=told?.where==='bubble'?told:null,next=()=>setTold(null)
+        const more=!done&&(shown.also||[]).filter(s=>!sameWords(s,shown.say)).map(s=>words(saidBody(s)))
+        const face1=!done&&!!shown.images.length&&place?.at==='top'&&picture(face(shown),spare(shown))
+        const acts=done?[done.undo&&go('撤销',done.undo),queue.length>0&&go('下一件',next,'cb-primary')]:
+          shown.kind==='ask'?[go('选一个',()=>reveal(shown),'cb-primary')]:movesOf(shown,'bubble')
+        return h('div',{key:'bubble',className:'cb-ask'+(going?' out':''),'data-at':place?.at,'data-kind':done?'told':shown.kind,role:'group','aria-label':t('导演对你说的话'),
+          style:place?{left:place.left,right:place.right,top:place.top,height:place.height}:{visibility:'hidden'},onAnimationEnd:e=>{
+            if(going&&e.target===e.currentTarget){setGoing(false);setBubble(null)}
+          }},
+          done?h(Told,{key:done.id,text:done.text,ms:done.undo?7000:4000,gone:()=>setTold(x=>x&&x.id===done.id?null:x)}):
+            btn(group(face1,h('span',{className:'cb-ask-words'},kindTag(shown),[sayOf(shown),...more].join(' '))),()=>reveal(shown),'cb-ask-say',{'aria-label':sayOf(shown)}),
+          !done&&queue.length>1&&btn(group(`${at+1}/${queue.length}`,icon('next')),turn,'cb-ask-next',{...tip('下一条','left')}),
+          div('cb-moves',...acts),
+          tool('close','收起',done?()=>{setTold(null);close()}:hide,{...tip('先收起，回头在「导演」里看','left'),'data-act':'put-away'}))
+      }
       // The inbox: everything he was told, by cut, newest first. A row opens in place into the bubble's content.
       useEffect(()=>{
         if(!open)return
@@ -389,14 +435,14 @@
         return h('div',{key:keyOf(item),className:'cb-mail'+(on?' open':''),'data-kind':item.kind},
           btn(group(!on&&!!item.images.length&&picture(face(item),spare(item)),
               span('cb-rowmain',span('cb-rowtop',kindTag(item),far&&!on&&span('cb-oldtag',t(far))),span('cb-rowwords',sayOf(item))),mark(item)),
-            ()=>fold(item),'cb-row',{'aria-expanded':on}),on&&said(item,null,true))
+            ()=>fold(item),'cb-row',{'aria-expanded':on}),on&&said(item))
       }
       const quiet=!!box?.quiet
       // The list: what waits on his answer first, then what he answered but has not sent, then what he was only told;
       // everything else is the past, folded, by cut (which cut and when).
       const piles={wait:[],unsent:[],tell:[],past:[]}
       if(open)for(const i of items)piles[pileOf(i)].push(i)
-      const pile=(name,title,n)=>piles[name].length>0&&h(Fragment,{key:name},h('h4',null,t(title)),piles[name].map(row))
+      const pile=(name,title,n)=>piles[name].length>0&&h(Fragment,{key:name},h('h4',null,t(title)+(n?' · '+n:'')),piles[name].map(row))
       const pastCuts=[...new Set(piles.past.map(i=>i.version))]
       const past=piles.past.length>0&&h(Fragment,{key:'past'},
         btn(group(span('cb-grow',t('以前的')+' · '+piles.past.length),icon(pastOpen?'down':'next')),()=>setPastOpen(!pastOpen),'cb-past',{'aria-expanded':pastOpen}),
@@ -404,54 +450,63 @@
       const inbox=open&&div('cb-pop cb-inbox',
         div('cb-inbox-head',h('b',null,t('导演对你说的话'))),
         div('cb-scroll',!items.length&&h('p',{className:'cb-inbox-empty'},t('导演还没说话。他有话时，这盏灯会亮。')),
-          pile('wait','等你回的'),pile('unsent','还没发给导演的'),pile('tell','告诉你一声的'),past),
+          pile('wait','等你回的',queue.length),pile('unsent','还没发给导演的'),pile('tell','告诉你一声的'),past),
         btn(group(span('cb-grow',t('导演有话时自动弹出来')),span('cb-switch')),()=>act(()=>post('film.update',{film:id,lampQuiet:!quiet})),'cb-quiet',
           {role:'switch','aria-checked':!quiet,disabled:working}))
       const lampName=lit?t('导演：{n} 件事等你回').replace('{n}',queue.length):t('导演对你说的话')
-      const receipt=told?.where==='bubble'&&h(Told,{key:told.id,text:told.text,undo:told.undo,gone:()=>setTold(x=>x&&x.id===told.id?null:x)})
       return h('div',{ref:me,className:'cb-lampbox'},btn(group(h(LampIcon,{lit}),span('cb-lamp-word',t('导演')),lit&&span('cb-lampcount'+(nod?' nod':''),queue.length),
             news&&h('i',{className:'cb-lamp-news'})),
           lamp,'cb-lamp'+(open?' cb-on':''),{'aria-label':lampName,'aria-expanded':open,'data-tip':lampName,'data-tip-at':'left'}),
-        shown?h('div',{key:'bubble',ref:pop,className:'cb-pop cb-bubble'+(going?' out':''),'data-kind':shown.kind,onAnimationEnd:e=>{
-          if(going&&e.target===e.currentTarget){setGoing(false);setBubble(null)}
-        }},tool('close','收起',hide,{...tip('先收起，回头在「导演」里看','left'),'data-act':'put-away'}),said(shown,dots),receipt&&div('cb-bubble-told',receipt)):
-          receipt&&h('div',{key:'told',ref:pop,className:'cb-pop cb-bubble cb-bubble-receipt'},receipt),inbox)
+        popUp&&bar(),inbox)
     }
     STYLES.push(`
  /* The lamp carries its word; the number sits on the bulb. A quiet dot = something he was only told. */
- .cb-view .cb-lamp{width:auto;min-width:50px;padding:0 14px 0 9px;gap:2px;border-radius:25px;font-size:14px;font-weight:600}
+ .cb-view .cb-lamp{width:auto;min-width:50px;padding:0 14px 0 9px;gap:2px;border-radius:999px;font-size:14px;font-weight:600}
  .cb-lamp-word{white-space:nowrap;margin-left:8px}
  .cb-lamp:not(:has(.cb-lampcount)) .cb-lamp-word{margin-left:0;color:var(--sub)}
  .cb-lamp-news{position:absolute;left:33px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--sub);box-shadow:0 0 0 2px var(--stage)}
- /* The stage gives the bubble its room: nothing of the picture is under it. */
- .cb-view:has(.cb-bubble)>.cb-screen{padding-top:var(--cb-bubble-h,0px)}
- .cb-view .cb-bubble{width:min(calc(100% - 20px),468px)}
- .cb-view .cb-bubble .cb-pics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
- .cb-view .cb-bubble .cb-pics:has(>figure:only-child){grid-template-columns:minmax(0,216px)}
- .cb-bubble>.cb-words .cb-kind{margin-right:8px;vertical-align:2px}
- .cb-bubble>.cb-bubble-told{grid-column:1/-1;grid-row:3;margin-top:2px;padding:4px 4px 0;border-top:1px solid var(--hair)}
- .cb-view .cb-bubble.cb-bubble-receipt{display:block;width:auto;padding:8px 12px}
- .cb-view .cb-bubble.cb-bubble-receipt::before{display:none}
+ /* The bubble: one bar (19-said.js bubblePlace says where), its height and the two moves' places the same for everything. */
+ .cb-ask{position:absolute;z-index:5;display:flex;align-items:center;gap:4px;padding:0 0 0 4px;border-radius:999px;background:var(--raise);color:var(--ink);
+   box-shadow:0 0 0 1px var(--hair);container:cb-ask / inline-size;animation:cb-ask-in 200ms var(--curve)}
+ .cb-ask.out{animation:cb-ask-out 140ms ease-out forwards;pointer-events:none}
+ @keyframes cb-ask-in{from{opacity:0}}
+ @keyframes cb-ask-out{to{opacity:0}}
+ .cb-view .cb-ask>.cb-ask-say{flex:1 1 0;min-width:0;height:100%;min-height:0;justify-content:flex-start;gap:8px;padding:0 4px 0 8px;border-radius:999px;font-weight:500;text-align:left}
+ .cb-ask-say img{flex:none;width:64px;height:36px;object-fit:cover;border-radius:8px;background:var(--well)}
+ .cb-ask-words{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+ .cb-ask-words .cb-kind{height:20px;margin-right:8px;line-height:20px}
+ .cb-ask>.cb-told{flex:1 1 0;padding-left:12px}
+ .cb-view .cb-ask>.cb-ask-next{flex:none;gap:0;padding:0 4px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+ .cb-ask-next svg{width:14px;height:14px}
+ .cb-view .cb-ask>.cb-moves{flex:none;display:grid;grid-template-columns:104px 80px;gap:4px;min-height:0}
+ .cb-view .cb-ask>.cb-moves>button{grid-area:1/1;min-width:0!important;padding:0!important;line-height:16px;white-space:normal;word-break:keep-all;text-wrap:balance}
+ .cb-view .cb-ask>.cb-moves>.cb-primary{grid-area:1/2}
+ .cb-view .cb-ask>.cb-tool{border-radius:50%;color:var(--dim)}
+ /* In the 现在 row it stands in for that line, which comes back when the bar goes; 导演回话了 always waits for it (one voice at a time). Words that did not go out come first. */
+ .cb-view:has(.cb-ask[data-at=row]) .cb-turn-pill:not([data-kind=failed]),.cb-view:has(.cb-ask) .cb-turn-pill[data-kind=refused]{visibility:hidden}
+ .cb-view:has(.cb-turn-pill[data-kind=failed]) .cb-ask[data-at=row]{display:none}
+ @container cb-ask (width < 480px){.cb-ask-words .cb-kind:not([data-kind=no]){display:none}}
+ @container cb-ask (width < 420px){.cb-view .cb-ask>.cb-ask-next{display:none}.cb-view .cb-ask>.cb-moves{grid-template-columns:72px 64px}.cb-view .cb-ask>.cb-moves>button{font-size:13px!important;line-height:14px!important}}
  .cb-pickone{font-size:13px;color:var(--sub);padding:0 8px}
  /* The list */
  /* The list reaches down over the strip: it lies above the playhead (both were z-index 5, and the white line showed through). */
  .cb-view .cb-inbox{width:min(calc(100% - 20px),440px);z-index:6}
  /* The lamp's tip never lies over its own bubble. */
- .cb-view .cb-lampbox:has(>.cb-bubble) .cb-lamp::after{display:none}
+ .cb-view .cb-lampbox:has(>.cb-ask) .cb-lamp::after{display:none}
  .cb-view .cb-mail.open .cb-pics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
  .cb-inbox-head{display:flex;flex-direction:column;gap:2px;padding:6px 10px 8px}
  .cb-inbox-head b{font-size:16px;line-height:22px;font-weight:600}
  .cb-inbox-head span{font-size:13px;line-height:18px;color:var(--sub)}
  .cb-inbox-empty{margin:18px 10px 22px;font-size:14px;color:var(--sub)}
  .cb-view .cb-inbox h4{margin:10px 8px 4px;font-size:13px;font-weight:600;color:var(--ink)}
- .cb-inbox h5{margin:8px 8px 2px;font-size:12.5px;font-weight:500;color:var(--dim)}
- .cb-view .cb-inbox .cb-past{width:100%;justify-content:flex-start;height:40px;margin-top:6px;padding:0 8px;border-radius:10px;font-size:13px;font-weight:600;color:var(--sub)}
+ .cb-inbox h5{margin:8px 8px 2px;font-size:13px;font-weight:500;color:var(--dim)}
+ .cb-view .cb-inbox .cb-past{width:100%;justify-content:flex-start;height:40px;margin-top:6px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:600;color:var(--sub)}
  .cb-inbox .cb-past svg{width:15px;height:15px}
  .cb-rowmain{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
  .cb-rowtop{display:flex;align-items:center;gap:6px;max-width:100%}
- .cb-oldtag{font-size:12px;color:var(--dim);white-space:nowrap}
+ .cb-oldtag{font-size:13px;color:var(--dim);white-space:nowrap}
  .cb-rowmain .cb-rowwords{flex:none;max-width:100%}
- .cb-mark.cb-mark-done{color:var(--blue)}
+ .cb-mark.cb-mark-done{color:var(--ink)}
  .cb-mail.open .cb-rowmain .cb-rowwords{padding-left:0}
  .cb-oldcut{margin:0 10px 6px;font-size:13px;line-height:18px;color:var(--sub)}
  .cb-mail>.cb-told{margin:0 10px 4px}

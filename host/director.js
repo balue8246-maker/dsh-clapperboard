@@ -58,8 +58,38 @@ function pendingNonEmpty(pendingInput) {
   return Boolean(pendingInput)
 }
 
+// How the last round ended, from DSH's own record of it (`turn/end`). `why: 'login'` only for the codes DSH gives when no
+// model is signed in or has a key; the words of an error decide nothing. A round he stopped himself did end.
+const NO_LOGIN = new Set(['MISSING_CREDENTIAL', 'ACCOUNT_SIGN_IN_REQUIRED'])
+function stoppedBy(event) {
+  const reason = event && event.type === 'turn/end' && event.data && event.data.reason
+  if (!reason) return null
+  const signedOut = reason.kind === 'aborted' && reason.reason && reason.reason.kind === 'hook' && reason.reason.reason === 'deepseek-account/signed-out'
+  if (!signedOut && reason.kind !== 'error' && reason.kind !== 'interrupted') return null
+  const login = signedOut || (reason.kind === 'error' && NO_LOGIN.has(reason.error && reason.error.code))
+  return { at: new Date(Number.isFinite(event.time) ? event.time : 0).toISOString(), why: login ? 'login' : null }
+}
+
+// Asked with every state read, so the log is read once per change of the session (its cursor), one message back from its end.
+const ends = new Map()
+async function readStopped(controller, sessionId, state) {
+  if (!state || state.running !== false || typeof controller.events !== 'function') return null
+  const had = ends.get(sessionId)
+  if (had && had.cursor === state.cursor) return had.stopped
+  try {
+    const page = await controller.events({ address: { kind: 'session', sessionId }, maxMessages: 1 }, new AbortController().signal)
+    const last = ((page && page.records) || []).map((record) => (record && record.event) || record)
+      .filter((event) => event && (event.type === 'turn/start' || event.type === 'turn/end')).pop()
+    const stopped = stoppedBy(last)
+    ends.set(sessionId, { cursor: state.cursor, stopped })
+    return stopped
+  } catch {
+    return null // claims nothing; asked again at the next read
+  }
+}
+
 export async function readDirectorState(controller, sessionId) {
-  if (!controller || !sessionId) return { running: null, waiting: false }
+  if (!controller || !sessionId) return { running: null, waiting: false, stopped: null }
   try {
     const state = await controller.state({ sessionId }, new AbortController().signal)
     // Every read is also when the board learns the round started and that it is still moving (work.js).
@@ -67,9 +97,10 @@ export async function readDirectorState(controller, sessionId) {
     return {
       running: typeof (state && state.running) === 'boolean' ? state.running : null,
       waiting: pendingNonEmpty(state && state.pendingInput),
+      stopped: await readStopped(controller, sessionId, state),
     }
   } catch {
-    return { running: null, waiting: false }
+    return { running: null, waiting: false, stopped: null }
   }
 }
 
@@ -128,7 +159,7 @@ function noteWords(note) {
   return (note && note.comment) || ''
 }
 
-/** Compose one Clapperboard send message from a film's draft notes (IA-fable §2.5). */
+/** Compose one Clapperboard send message from a film's draft notes. */
 export function composeMessage(store, film, versions, notes) {
   const lines = [`Clapperboard · ${film.title || film.id} · 负责人意见 ${notes.length} 条`]
   const filmNotes = notes.filter((note) => note.kind === 'film')

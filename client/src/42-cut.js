@@ -25,6 +25,35 @@
       {shot:c.shot,version:c.version,in:c.in,out:c.out,...(c.hold?{hold:c.hold}:{})}
     // The same clips as Host would get them: what 留下 sends, and what kept.sig records of it.
     const cutSig=clips=>JSON.stringify((clips||[]).map(cutBody))
+    // <pure:shots>
+    // The i-th clip split at one frame of its take, or null where either part would be under half a second (the shortest a
+    // trim leaves too). The beat after it stays after the second part. key: what the second part is called on the strip.
+    function cutSplitAt(clips,i,frame,fps,key){
+      const c=clips[i],at=c&&Math.round(frame)-c.start,least=Math.max(1,Math.round(fps/2))
+      if(!c||at-c.in<least||c.out-at<least)return null
+      return [...clips.slice(0,i),{...c,out:at,hold:0},{...c,key,in:at},...clips.slice(i+1)]
+    }
+    // The i-th clip taken out; a cut always keeps one.
+    const cutWithout=(clips,i)=>clips.length>1&&clips[i]?clips.filter((_,k)=>k!==i):null
+    // </pure:shots>
+    // The frame on screen in the take the front clip plays: his cut says it, else it is the director's own frame.
+    const cutFrontFrame=(ct,frame)=>ct.here().at??frame
+    function cutSplit(ct,frame){
+      const i=ct?.editable?ct.here().index:-1,next=i<0?null:cutSplitAt(ct.from(),i,cutFrontFrame(ct,frame),ct.fps,ct.from()[i].key+'~'+Date.now().toString(36))
+      if(!next)return false
+      cbRecamLeave()
+      const at=cutStart(next,i+1)
+      ct.edit(next,at);ct.setPlaying(false);ct.setPos(at);ct.setSel(next[i+1].key);ct.setGlanced(null)
+      return true
+    }
+    function cutRemove(ct){
+      const i=ct?.editable?ct.here().index:-1,next=i<0?null:cutWithout(ct.from(),i)
+      if(!next)return false
+      cbRecamLeave()
+      const at=cutStart(next,Math.min(i,next.length-1))
+      ct.edit(next,at);ct.setPlaying(false);ct.setPos(at);ct.setSel(null);ct.setGlanced(null)
+      return true
+    }
     const cutSecs=(n,fps)=>(Math.round(n/fps*10)/10).toFixed(1)+' '+t('秒')
     // For the director: what he changed, in plain words, shot by shot. It is also the chip's name in the sent message, so
     // no cut labels or frame numbers here: those are in the EDL the chip points to. A shelf clip is named by its words and
@@ -34,14 +63,19 @@
       const item=c=>c.shelf?(shelfItems||[]).find(x=>x.id===c.shelf):null,cap=c=>c.caption||item(c)?.caption||''
       const name=c=>cap(c)?'「'+cap(c)+'」':c.shelf?'收藏里的一镜':'这一镜'
       const said=[],secs=n=>cutSecs(n,fps)
-      // The order of his own film's shots; shelf clips are said where they go, below.
-      const order=clips.filter(c=>!c.shelf).map(c=>c.shot).join(' '),was=shots.map(s=>s.id).join(' ')
+      // The order of his own film's shots; shelf clips are said where they go, below. A shot taken out or split is said
+      // as that, not as another order: the shots still there are compared, the parts of one shot side by side as one.
+      const own=clips.filter(c=>!c.shelf),parts=c=>c.shelf?[]:own.filter(x=>x.shot===c.shot)
+      const order=own.map(c=>c.shot).filter((x,i,l)=>x!==l[i-1]).join(' '),was=shots.map(s=>s.id).filter(x=>own.some(c=>c.shot===x)).join(' ')
+      for(const s of shots)if(!own.some(c=>c.shot===s.id))said.push('拿掉'+name(s))
       if(order!==was)said.push('顺序改成 '+clips.map(name).join(' → '))
       clips.forEach((c,i)=>{
         const from=item(c)?.from?.title
         if(c.shelf)said.push('把收藏里'+(cap(c)?'「'+cap(c)+'」':'的一镜')+(from?'（来自《'+from+'》）':'')+(i?'接在'+name(clips[i-1])+'后面':'放在最前面'))
         else if(c.version!==label){const at=versions?.find(x=>x.label===c.version)?.at;said.push(name(c)+'换成'+(at?stamp(at)+' 交的那一版':'之前一版')+'的拍法')}
-        if(c.in>0||c.out<c.full)said.push(name(c)+'剪到 '+secs(c.out-c.in)+[c.in>0&&'，开头去掉 '+secs(c.in),c.out<c.full&&'，结尾去掉 '+secs(c.full-c.out)].filter(Boolean).join(''))
+        const all=parts(c)
+        if(all.length>1)said.push(name(c)+'切成 '+all.length+' 段：'+all.map(x=>secs(x.in)+'到 '+secs(x.out)).join('、'))
+        else if(c.in>0||c.out<c.full)said.push(name(c)+'剪到 '+secs(c.out-c.in)+[c.in>0&&'，开头去掉 '+secs(c.in),c.out<c.full&&'，结尾去掉 '+secs(c.full-c.out)].filter(Boolean).join(''))
         if(c.hold)said.push(name(c)+'结尾多停 '+secs(c.hold))
       })
       const total=clips.reduce((a,c)=>a+c.out-c.in+(c.hold||0),0)
@@ -358,7 +392,7 @@
       ct.head=!clips?updated==='removed'&&h('span',{role:'status',className:'cb-cut-removed'},t('拼法和导演的一样了，已从要发的话里拿掉')):group(
         div('cb-group cb-cut-switch',btn(t('我的'),()=>{o.stop?.();mark();setMine(true)},mine?'cb-on':'',{'aria-pressed':mine}),
           btn(t('导演'),()=>{setPlaying(false);setGlanced(null);setMine(false)},mine?'':'cb-on',{'aria-pressed':!mine})),
-        !locked&&tool('undo','撤销',undo,{'data-cut-undo':''}),
+        !locked&&tool('undo','撤销',undo,{...tip('撤销'),'data-cut-undo':''}),
         !locked&&btn(group(icon('check'),span('cb-cut-word',t(kept?'已加入':'加入')),
           kept&&updated===st.kept.id&&h('span',{className:'cb-cut-update',role:'status'},t('要发的拼法已更新'))),keep,
           'cb-cut-keep'+(kept?' cb-cut-kept':''),{disabled:busy,'aria-label':t(kept?'已加入':'加入要发的话'),title:t(kept?'已经在要发的话里，点一下去看':'加入要发的话'),'aria-pressed':kept}))
@@ -376,12 +410,21 @@
       for(const s of ct.segs){const key=s.key;if(!shotOfKey.has(key))shotOfKey.set(key,s.shot)}
       return {...p,cut:ct,v:{...p.v,frames:ct.total},shots,current:shots.find(s=>s.start<=ct.pos&&s.end>ct.pos),marks:[],ideas:[],lit:null,
         frame:Math.min(ct.pos,ct.total-1),seek:ct.seek,glance:ct.setGlanced,picked:ct.sel,pins:null,
-        pick:()=>{if(!ct.segs.find(s=>s.at<=ct.pos&&s.end>ct.pos)?.shelf)p.pick?.()},
+        // A press on a cell has already chosen it (seek); Enter on the strip chooses the clip under the playhead here.
+        pick:(tab,keys,shot)=>{
+          const s=ct.segs.find(s=>s.at<=ct.pos&&s.end>ct.pos)
+          if(s?.shelf&&!tab)return
+          if(keys&&!tab&&s)ct.setSel(s.key)
+          p.pick?.(tab,keys,shot)
+        },
         stamp:k=>p.stamp?.(shotOfKey.get(k))}
     }
-    function cutDeck(ct,deck){
+    // The time under the strip, his cut's or the film's. Stopped on the last frame it says the whole length: 00:11 / 00:12
+    // read as not played to the end. name: the shot in front of him, while a panel lies over the strip that would say it.
+    const clockRow=({at,end,fps,still,total=time(end/fps),name})=>span('cb-clock',group(still&&at>=end-1?total:time(at/fps),span('cb-total',' / '+total),!!name&&span('cb-clock-shot',name)))
+    function cutDeck(ct,deck,panel){
       if(!ct.on)return deck
-      return div('cb-transport',span('cb-clock',time((ct.glanced??ct.pos)/ct.fps),span('cb-total',' / '+(ct.total/ct.fps<60?cutSecs(ct.total,ct.fps):time(ct.total/ct.fps)))),
+      return div('cb-transport',clockRow({at:ct.glanced??ct.pos,end:ct.total,fps:ct.fps,still:!ct.playing&&ct.glanced==null,total:ct.total/ct.fps<60?cutSecs(ct.total,ct.fps):undefined,name:panel&&ct.segAt(ct.pos)?.caption}),
         div('cb-deck',tool('left','上一个镜头',()=>ct.skip(-1)),
           btn(h(PlayIcon,{playing:ct.playing}),ct.toggle,'cb-play',{'aria-label':t(ct.playing?'暂停':'播放')}),
           tool('right','下一个镜头',()=>ct.skip(1))),
@@ -398,12 +441,15 @@
  .cb-view .cb-cut-switch button{min-width:56px;padding:0 14px;justify-content:center;color:var(--sub)}
  .cb-view .cb-cut-switch button.cb-on{color:var(--blue)}
  .cb-view .cb-head>.cb-cut-switch+.cb-tool{border-radius:50%;color:var(--sub);corner-shape:round}
- .cb-view .cb-cut-keep{border-radius:999px;padding:0 16px 0 12px;background:var(--tint);color:var(--blue);font-weight:600}
- .cb-view .cb-cut-keep svg{color:var(--blue)}
+ /* Not in the message yet: the one thing to press next, in the look of every such button (while he is choosing a take or a
+    sample, that panel has its own). Once in, it only says so. */
+ .cb-view .cb-cut-keep{border-radius:999px;padding:0 16px 0 12px;background:var(--ink);color:var(--paper);font-size:14px;font-weight:600}
+ .cb-view .cb-cut-keep svg{color:inherit}
+ .cb-view:has(.cb-pick-box) .cb-cut-keep{background:var(--raise);color:var(--ink)}
   .cb-view .cb-cut-keep.cb-cut-kept{position:relative;overflow:visible;background:var(--raise);color:var(--ink);font-weight:500}
   .cb-view .cb-cut-update{position:absolute;top:100%;right:0;pointer-events:none;background:var(--raise);color:var(--ink);padding:6px 12px;border-radius:16px;white-space:nowrap}
   .cb-view .cb-cut-removed{position:absolute;z-index:4;top:100%;left:50%;transform:translateX(-50%);pointer-events:none;background:var(--raise);color:var(--ink);padding:6px 12px;border-radius:16px;width:max-content;max-width:96%;font-size:13px}
- .cb-view .cb-cut-keep:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 38%,transparent)}
+ .cb-view .cb-cut-keep:not(.cb-cut-kept,:disabled):hover{background:color-mix(in oklab,var(--ink) 88%,var(--paper))}
  .cb-view .cb-cut-switch button,.cb-view .cb-cut-keep{white-space:nowrap;flex:none}
  .cb-view .cb-head>.cb-cut-switch{flex:none}
  .cb-view .cb-head:has(.cb-cut-switch)>button{white-space:nowrap}
@@ -431,33 +477,13 @@
  .cb-view .cb-cut-trim.cb-cut-end{margin-left:-8px}
  .cb-view .cb-cut-trim.cb-cut-end::before{translate:-14px 0}
  .cb-view .cb-cut-trim:hover{background:none}
- .cb-cut-trim::before{content:'';width:4px;height:22px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 4px var(--accent);transition:transform 140ms var(--curve)}
+ .cb-cut-trim::before{content:'';width:4px;height:22px;border-radius:4px;background:var(--ink);box-shadow:0 0 0 4px var(--accent);transition:transform 140ms var(--curve)}
  .cb-cut-trim:hover::before,.cb-cut-trim.cb-on::before{transform:scaleY(1.15)}
- .cb-view .cb-cut-beat{position:absolute;z-index:7;top:-32px;display:grid;place-items:center;width:44px;height:44px;margin-left:-22px;padding:0;background:none}
- .cb-view .cb-cut-beat:hover{background:none}
- .cb-cut-beat svg{width:22px;height:22px;padding:3px;border-radius:50%;background:var(--raise-2);box-shadow:0 0 0 2px var(--stage);color:var(--ink);
-  transition:transform 140ms var(--curve)}
- .cb-view .cb-cut-beat:hover svg{background:var(--accent);color:var(--white)}
- .cb-view .cb-cut-beat:active svg{transform:scale(.9);transition-duration:90ms}
- .cb-view .cb-cut-pile{position:absolute;z-index:3;right:0;bottom:0;display:grid;place-items:end;width:44px;height:44px;padding:0;background:none}
- .cb-view .cb-cut-pile:not(:disabled):hover{background:none}
- .cb-cut-pile svg{width:26px;height:26px;margin:5px;padding:4px;border-radius:7px;background:#161618dd;color:var(--ink)}
- .cb-view .cb-cut-pile:not(:disabled):hover svg,.cb-view .cb-cut-pile.cb-on svg{background:var(--accent);color:var(--white)}
- .cb-cut-takes{position:absolute;z-index:8;bottom:calc(100% - 6px);left:clamp(0px,calc(var(--at) - 160px),calc(100% - 320px));display:flex;gap:8px;
-  padding:8px;border-radius:16px;background:var(--raise);box-shadow:0 10px 30px rgba(0,0,0,.5);animation:cb-arrive 200ms var(--curve)}
- .cb-view .cb-cut-take{position:relative;display:flex;flex-direction:column;align-items:stretch;width:144px;height:auto;padding:0 0 4px;gap:4px;
-  border-radius:10px;background:none;color:var(--sub);font-size:13px;font-weight:500}
- .cb-cut-take img{display:block;width:144px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--black)}
- .cb-view .cb-cut-take.cb-on{background:none;color:var(--ink)}
- .cb-cut-take.cb-on img{box-shadow:0 0 0 2px var(--accent)}
- .cb-cut-check{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent)}
- .cb-view .cb-cut-check svg{width:14px;height:14px;color:var(--white)}
- .cb-cut-wait{display:block;width:144px;aspect-ratio:16/9;border-radius:8px;background:var(--raise-2)}
  .cb-cut-slot{position:absolute;z-index:6;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--accent);pointer-events:none}
  .cb-cut-grip{position:absolute;left:50%;top:-22px;width:44px;height:36px;margin-left:-22px;cursor:ew-resize;pointer-events:auto}
  [data-composer-chip^="clapperboard-cut:"]>span>[aria-hidden]{width:63px!important;background-size:15px 18px!important;
   background-position:0 0,16px 0,32px 0,48px 0!important}
- .cb-cut-tag span{padding:0 10px;border-radius:10px;background:var(--tint);color:var(--blue)}
+ .cb-cut-tag span{padding:0 8px;border-radius:4px;background:var(--raise-2);color:var(--ink)}
 `)
     // What is in front of him, for the parts outside the board (the shelf, the picked row): the board in view's here(),
     // or plain with nothing when no board is up (no strip, no cut of his): the director's picture as ever.

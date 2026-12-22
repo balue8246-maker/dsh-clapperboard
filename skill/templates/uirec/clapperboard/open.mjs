@@ -22,7 +22,7 @@ export default {
     { at: 1.05, type: 'waitFor', selector: '.cb-strip', timeout: 15 },
     { at: 1.05, type: 'waitFor', expr: pictureReady, timeout: 15 },
     // 设定面板和气泡不会再弹（setup 里已看过一遍、收干净）：直接移开光标看画面
-    { at: 1.15, type: 'waitFor', expr: "!document.querySelector('.cb-cards-panel, .cb-bubble')", timeout: 3, optional: true },
+    { at: 1.15, type: 'waitFor', expr: "!document.querySelector('.cb-cards-panel, .cb-ask')", timeout: 3, optional: true },
     { at: 1.2, type: 'move', to: { selector: '.cb-frame', frac: [0.62, 0.58] }, duration: 0.9, hover: false },
     { at: 2.2, type: 'wait', duration: 1.25 }
   ],

@@ -263,13 +263,12 @@
         !it.pending&&btn(shelfX(),e=>{e.stopPropagation();off(it)},'cb-shelf-x',{'aria-label':t('删除'),tabIndex:sel?0:-1}),
         sel&&can&&btn(span('',t('用在这里')),e=>{e.stopPropagation();use(it,e.currentTarget.closest('.cb-shelf-tile'))},'cb-shelf-use'))
     }
-    // The tray. Narrow column: two tiles a row filling about two fifths of the column, empty slots outlined to its foot.
-    // Cover wall: as many columns of 112 as fit, empty slots only to the end of the row. Newest first; more than fit scroll.
+    // The tray. Narrow column: two tiles a row (slim: one), as tall as what is kept up to about two fifths of the column.
+    // Cover wall: as many columns of 112 as fit. Newest first; more than fit scroll.
     let shelfFolded=(()=>{try{return localStorage.getItem('cb-shelf-fold')==='1'}catch{return false}})()
     function Shelf({film,lib}){
       const items=useShelf(),grid=useRef(),tray=useRef(),lifting=useShelfLifting()
       const [fold,setFold]=useState(shelfFolded),[sel,setSel]=useState(null),[gone,setGone]=useState(null),[shake,setShake]=useState(null)
-      const [fit,setFit]=useState({cols:2,cap:0})
       const list=items
       // Leaving the page with a tile still waiting to go: it goes now.
       useEffect(()=>shelfSendGone,[])
@@ -279,14 +278,12 @@
         const measure=()=>{
           // The column is open: the switch need not count any more.
           if(el.offsetWidth){const b=shelfRailBtn();if(b?.dataset.cbShelf)delete b.dataset.cbShelf}
-          const cols=getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length||2
-          const th=(el.clientWidth-12-6*(cols-1))/cols*9/16,rows=el.closest('.cb-split-wall')?0:Math.floor((el.clientHeight-12+6)/(th+6))
-          setFit(f=>f.cols===cols&&f.cap===rows*cols?f:{cols,cap:rows*cols})
         }
         measure()
         const ro=new ResizeObserver(measure);ro.observe(el)
         return ()=>ro.disconnect()
       },[!!(list.length||lifting||gone),fold])
+      useLayoutEffect(()=>{if(lifting&&grid.current)grid.current.scrollTop=0},[lifting])
       // A press elsewhere or Esc lets go of the picked tile.
       useEffect(()=>{
         if(!sel)return
@@ -297,7 +294,6 @@
       },[sel])
       if(!list.length&&!gone&&!lifting)return null
       const toggle=()=>{shelfFolded=!fold;setFold(!fold);try{localStorage.setItem('cb-shelf-fold',shelfFolded?'1':'0')}catch{}}
-      const n=list.length,total=Math.max(Math.ceil((n+1)/fit.cols)*fit.cols,fit.cap)
       const can=!!film&&!lib&&shelfHere.now?.film===film.id
       const jolt=id=>()=>{setShake(id);setTimeout(()=>setShake(s=>s===id?null:s),320)}
       const tiles=list.map(it=>h(ShelfTile,{key:it.key||it.id,it,sel:sel===it.id,gone:gone?.it.id===it.id,shake:shake===it.id,can,
@@ -307,29 +303,36 @@
         undo:()=>{if(shelfGone.now===gone)shelfGone.now=null;setGone(null)},expire:()=>shelfExpire(gone,setGone,jolt(gone.it.id))}))
       return h('section',{className:'cb-shelf cb-shelf-tray'+(fold?' fold':''),ref:tray},
         btn(group(span('',t('收藏')),icon('down')),toggle,'cb-shelf-head',{'aria-expanded':!fold}),
-        !fold&&div('cb-shelf-well',h('div',{ref:grid,className:'cb-shelf-grid'},tiles,
-          Array.from({length:Math.max(0,total-n)},(_,i)=>h('i',{key:'e'+i,className:'cb-shelf-slot'+(i?'':' next')}))),h('i',{className:'cb-shelf-ring'})))
+        !fold&&div('cb-shelf-well',h('div',{ref:grid,className:'cb-shelf-grid'},
+          // An empty place is drawn only while a strip cell is up, first, where a new shot lands. Standing there all the
+          // time, a row of them read as films with no picture and no name.
+          lifting&&h('i',{key:'next',className:'cb-shelf-slot'}),tiles),h('i',{className:'cb-shelf-ring'})))
     }
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
- .cb-shelf-tray{flex:0 0 42%;min-height:0;display:flex;flex-direction:column;margin:2px 8px 0;animation:cb-shelf-grow 240ms var(--curve)}
- .cb-split-wall .cb-shelf-tray{flex:0 1 auto;max-height:46%}
- .cb-shelf-tray.fold{flex-basis:auto}
+ /* As tall as what is kept, up to a share of the column. */
+ .cb-shelf-tray{flex:0 1 auto;max-height:42%;min-height:0;display:flex;flex-direction:column;margin:2px 8px 0;animation:cb-shelf-grow 240ms var(--curve)}
+ .cb-split-wall .cb-shelf-tray{max-height:46%}
+ /* The slim films column: one tile a row, the rest by scrolling. */
+ .cb-rail-slim .cb-shelf-tray{max-height:28%;margin:2px 4px 0}
+ .cb-rail-slim .cb-shelf-tray.fold{flex:none}
+ .cb-rail-slim .cb-shelf-grid{grid-template-columns:minmax(0,1fr);padding:4px}
+ .cb-rail-slim .cb-shelf-head{padding:0 4px;font-weight:500}
  @keyframes cb-shelf-grow{from{opacity:0;transform:translateY(24px)}}
- .cb-rail .cb-shelf-head{align-self:flex-start;flex:none;gap:6px;height:44px;padding:0 12px 0 8px;border-radius:10px;font-size:13px;font-weight:600;color:var(--sub);background:transparent}
+ .cb-rail .cb-shelf-head{align-self:flex-start;flex:none;gap:6px;height:44px;padding:0 12px 0 8px;border-radius:8px;font-size:13px;font-weight:600;color:var(--sub);background:transparent}
  .cb-rail .cb-shelf-head:hover{background-color:var(--raise);color:var(--ink)}
  .cb-shelf-head svg{width:14px;height:14px;color:var(--dim);transition:transform 240ms var(--curve)}
  .cb-shelf-tray.fold .cb-shelf-head svg{transform:rotate(-90deg)}
  .cb-shelf-well{flex:1;min-height:0;position:relative;display:flex;margin-bottom:8px;border-radius:12px;background:var(--well)}
  .cb-split-wall .cb-shelf-well{flex:0 1 auto}
- .cb-shelf-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px;align-content:start;
+ .cb-shelf-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;align-content:start;
   border-radius:inherit;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
  .cb-shelf-ring{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--accent);opacity:0;pointer-events:none;transition:opacity 140ms var(--curve)}
  .cb-cut-lifting .cb-shelf-ring{opacity:.45}
  .cb-shelf-tray.cb-shelf-over .cb-shelf-ring{opacity:1}
  .cb-split-wall .cb-shelf-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
  .cb-shelf-grid::-webkit-scrollbar{display:none}
- .cb-shelf-tile{position:relative;aspect-ratio:16/9;border-radius:6px;cursor:grab;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent}
+ .cb-shelf-tile{position:relative;aspect-ratio:16/9;border-radius:4px;cursor:grab;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent}
  .cb-shelf-pic{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:var(--raise);transition:opacity 140ms var(--curve)}
  .cb-shelf-pic img,.cb-shelf-pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
  .cb-shelf-pic video{opacity:0;transition:opacity 140ms var(--curve)}
@@ -339,8 +342,8 @@
  .cb-shelf-src{position:absolute;left:5px;top:5px;width:18px;height:18px;border-radius:50%;overflow:hidden;z-index:1;pointer-events:none;
   box-shadow:0 0 0 1.5px rgba(242,242,240,.92),0 0 0 3px rgba(11,11,13,.55)}
  .cb-shelf-src img{display:block;width:100%;height:100%;object-fit:cover}
- .cb-shelf-slot{aspect-ratio:16/9;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--raise-2)}
- .cb-shelf-tray.cb-shelf-over .cb-shelf-slot.next{background:var(--tint)}
+ .cb-shelf-slot{aspect-ratio:16/9;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--raise-2)}
+ .cb-shelf-tray.cb-shelf-over .cb-shelf-slot{background:var(--tint)}
  .cb-head .cb-split-railbtn.cb-shelf{box-shadow:inset 0 0 0 2px var(--accent);transition:transform 140ms var(--curve)}
  .cb-head .cb-split-railbtn.cb-shelf-over{transform:scale(1.15);background:var(--tint);color:var(--ink)}
  .cb-rail .cb-shelf-x{position:absolute;right:-10px;top:-10px;width:44px;height:44px;padding:0;display:grid;place-items:center;z-index:2;
@@ -358,18 +361,18 @@
  @keyframes cb-shelf-use{from{opacity:0;transform:scale(.8)}}
  .cb-rail :is(.cb-shelf-use,.cb-shelf-takeback):hover{background-color:transparent}
  :is(.cb-shelf-use,.cb-shelf-takeback) span{display:block;height:32px;padding:0 12px;border-radius:999px;font-size:13px;line-height:32px;font-weight:600;white-space:nowrap}
- .cb-shelf-use span{background:var(--accent);color:var(--white);box-shadow:0 4px 12px rgba(0,0,0,.4)}
- .cb-shelf-takeback span{background:var(--tint);color:var(--blue)}
+ .cb-shelf-use span{background:var(--ink);color:var(--stage);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+ .cb-shelf-takeback span{background:var(--raise-2);color:var(--ink)}
  .cb-shelf-tile.gone{cursor:default}
  .cb-shelf-tile.gone .cb-shelf-pic{opacity:.32}
- .cb-shelf-life{position:absolute;left:6px;right:6px;bottom:3px;height:2px;border-radius:1px;background:var(--accent);opacity:.8;transform-origin:left;
+ .cb-shelf-life{position:absolute;left:6px;right:6px;bottom:3px;height:2px;border-radius:1px;background:var(--sub);opacity:.8;transform-origin:left;
   animation:cb-life 5s linear forwards;pointer-events:none}
  .cb-shelf-tile.held .cb-shelf-life{animation-play-state:paused}
- .cb-shelf-ghost{position:absolute;z-index:70;pointer-events:none;transform-origin:0 0;border-radius:6px;overflow:hidden;background:#222;
+ .cb-shelf-ghost{position:absolute;z-index:70;pointer-events:none;transform-origin:0 0;border-radius:4px;overflow:hidden;background:#222;
   box-shadow:0 0 0 1px rgba(255,255,255,.14),0 10px 24px rgba(0,0,0,.5)}
  .cb-shelf-ghost img{display:block;width:100%;height:100%;object-fit:cover}
  .cb-head .cb-split-railbtn{position:relative}
- .cb-split-railbtn[data-cb-shelf]::after{content:attr(data-cb-shelf);position:absolute;right:0;top:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;
-  background:var(--accent);color:var(--white);font-size:11px;line-height:18px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;animation:cb-pop 200ms var(--curve)}
+ .cb-split-railbtn[data-cb-shelf]::after{content:attr(data-cb-shelf);position:absolute;right:0;top:0;min-width:18px;height:18px;padding:0 4px;border-radius:8px;
+  background:var(--raise-2);color:var(--ink);font-size:13px;line-height:18px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;animation:cb-pop 200ms var(--curve)}
 }
 `)

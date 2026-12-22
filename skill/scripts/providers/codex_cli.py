@@ -21,6 +21,12 @@ from .common import GenError, local_path
 REMOTE_PATH = "export PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/bin:$PATH"
 
 
+def _call(cmd, timeout, **kw) -> int:
+    # 标准输入要断开：连主机的命令和 codex 自己都会先把它读完，启动它的程序给的是一根不关的管道时，会一直等到超时。
+    return subprocess.run(cmd, env=child_env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          timeout=timeout, **kw).returncode
+
+
 def _ask(name, job, refs, size) -> str:
     return (f"用内置 image generation 工具生成一张 {size} 的图（不要写代码画图）。"
             + ("参考附上的图。" if refs else "") + f"画面：{job['prompt'].strip()} 保存为 ./{name}.png，只生成这一张。")
@@ -83,9 +89,8 @@ def run(job, ctx) -> dict:
         for r in refs:
             shutil.copy2(r, d / "refs" / r.name)
         try:
-            p = subprocess.run(x, cwd=d, env=child_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=ctx.timeout)
-            if p.returncode:
-                raise GenError(f"Codex 出图失败（退出码 {p.returncode}）。请检查登录状态和网络。", sent=True)
+            if code := _call(x, ctx.timeout, cwd=d):
+                raise GenError(f"Codex 出图失败（退出码 {code}）。请检查登录状态和网络。", sent=True)
             png = d / f"{ctx.name}.png"
             if not png.exists():
                 raise GenError(f"codex 跑完但没有 {png.name}；看 {d}/last.txt", sent=True)
@@ -95,12 +100,11 @@ def run(job, ctx) -> dict:
                 shutil.rmtree(d, ignore_errors=True)
         return {}
     for s in x[:-1]:
-        p = subprocess.run(s, env=child_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=ctx.timeout)
-        if p.returncode:
-            raise GenError(f"远端出图或传输失败（退出码 {p.returncode}）。请检查远端登录状态和网络。", sent=True)
+        if code := _call(s, ctx.timeout):
+            raise GenError(f"远端出图或传输失败（退出码 {code}）。请检查远端登录状态和网络。", sent=True)
     if not ctx.out.exists():
         raise GenError(f"codex 跑完但没拉回 {ctx.out.name}；看 {ctx.host_name}:{d}/last.txt", sent=True)
-    subprocess.run(x[-1], env=child_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    _call(x[-1], 120)
     return {}
 
 

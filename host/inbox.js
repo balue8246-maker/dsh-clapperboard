@@ -56,6 +56,50 @@ function questionMedia(filmId, versionLabel, question) {
   return { options, images:media.map(o=>o.src), kinds:media.map(o=>o.kind) }
 }
 
+// What a service answered when it turned the director away (an account, a key, a quota, a status code) is for the
+// director to read. The owner gets one plain sentence, and the board puts the way to the models panel beside it.
+// Two signs are needed, so a sentence about the film never matches: it quotes a machine, and what failed is the access.
+// 「出视频的模型不支持竖屏」, 「海报上「权限」两个字没改」 and 「片尾的网址和账号没放下」 stay as they are.
+const QUOTES_MACHINE = /(?<![的行个条])报错\s*[：:「“"]|返回\s*[「“"]?\d{3}|密钥\s*(?:无效|过期|失效|不对|错误|没)|\bapi\b|\bhttp\s*\d{3}|\berror\b|exception|status code|chatgpt|openai|\b(?!shot-|scene-|cut-)[a-z]{2,}-\d[\w.-]*/i
+const NO_ACCESS = new RegExp([
+  '(?:不支持|没开通|未开通|无权)[^，。]{0,16}账号|账号[^，。]{0,8}(?:不支持|没开通|未开通|无权|受限|欠费|过期|失效|被)',
+  '(?:没有?|无|缺|超出?)[^，。]{0,6}(?:权限|额度|余额)|(?:权限|额度|余额)[^，。]{0,6}(?:不足|不够|用完|耗尽|超|没)',
+  '密钥|欠费|限流|(?:请求|接口|调用|连接|响应|通道|服务)[^，。]{0,6}超时',
+  '(?:http|状态码?|返回|报错|code|status|error)\\D{0,8}[45]\\d\\d\\b',
+  'unauthor|forbidden|denied|invalid|not supported|unsupported|quota|rate.?limit|insufficient|exceeded|timed? ?out|unavailable|econn',
+].join('|'), 'i')
+const MAKES = [
+  ['出图', /出图|生图|画图/], ['配音', /配音|口播|语音|\btts\b|speech/i], ['配乐', /配乐|音乐|music/i],
+  ['出视频', /视频|video/i], ['出图', /图片|画面|关键帧|image/i],
+]
+
+/** The plain sentence for a raw service error in the director's words, or '' when there is none. */
+export function serviceTrouble(text) {
+  const said = typeof text === 'string' ? text : ''
+  if (!QUOTES_MACHINE.test(said) || !NO_ACCESS.test(said)) return ''
+  const what = MAKES.find(([, pattern]) => pattern.test(said))
+  return `${what ? what[0] : '导演用的一个模型'}现在用不了，这一处还没改成。`
+}
+
+function answerForOwner(answer) {
+  const say = answer && answer.verdict !== 'fixed' ? serviceTrouble(answer.text) : ''
+  return say ? { ...answer, text: say } : answer
+}
+
+/** A note as the page shows it: the director's replies without raw service errors. What is stored stays as he wrote it. */
+export function noteForOwner(note) {
+  if (!note || !note.answer) return note
+  return {
+    ...note,
+    answer: answerForOwner(note.answer),
+    ...(Array.isArray(note.thread) ? { thread: note.thread.map((entry) => {
+      if (!entry || entry.by !== 'director' || !entry.answer) return entry
+      const answer = answerForOwner(entry.answer)
+      return answer === entry.answer ? entry : { ...entry, text: answer.text, answer }
+    }) } : {}),
+  }
+}
+
 function ideaUsed(answer) {
   const value = typeof answer === 'string' ? answer.trim() : answer
   if (value === '0' || value === 0 || value === '不用' || value === '现在这样') return false
@@ -184,13 +228,15 @@ export async function computeInbox(store, film, versions, notes, options = {}) {
         const key = inboxItemKey(version.label, id)
         const state = ack === 'ok' ? 'used' : ack === 'noted' ? 'unused' : 'new'
         const shots = Array.isArray(item.shots) ? item.shots.map(String) : []
+        const trouble = kind === 'open' ? serviceTrouble(item.say) : ''
         collected.push({
           id,
           key,
           version: version.label,
           versionAt,
           kind,
-          say: item.say || '',
+          say: trouble || item.say || '',
+          ...(trouble ? { trouble: true } : {}),
           at: shots.length ? { shot: shots[0] } : null,
           images: shots.map((shot) => thumbUrl(filmId, version.label, shot)),
           kinds: shots.map(() => 'image'),
@@ -200,13 +246,15 @@ export async function computeInbox(store, film, versions, notes, options = {}) {
           answeredAt: ackAt,
           _time: versionAt || '',
           _order: collected.length,
+          _shots: shots,
         })
       }
     }
   }
 
-  // "You said this, I changed it": every note the director answered. It replaces the delivery's own
-  // `changed` line only when it describes the same sentence on the same shot in the same version.
+  // "You said this, I changed it": every note the director answered. One matter is one item: the delivery's own
+  // `changed` line about the same shot in the same version is that very change told twice (the director words the two
+  // lines differently), so the reply takes it in. What it said differently stays readable under `also`.
   const labels = new Set(list.filter((version) => version && version.label).map((version) => version.label))
   const latestLabel = list.length && list[list.length - 1] ? list[list.length - 1].label : ''
   for (const note of noteList) {
@@ -226,11 +274,21 @@ export async function computeInbox(store, film, versions, notes, options = {}) {
       ? follow.frame
       : (Number.isInteger(note.frame) ? note.frame : null)
     const shot = shots[0] || targetShot
-    if (shot) {
+    const trouble = answer.verdict !== 'fixed' ? serviceTrouble(answer.text) : ''
+    const also = []
+    if (shot && answer.verdict !== 'not_fixed') {
       const replyText = String(answer.text ?? '').trim()
-      const dup = collected.findIndex((item) => item.kind === 'changed' && item.version === versionLabel
-        && item.at && item.at.shot === shot && String(item.say ?? '').trim() === replyText)
-      if (dup >= 0) collected.splice(dup, 1)
+      const about = new Set(shots.length ? shots : [shot])
+      for (let i = collected.length - 1; i >= 0; i--) {
+        const item = collected[i]
+        // One he already answered stays where it is, as his answer.
+        if (item.kind !== 'changed' || item.version !== versionLabel || item.state !== 'new') continue
+        // Every shot the line names has to be in this reply: a line about more shots says something more.
+        if (!item._shots.length || !item._shots.every((id) => about.has(id))) continue
+        const said = String(item.say ?? '').trim()
+        if (said && said !== replyText) also.unshift(said)
+        collected.splice(i, 1)
+      }
     }
     const id = `note:${note.id}`
     const key = replyItemKey(versionLabel, note.id, answer.at)
@@ -245,7 +303,10 @@ export async function computeInbox(store, film, versions, notes, options = {}) {
       version: versionLabel,
       versionAt: (version && version.at) || null,
       kind: 'reply',
-      say: String(answer.text ?? ''),
+      say: trouble || String(answer.text ?? ''),
+      // A service turned the director away: nothing about the film to answer, so it never waits on him (awaitsReply).
+      ...(trouble ? { trouble: true } : {}),
+      ...(also.length ? { also } : {}),
       // The receipt, as the director gave it (fixed / not_fixed / …): the page says 导演没改成 from this, never from `say`.
       ...(typeof answer.verdict === 'string' && answer.verdict ? { verdict: answer.verdict } : {}),
       at: shot ? { shot, ...(targetVersion === versionLabel && shot === targetShot && Number.isInteger(targetFrame) ? { frame: targetFrame } : {}) } : null,
@@ -276,7 +337,12 @@ export async function computeInbox(store, film, versions, notes, options = {}) {
     if (ta !== tb) return tb.localeCompare(ta)
     return a._order - b._order
   })
-  const items = collected.map(({ _time, _order, ...rest }) => rest)
+  // A newer cut is there: a change he never answered on an older one no longer waits on him. It keeps its state and its
+  // moves in the past pile. What was not done, an idea and a question stay open whichever cut they came with.
+  const items = collected.map(({ _time, _order, _shots, ...rest }) => (
+    rest.state === 'new' && rest.version !== latestLabel
+      && (rest.kind === 'changed' || (rest.kind === 'reply' && rest.verdict !== 'not_fixed'))
+      ? { ...rest, passedBy: latestLabel } : rest))
   return {
     items,
     quiet: film.lampQuiet === true || lampState.ignored >= 2,
@@ -289,11 +355,13 @@ export async function computeInbox(store, film, versions, notes, options = {}) {
  * The one rule for the lamp number (UX-PLAN-1220): it counts what still waits on his answer —
  * an idea (要 / 不要), a change or a reply (行 / 不行), a question (pick one) — and nothing else.
  * Something he was only told (`open`), a choice made for him (`assumed`), anything handled or
- * withdrawn never counts. Looking at an item does not change the number; answering it does.
+ * withdrawn never counts, nor does a change on a cut that a newer one has replaced (`passedBy`),
+ * nor a service that turned the director away (`trouble`: the models panel solves it, not an answer).
+ * Looking at an item does not change the number; answering it does.
  * The page counts with the same rule (client/src/19-said.js awaitsReply; test/said.test.js).
  */
 export function awaitsReply(item) {
-  return Boolean(item) && item.state === 'new' && item.kind !== 'open'
+  return Boolean(item) && item.state === 'new' && item.kind !== 'open' && !item.passedBy && !item.trouble
 }
 
 /** A note that went out once: not a draft, or the director has answered it (the page: 20-lamp.js noteWentOut). */

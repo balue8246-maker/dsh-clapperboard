@@ -7,7 +7,7 @@
 
 供应商目录见 `scripts/capabilities.json`。`uv run --script skill/scripts/doctor.py --init` 可生成本地配置 `~/.config/codetovideo/config.json`。优先用已授权的直连接口，例如 `openai:image`、`ark:seedance`。
 
-可选 `mopass:*` 网关必须在可信启动进程环境中设置 `MOPASS_BASE_URL`，值为 HTTPS 源站（如 `https://gateway.example.org`，可带端口，无路径、用户名或查询串）。不能在项目、`--env-file` 或面板中设置地址。只使用独立网关密钥 `MOPASS_API_KEY`、`MOPASS_VIDEO_AUTH`（Seedance、HappyWan）、`MOPASS_IMAGE_AUTH`。网关的 `--probe` 仅请求 `GET /v1/models`。
+可选 `mopass:*` 网关要先有地址：用户在板子的「模型」里填，确认后马上生效；启动进程的环境里设了 `MOPASS_BASE_URL` 就以它为准。只收 HTTPS 源站（如 `https://gateway.example.org`，可带端口，无路径、用户名或查询串）；在板子上填时后面带 `/v1` 之类也行，会去掉路径，只留域名让用户确认；在板子上填的，本机、内网和查不到的地址不收。项目文件和 `--env-file` 里写的地址一律不认。在板子上换了地址，原来的密钥不会发给新地址，要在板子的「模型」里重新填；只改密钥文件，或用 `--env-file`、`ctv.json` 带进来，都不管用（第一次填地址时，密钥文件里的照常能用）。在启动环境里换 `MOPASS_BASE_URL`，密钥会跟着去新地址，不做区分。只使用独立网关密钥 `MOPASS_API_KEY`、`MOPASS_VIDEO_AUTH`（Seedance、HappyWan）、`MOPASS_IMAGE_AUTH`。网关的 `--probe` 仅请求 `GET /v1/models`。用户在板子上点「保存」或「测一下」，也会把密钥发给对应服务商做一次免费查询；没有免费查询的服务商不发。
 
 ## 能力清单
 
@@ -76,6 +76,8 @@
 
 `gen.py … <任务名> --resume <task_id>` 只按任务号查询并取回旧任务，不创建新任务；create 一返回任务号就立刻写进 `<proj>/gen/calls.jsonl`，超时报错里带完整的续等命令。能续等：Seedance（`mopass:seedance`）、H3（`mopass:h3`）、HappyWan（`mopass:happywan`）、方舟视频（`ark:seedance`）。不能续等（一次性返回，没有任务状态可查；带 `--resume` 会在发出任何请求前报错退出）：图片（`mopass:image`、`openai:image`、`codex-cli`、`ark:seedream`）、音乐/音效（`openrouter:lyria`、`elevenlabs:music`、`elevenlabs:sfx`）。
 
+网关地址在出片途中换了，正在跑的那条会用原来的地址和密钥跑完，不用管它。断了的任务照常用 `--resume` 接着等，会自动用创建它时的地址和密钥；如果提示那边的密钥找不到了，请用户在「模型」里换回原来的地址、填上那边的密钥，再接着等，别重新生成。
+
 ## 选供应商的顺序
 
 1. 适配器跑通过的，优先于只写好没跑过的；只有目录信息、还没写适配器的不能直接用，第一次用之前要先照文档写适配器，并实测一次。
@@ -84,6 +86,48 @@
 
 ## 生成与验收建议
 
-- 视频：每段明确地点、主体位置、动作次数、机位和结束状态。多镜同段时标明剪点顺序。先核对干净底图，生成后用 `qc_clip.py` 检查动作和剪点。
+- 视频：每段写明地点、主体位置、动作次数、机位和结束状态。先核对底图，生成后用 `qc_clip.py` 检查。
 - 图像：正文、品牌文字和数字留给本地合成，不依赖模型逐字复现。
-- 音乐：分段共用速度、调性和拍号，再逐段改变配器。用 `score.py analyze` 核对节拍，试听确认。商用前核对模型权重、素材及工具的许可。
+- 音乐：分段共用速度、调性和拍号，逐段换配器。用 `score.py analyze` 核对，再试听。
+
+## 各模型会出什么状况，怎么办
+
+「实测」是做片时碰到的，次数不多，换了版本要重试；「文档」是官方页面写的，2026-12-22 查过。
+
+**Seedance**
+- 参考图里有的东西一定会画出来，提示词写「没有手机」压不住。先把它从参考图里去掉再发。（实测，2.0）
+- 一条里能拍多镜（试过 10 秒以内）。写明「一共 N 个镜头，按顺序硬切」，再逐镜写景别、主体位置、起止状态。每条开头重写地点和上一条的结束状态，不然接不上。（实测，2.0）
+- 含真人脸的参考图、视频不能直接传，要用平台的虚拟人像、已授权的真人素材，或部分模型自己生成的含人脸成品。（[文档](https://www.volcengine.com/docs/82379/1520757?lang=zh)，2.0、2.5、2.6）
+- 画得太像现成角色，成片会被拦（`OutputVideoSensitiveContentDetected`）。停下说明原因，把形象改成原创的，问过再生成。（实测）
+- 慢镜头可能隔几帧跳一下，肉眼难发现。看 `qc_clip.py` 密条上的可疑帧是否等距。（实测）
+- 2.0-fast 收到过 10–40 fps 浮动的片子，[文档](https://www.volcengine.com/docs/82379/1366799?lang=zh)写的是固定 24 fps。先用 `ffprobe` 看帧率，不稳就交给 `assemble.py` 规整，别直接按帧号剪。
+- 排队或超时别重发，用 `--resume` 取。任务默认 48 小时过期，任务号能查 7 天，成片链接 24 小时失效。（[文档](https://www.volcengine.com/docs/82379/1521309?lang=zh)）
+- 2.5 的参考视频、编辑、延长和样片转正照文档接好，只离线验过。获准后先跑一条最短的。
+
+**HappyWan**
+- 首帧守得比 Seedance 紧，动得更保守。动作写清谁、做什么、几次，运镜写明方向和幅度。（实测，同图同词 7 组）
+- 线条比底图更硬，和别家的镜头混剪，剪点会跳一下质感。一部片尽量只用一家。（实测）
+- 一次提交十几条，有的会排半小时以上。分批提交，超时用 `--resume`。（实测）
+- 偶尔创建成功却一直查成 `UNKNOWN`（实测 12 条里 1 条）；任务号超过 24 小时也会这样（[文档](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)）。先 `--resume` 再查一次，仍没有就问用户要不要重新生成，上次可能已计费。
+- 别拿它配乐：要 100 BPM，20 条量出来是 90–191。（实测）
+
+**MiniMax H3**
+- 提示词里禁止的东西照样会画。首帧里就别留，出片后逐帧看，修掉或裁掉。（实测）
+- 5 秒内能快切 3–6 刀，短镜头适合从里面截。（实测）
+
+**ACE-Step 1.5**
+- 速度和调性多半听话，但会漏：25 条里 4 条调不对、2 条速度差很多（自动判读，没逐条听）。
+- 不能指定第几秒发生什么。先定速度和小节数，再按小节线接。（实测）
+
+## 许可证：商用前看这几条
+
+2026-12-22 查过，以官方页面为准。
+
+| 工具 | 能不能商用 |
+|---|---|
+| Remotion | 个人、非营利组织、3 人以内的公司免费，可商用；4 人起要[公司许可](https://www.remotion.dev/docs/license/pricing)。5.0 起[合同工和创始人也算人数](https://www.remotion.dev/docs/license/5-0-changes) |
+| MusicGen | [官方权重](https://huggingface.co/facebook/musicgen-large)是 CC-BY-NC 4.0，不能商用 |
+| Stable Audio 3.0 | 年营收不超过 100 万美元，按[社区许可](https://stability.ai/community-license-agreement)可商用，要先登记；超过要[企业许可](https://stability.ai/license) |
+| ACE-Step 1.5 | [代码](https://github.com/ace-step/ACE-Step-1.5/blob/main/LICENSE)是 MIT，[模型页](https://huggingface.co/ACE-Step/Ace-Step1.5)写明生成的音乐可商用 |
+| Suno | 免费档[只限非商业](https://suno.com/terms)，订阅期间做的歌[可商用](https://help.suno.com/en/articles/2416769)。[官方接口](https://platform.suno.com)本技能没有接 |
+| GSAP | [免费，含商用](https://gsap.com/community/standard-license/)；不能拿去做和 Webflow 竞争的免代码动画工具 |

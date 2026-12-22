@@ -1,0 +1,37 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # The plugin only supports Mac, and the tests use its fonts, Chrome and text recognition.
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install FFmpeg and uv
+        run: brew install ffmpeg uv
+      - name: client.js is built from client/src
+        run: node dev/build-client.mjs --check
+      - name: Board and host tests
+        run: node --test test/*.test.js
+      - name: Director script tests
+        run: >-
+          uv run --no-project --python 3.12
+          --with numpy --with opencv-python-headless --with pillow --with scipy
+          python -m unittest discover -s skill/tests -t .

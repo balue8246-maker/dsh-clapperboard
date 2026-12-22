@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy"]
+# dependencies = ["numpy", "opencv-python-headless"]
 # ///
 """check.py — 交付前总检，每项 PASS / FAIL，任一 FAIL 退出码 1。
 
@@ -20,6 +20,14 @@
     「不动」对界面镜换量法：576 宽灰度逐帧差 >16 的像素占比 ≥0.01% 就算在动（文字逐字出现、
     光标动、线条/卡片变化都不再算静帧）；模型镜和实拍镜仍按原来的 64 宽模糊灰度差 <0.6 量。
     整套门的数在下面的 PRESETS 表里，每个数旁边注明了从哪条成片量到多少。
+  - story（讲故事的片子：信、故事、访谈、音乐片、长镜头）：不判刀长、刀长变化和单镜上限，输出写「不适用」，不算没过；
+    其余照判。「不动」换一种量法（story_motion_scan）：先扣掉镜头运动，再看半秒里画面有没有 0.3% 变了。
+    人坐着说话、一镜走到底都算在动；静图不管推拉、平移、加颗粒、飘小点还是逐字出字幕，都算没动。
+    镜头表也必须是这条成片的。`ui:true` 在这里不起作用：主要演界面的片子用 ui。
+  - 开头结尾有意留黑（哪种片子都认）：剪辑表顶层写
+    "black": {"head": {"frames": 48, "sound": true}, "tail": {"frames": 36, "sound": false}}。
+    黑帧超过写明的才 FAIL（没写的那头照旧按 --max-black）；sound 写黑场里有没有声音，量到的和写的不一样也 FAIL：
+    写了有声却一直没声，像坏掉的黑屏；写了无声却有声，像画面没出来。写明的黑不算「最长不动」，仍算进不动占比。
   - 剪辑表位置：--cut 指定；不指定就读 timeline.json 里的 `cut` 字段（assemble.py 会写）。
     读剪辑表时核每一镜的源在不在、帧数够不够这一镜要的（in / frames / speed），不够就列出来并退出 1。
   - 镜头表（timeline.json）要是这条成片的：表尾和成片帧数差 ≤2 帧照用（压片常差一帧），差得更多算别的版本。
@@ -65,7 +73,7 @@ from _media import (FFMPEG, IMAGE_EXT, CtvError, astream, decode, packet_times, 
                     run_main, still_diffs, still_mask, vstream)
 
 
-# 片子种类 → 一套门的数（剪辑表顶层 "kind": "promo"|"ui"，不写 = promo）。
+# 片子种类 → 一套门的数（剪辑表顶层 "kind": "promo"|"ui"|"story"，不写 = promo）。None = 这类片子不判这一项。
 PRESETS = {
     "promo": {
         # 快剪宣传片：全部沿用改前的原值，行为和输出判定不变。
@@ -89,7 +97,21 @@ PRESETS = {
         "ui_diff": 16,           # 界面镜局部变化：576 宽灰度逐帧差 >16 灰阶算「变了的像素」
         "ui_area": 0.0001,       # 变化面积占比 ≥0.01%（1080p 约 207 像素 / 576 宽约 23 像素）算在动
     },
+    "story": {
+        # 讲故事的片子。没有新定的数：4.0s 取自 ui，40% 取自 promo，半秒和 0.3% 取自 motion.py 的 --model-area。
+        # 实测（扣掉镜头运动后）：三段访谈、两段一镜到底、一部动画短片不动 0%–20%、最长 3.83s；静图片子 98%，叠化占六成的也有 47%。
+        "max_still": 4.0,
+        "max_still_share": 0.40,
+        "max_median_shot": None,
+        "max_same_len": None,
+        "min_len_cv": None,
+        "area": 0.003,           # 半秒里变了的画面占比，低于它算没动
+        "diff": 14,              # 对齐后灰度差超过它算变了（同 motion.py --diff）
+        "speck": 5,              # 算不动占比前先去掉比 5x5（480 宽）小的零星小点：静图上飘灰、飘雪不算在动
+    },
 }
+KIND_NAMES = "promo=快剪宣传片，ui=界面产品片，story=讲故事的片子：信、故事、访谈、音乐片、长镜头"
+SOUND_DB = -60.0                # 黑场里每 0.1 秒的响度高于它算有声（底噪和编码残留都在它下面）
 PRESET_KEYS = ("max_still", "max_still_share", "max_median_shot", "max_same_len", "min_len_cv")
 UI_SCAN_W = 576                 # 界面片一次解码的宽：16:9 → 576x324，÷3 得 192 宽闪切口径；模型/实拍旧口径另走 _media.still_diffs
 TL_TOLERANCE = 2                # 镜头表尾和成片帧数差几帧以内照用：压片后常差一帧（交片 deliver.py / 板子收片允许差 1 帧）
@@ -110,7 +132,7 @@ ISO_PN_STEP = 6           # 孤立帧：前后两帧「像不像」按差 > 6 �
 PERIODIC_MAX, PERIODIC_SIZE = 50, 0.25   # 周期运动：只在 ≤50 处命中里找，每处 ≤25% 画面（OVH）
 
 
-def _flash_finalize(luma, area, energy, hits, a) -> tuple[list, list, int]:
+def _flash_finalize(luma, area, energy, hits, a) -> tuple[list, list, list]:
     """flash_scan 和界面片合并扫描共用：从逐帧 luma/变化面积/平均差里找硬切、闪切、孤立帧。"""
     n = len(luma)
     cuts = []
@@ -124,12 +146,12 @@ def _flash_finalize(luma, area, energy, hits, a) -> tuple[list, list, int]:
         before, after = float(np.mean(luma[max(0, i - 3):i])), max(luma[i:i + 3])
         if after - before > a.flash_rise and after >= a.flash_bright:
             flashes.append((i, before, after))
-    return flashes, hits, len(cuts)
+    return flashes, hits, cuts
 
 
-def flash_scan(path, a) -> tuple[list, list, int]:
+def flash_scan(path, a) -> tuple[list, list, list]:
     """一次解码量闪切和孤立帧（移植自 OpenVideoHarness tools/isoframes.py）。
-    返回 (闪切 [(帧, 切前均亮, 切后最亮)], 孤立帧 [(帧, 比前, 比后, 前比后)], 硬切数)。"""
+    返回 (闪切 [(帧, 切前均亮, 切后最亮)], 孤立帧 [(帧, 比前, 比后, 前比后)], 硬切在哪几帧)。"""
     vs = vstream(probe(path))
     w, h = (108, 192) if int(vs["height"]) > int(vs["width"]) else (192, 108)
     luma, area, energy, hits = [], [0.0], [0.0], []
@@ -209,10 +231,79 @@ def ui_motion_scan(path, a, ui_diff: float = 16.0) -> dict:
         if prev_scan is not None:
             ui_areas.append(float(np.count_nonzero(np.abs(g - prev_scan) > ui_diff)) / g.size)
         prev_scan = g
-    flashes, hits, ncut = _flash_finalize(luma, area, energy, hits, a)
+    flashes, hits, cuts = _flash_finalize(luma, area, energy, hits, a)
     fps = ratio(vs.get("avg_frame_rate")) or ratio(vs.get("r_frame_rate")) or 24.0
-    return {"luma": luma, "flashes": flashes, "hits": hits, "ncut": ncut,
+    return {"luma": luma, "flashes": flashes, "hits": hits, "ncut": len(cuts),
             "ui": np.array(ui_areas), "fps": fps}
+
+
+def story_motion_scan(path, cuts: list[int], preset: dict) -> tuple[np.ndarray, np.ndarray, float]:
+    """讲故事的片子怎么算「不动」：同一段画面里隔半秒的两帧，先对齐镜头运动（motion.py），再看还有多少变了。
+    返回 (不动 mask, 去掉零星小点后的不动 mask, fps)，下标 j = 帧 j → j+1。窗口不跨硬切，切那一下算在动。"""
+    from collections import deque
+
+    import cv2 as cv
+    from motion import SW, change_map, estimate
+    vs = vstream(probe(path))
+    fps = ratio(vs.get("avg_frame_rate")) or ratio(vs.get("r_frame_rate")) or 24.0
+    h = max(2, int(round(int(vs["height"]) * SW / int(vs["width"]))))
+    win, speck = max(2, int(round(fps / 2))), np.ones((preset["speck"],) * 2, np.uint8)
+    starts, ring, spans, n = set(cuts), deque(maxlen=win + 1), [], 0
+
+    def compare():
+        got = change_map(ring[0], ring[-1], estimate(ring[0], ring[-1]), preset["diff"])
+        if got is None:
+            return 1.0, 1.0
+        d, valid = got
+        clean = cv.morphologyEx((d & valid).astype(np.uint8), cv.MORPH_OPEN, speck)
+        return float(d[valid].mean()), float(clean.sum() / valid.sum())
+
+    for k, g in enumerate(decode(path, size=(SW, h), pix="gray")):
+        if k in starts:
+            if 1 < len(ring) <= win:          # 比半秒还短的镜：头尾两帧比
+                spans.append((k - len(ring), k - 1, *compare()))
+            ring.clear()
+        ring.append(np.ascontiguousarray(g))
+        if len(ring) == win + 1 and k % 2 == 0:
+            spans.append((k - win, k, *compare()))
+        n = k + 1
+    if 1 < len(ring) <= win:
+        spans.append((n - len(ring), n - 1, *compare()))
+    still, bare = np.zeros(max(0, n - 1), bool), np.zeros(max(0, n - 1), bool)
+    for lo, hi, raw, clean in spans:
+        if raw < preset["area"]:
+            still[lo:hi] = True
+        if clean < preset["area"]:
+            bare[lo:hi] = True
+    return still, bare, fps
+
+
+# ---------------------------------------------------------------- black at the ends
+BLACK_HOW = '"black": {"head": {"frames": 48, "sound": true}, "tail": {"frames": 36, "sound": false}}'
+
+
+def parse_black(raw) -> dict:
+    """剪辑表写明的开头 / 结尾留黑。写得不对就报错，不当没写。"""
+    if raw is None:
+        return {}
+    ok = isinstance(raw, dict) and raw and set(raw) <= {"head", "tail"} and all(
+        isinstance(v, dict) and isinstance(v.get("frames"), int) and not isinstance(v["frames"], bool) and v["frames"] >= 0
+        and isinstance(v.get("sound"), bool) for v in raw.values())
+    if not ok:
+        raise CtvError(f"剪辑表的 black 写得不对。照这样写，只写需要的那一头：{BLACK_HOW}"
+                       f"（frames 是黑几帧，sound 是黑场里有没有声音）。")
+    return raw
+
+
+def heard_seconds(path, start: float, dur: float) -> float:
+    """这一段里有声的秒数：每 0.1 秒量一次。"""
+    r = subprocess.run([FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, start):.4f}", "-t", f"{dur:.4f}", "-i", str(path),
+                        "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True)
+    if r.returncode:
+        raise CtvError(f"量不了黑场里的声音：{r.stderr.decode(errors='replace').strip()[:300]}")
+    x = np.frombuffer(r.stdout, np.float32)
+    parts = [x[i:i + 1600] for i in range(0, len(x), 1600)]
+    return 0.1 * sum(float(np.sqrt(np.mean(q * q))) > 10 ** (SOUND_DB / 20) for q in parts if len(q) >= 400)
 
 
 def periodic(hits, fps) -> set[int]:
@@ -462,6 +553,10 @@ def main(argv=None) -> int:
         if ok is False and fix:
             res.append(f"      修法：{fix}")
 
+    def not_applicable(name: str, msg: str):
+        res.append(f"不适用  {name:<8} {msg}")
+        items_data.append({"status": "N/A", "name": name, "message": msg, "fix": None})
+
     tlp = Path(a.timeline) if a.timeline else p.parent / "timeline.json"
     tl = _read_json(tlp) if tlp.exists() else None
     if not isinstance(tl, dict):
@@ -469,10 +564,11 @@ def main(argv=None) -> int:
     cut, cut_path = _resolve_cut(a.cut, tl, tlp if tlp.exists() else None)
     film_kind = (cut or {}).get("kind") or (tl or {}).get("kind") or "promo"
     if film_kind not in PRESETS:
-        raise CtvError(f"剪辑表里的 kind={film_kind!r} 不认识，可选：{', '.join(PRESETS)}（promo=快剪宣传片，ui=界面产品片）。")
+        raise CtvError(f"剪辑表里的 kind={film_kind!r} 不认识，可选：{', '.join(PRESETS)}（{KIND_NAMES}）。")
     preset = PRESETS[film_kind]
     cfg = {k: (getattr(a, k) if getattr(a, k) is not None else preset[k]) for k in PRESET_KEYS}
-    is_ui_film = film_kind == "ui"
+    is_ui_film, is_story = film_kind == "ui", film_kind == "story"
+    declared = parse_black((cut or {}).get("black", (tl or {}).get("black")))
     hold_old = a.hold if a.hold is not None else 3
     hold_ui = a.hold if a.hold is not None else preset.get("ui_hold", hold_old)
 
@@ -530,11 +626,36 @@ def main(argv=None) -> int:
     black = lum < 10
     lead = int(np.argmax(~black)) if (~black).any() else len(black)
     tail = int(np.argmax(~black[::-1])) if (~black).any() else len(black)
-    item(lead <= a.max_black and tail <= a.max_black, "黑帧", f"开头 {lead} 帧、结尾 {tail} 帧（各 ≤ {a.max_black}）")
+    known_black = np.zeros(max(0, n - 1), bool)        # 写明了、也对得上的黑：不算「最长不动」
+    if not declared:
+        item(lead <= a.max_black and tail <= a.max_black, "黑帧", f"开头 {lead} 帧、结尾 {tail} 帧（各 ≤ {a.max_black}）")
+    else:
+        said, wrong, bfps = [], [], fr or a.fps
+        for key, label, got in (("head", "开头", lead), ("tail", "结尾", tail)):
+            want = declared.get(key)
+            limit = want["frames"] if want else a.max_black
+            line = f"{label} {got} 帧（{'写明' if want else '没写明，上限'} {limit}"
+            if got > limit:
+                wrong.append(f"{label}多黑了 {got - limit} 帧")
+            elif want and got > a.max_black:
+                heard = heard_seconds(p, 0 if key == "head" else (n - got) / bfps, got / bfps) if au is not None else 0.0
+                line += f"，有声 {heard:.1f}s / {got / bfps:.1f}s"
+                if want["sound"] and not heard:
+                    wrong.append(f"{label}写明有声，黑场里却一直没声音，像坏掉的黑屏")
+                elif heard and not want["sound"]:
+                    wrong.append(f"{label}写明无声，黑场里却有 {heard:.1f}s 声音，像画面没出来")
+                else:
+                    known_black[slice(0, got) if key == "head" else slice(max(0, n - got - 1), None)] = True
+            said.append(line + "）")
+        if lead >= len(black):
+            wrong.append("整条都是黑的")
+        item(not wrong, "黑帧", "、".join(said) + ("；" + "；".join(wrong) if wrong else ""),
+             "先放一遍开头结尾：画面坏了就修片；确实是有意的，把剪辑表 black 里的 frames 和 sound 改成片子实际的样子")
     if is_ui_film:
         flashes, hits, ncut = scan["flashes"], scan["hits"], scan["ncut"]
     else:
-        flashes, hits, ncut = flash_scan(p, a)
+        flashes, hits, hard_cuts = flash_scan(p, a)
+        ncut = len(hard_cuts)
     ffps = fr or a.fps
     allowed = lambda i: any(lo - 1 / ffps - 1e-3 <= i / ffps <= hi + 1 / ffps + 1e-3 for lo, hi in allow)  # noqa: E731
     fl_open = [x for x in flashes if not allowed(x[0])]
@@ -566,12 +687,12 @@ def main(argv=None) -> int:
         tl_problem = f"没找到镜头表 {tlp}" if not tlp.exists() else f"镜头表 {tlp} 读不了（不是 JSON 对象）"
     elif tl_end is None:
         tl_problem = f"镜头表 {tlp} 里没有带 start/end 的镜头"
-        if is_ui_film:
+        if is_ui_film or is_story:
             tl = None
     elif abs(tl_end - n) > TL_TOLERANCE:
         tl_problem = (f"镜头表 {tlp} 到第 {tl_end} 帧，成片 {n} 帧，差 {abs(tl_end - n)} 帧"
                       f"（容差 {TL_TOLERANCE} 帧），是别的版本的")
-        if not is_ui_film:
+        if not is_ui_film and not is_story:
             item(None, "刀长", f"{tlp} 是另一版的（{tl_end} 帧，成片 {n} 帧），不用；用 --timeline 指定")
         tl = None
 
@@ -604,6 +725,10 @@ def main(argv=None) -> int:
                  "用和这条成片同一次 assemble.py 写的 timeline.json（--timeline 指定；它的 cut 字段指向剪辑表，"
                  f"或用 --cut 指定）。压过的成片照样用这一份，差 {TL_TOLERANCE} 帧以内照用；差得更多就重新合成、压片再检查")
 
+    elif is_story and tl_problem:
+        item(False, "镜头表", f"片子种类和留黑是跟着镜头表走的，{tl_problem}",
+             f"用和这条成片同一次合成写的镜头表（--timeline 指定），差 {TL_TOLERANCE} 帧以内照用")
+
     # ---- 不动 / 刀长
     shot_local: list[dict] = []
     d_promo = None
@@ -629,7 +754,7 @@ def main(argv=None) -> int:
         # 没被 shot 覆盖的帧差按在动（剪点/留白），不影响任何一镜的判定
         still = global_still
         best, bs, cur, cs = 0, 0, 0, 0
-        for i, m in enumerate(still):
+        for i, m in enumerate(still & ~known_black[:len(still)] if known_black.any() else still):
             cur = cur + 1 if m else 0
             if cur == 1:
                 cs = i
@@ -675,10 +800,13 @@ def main(argv=None) -> int:
         else:
             item(None, "界面镜", "剪辑表里没有标 ui:true 的界面镜头，界面口径没生效；界面镜在 cut.json 写 \"ui\": true")
     else:
-        d_promo, vfps = still_diffs(p)
-        still = still_mask(d_promo, a.still_thr, hold_old)
+        if is_story:
+            still, bare, vfps = story_motion_scan(p, hard_cuts, preset)
+        else:
+            d_promo, vfps = still_diffs(p)
+            still = still_mask(d_promo, a.still_thr, hold_old)
         best, bs, cur, cs = 0, 0, 0, 0
-        for i, m in enumerate(still):
+        for i, m in enumerate(still & ~known_black[:len(still)] if known_black.any() else still):
             cur = cur + 1 if m else 0
             if cur == 1:
                 cs = i
@@ -691,13 +819,20 @@ def main(argv=None) -> int:
                 if sh["start"] <= bs < sh["end"]:
                     where += f"，在镜头 {sh['id']}"
                     break
-        item(run_s < cfg["max_still"], "最长不动", f"{run_s:.2f}s（{where}；上限 {cfg['max_still']:g}s）")
-        share = float(still.mean()) if len(still) else 0.0
-        item(share < cfg["max_still_share"], "不动占比",
-             f"{share:.0%}（上限 {cfg['max_still_share']:.0%}；慢推、只有线或字在动都算不动）")
+        item(run_s < cfg["max_still"], "最长不动", f"{run_s:.2f}s（{where}；上限 {cfg['max_still']:g}s"
+             + ("；先扣掉镜头运动，再看画面里有没有东西在动）" if is_story else "）"))
+        if is_story:
+            share = float(bare.mean()) if len(bare) else 1.0
+            item(share < cfg["max_still_share"], "不动占比",
+                 f"{share:.0%}（上限 {cfg['max_still_share']:.0%}；静图推拉、平移、加颗粒、飘小点、只出字幕都算不动，黑场也算）")
+        else:
+            share = float(still.mean()) if len(still) else 0.0
+            item(share < cfg["max_still_share"], "不动占比",
+                 f"{share:.0%}（上限 {cfg['max_still_share']:.0%}；慢推、只有线或字在动都算不动）")
         for sh in shots:
             st, en = max(0, int(sh["start"])), min(n, int(sh["end"]))
-            m = still_mask(d_promo[st:en - 1], a.still_thr, hold_old)
+            m = (still[st:en - 1] & ~known_black[st:en - 1] if is_story
+                 else still_mask(d_promo[st:en - 1], a.still_thr, hold_old))
             stats = _shot_stats(st, en, m, vfps)
             stats.update({"shot": sh, "use_ui": False})
             shot_local.append(stats)
@@ -706,14 +841,23 @@ def main(argv=None) -> int:
         tf = float(tl.get("fps", a.fps))
         lens = np.array([(s["end"] - s["start"]) / tf for s in tl["shots"]])
         med = float(np.median(lens))
-        item(med <= cfg["max_median_shot"], "刀长",
-             f"中位 {med:.2f}s、最长 {lens.max():.2f}s、共 {len(lens)} 刀（中位上限 {cfg['max_median_shot']:g}s）")
-        if is_ui_film and len(lens) < 2:
+        if cfg["max_median_shot"] is None:
+            not_applicable("刀长", f"中位 {med:.2f}s、最长 {lens.max():.2f}s、共 {len(lens)} 刀（讲故事的片子不看刀长，也没有单镜上限）")
+        else:
+            item(med <= cfg["max_median_shot"], "刀长",
+                 f"中位 {med:.2f}s、最长 {lens.max():.2f}s、共 {len(lens)} 刀（中位上限 {cfg['max_median_shot']:g}s）")
+        if cfg["max_same_len"] is None and cfg["min_len_cv"] is None:
+            not_applicable("刀长变化", "讲故事的片子不看镜头长短错没错开")
+            if any(sh["ui"] for sh in shots):
+                not_applicable("界面镜", "标了 ui:true 的镜在这类片子里和别的镜一样量；主要演界面的片子，剪辑表写 \"kind\": \"ui\"")
+        elif is_ui_film and len(lens) < 2:
             item(None, "刀长变化", f"只有 {len(lens)} 刀，不定刀长变化（界面片单片不判）")
         else:
             vals, cnts = np.unique(np.round(lens * tf).astype(int), return_counts=True)
             top = float(cnts.max() / len(lens))
             cv_ = float(lens.std() / lens.mean()) if lens.mean() > 0 else 0.0
+            for key, free in (("max_same_len", 1.0), ("min_len_cv", 0.0)):     # 只单独给了一个数时，另一个不限
+                cfg[key] = free if cfg[key] is None else cfg[key]
             item(top <= cfg["max_same_len"] and cv_ >= cfg["min_len_cv"], "刀长变化",
                  f"最常见时长 {vals[cnts.argmax()] / tf:.2f}s 占 {top:.0%}（上限 {cfg['max_same_len']:.0%}）；"
                  f"变异系数 {cv_:.2f}（下限 {cfg['min_len_cv']:g}）")
@@ -767,7 +911,7 @@ def main(argv=None) -> int:
         else:
             if x["longest_still_s"] >= cfg["max_still"]:
                 reasons.append(f"最长不动 {x['longest_still_s']:.2f}s ≥ 上限 {cfg['max_still']:g}s")
-            pass_reason = f"在阈值内（原口径：最长不动 {x['longest_still_s']:.2f}s < {cfg['max_still']:g}s）"
+            pass_reason = f"在阈值内（{'扣掉镜头运动' if is_story else '原口径'}：最长不动 {x['longest_still_s']:.2f}s < {cfg['max_still']:g}s）"
         for e in source_errors:
             if e["shot"] == sid:
                 reasons.append(f"源：{e['reason']}")
@@ -796,6 +940,9 @@ def main(argv=None) -> int:
             print(f"  {r['id']:<4} {str(r['kind'] or '?'):<9} {medium:<2} {r['duration_s']:5.2f}s  "
                   f"不动 {r['still_share']:4.0%}  最长不动 {r['longest_still_s']:.2f}s（{span}）  "
                   f"{'过' if r['verdict'] == 'PASS' else '不过'}：{r['reason']}")
+    skipped = [i["name"] for i in items_data if i["status"] == "N/A"]
+    if skipped:
+        print(f"不适用：{'、'.join(skipped)}。这类片子不看这几项，不算没过")
     print(f"结果：{'全部通过' if not fails else f'{fails} 项 FAIL'}")
     if a.report:
         report_path = Path(a.report)

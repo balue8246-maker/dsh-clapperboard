@@ -1,35 +1,50 @@
     // 画着还没交的圈（笔迹、字、帧），按片和版本记着：切到别的版本、别的片再回来，它还在（不算删）。
-    const inkFallback=new Map()
-    const inkKept={
-      get(key){
-        if(inkFallback.has(key))return inkFallback.get(key)
-        try{
-          const x=JSON.parse(localStorage.getItem('cb-ink:'+key))
-          if(Number.isInteger(x?.frame)&&x.frame>=0&&typeof x.text==='string'&&Array.isArray(x.lines)&&x.lines.length&&
-            x.lines.every(l=>Array.isArray(l)&&l.length&&l.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))return x
-        }catch{}
-      },
-      set(key,x){
-        try{localStorage.setItem('cb-ink:'+key,JSON.stringify(x));inkFallback.delete(key)}catch{inkFallback.set(key,x)}
-      },
-      delete(key){
-        try{localStorage.removeItem('cb-ink:'+key);inkFallback.delete(key)}catch{inkFallback.set(key,undefined)}
+    const inkOk=x=>Number.isInteger(x?.frame)&&x.frame>=0&&typeof x.text==='string'&&Array.isArray(x.lines)&&x.lines.length>0&&
+      x.lines.every(l=>Array.isArray(l)&&l.length&&l.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))
+    // What he made and is not saved, by film and cut (`film|cut`): on this machine, or in memory when the browser will not store.
+    function keptBy(prefix,ok){
+      const memory=new Map(),subs=new Set(),tell=()=>subs.forEach(fn=>fn())
+      return {
+        get(key){
+          if(memory.has(key))return memory.get(key)
+          try{const x=JSON.parse(localStorage.getItem(prefix+key));if(ok(x))return x}catch{}
+        },
+        set(key,x){
+          try{localStorage.setItem(prefix+key,JSON.stringify(x));memory.delete(key)}catch{memory.set(key,x)}
+          tell()
+        },
+        delete(key){
+          try{localStorage.removeItem(prefix+key);memory.delete(key)}catch{memory.set(key,undefined)}
+          tell()
+        },
+        on(fn){subs.add(fn);return ()=>{subs.delete(fn)}}
       }
     }
-    function SeriesPages({id,v,index,go,close,edit,studio}){
+    function useKept(store,key){
+      const [rev,again]=React.useReducer(n=>n+1,0)
+      useEffect(()=>store.on(again),[store])
+      return React.useMemo(()=>store.get(key),[store,key,rev])
+    }
+    const inkKept=keptBy('cb-ink:',inkOk)
+    // Circles that left the pen and have to come back: saving failed, or he took the note back. By then he may be on another
+    // cut or film, so they never go straight onto the screen: each waits under the cut it was made on, and the board
+    // standing there takes it up (takeOwed). Words written into the picture do the same (54-retext.js retextOwed).
+    const inkOwed=keptBy('cb-ink-owed:',x=>Array.isArray(x)&&x.length>0&&x.every(inkOk))
+    const inkOwe=(key,x)=>inkOwed.set(key,[...(inkOwed.get(key)||[]),x])
+    function SeriesPages({id,v,nth,index,go,close,edit,studio}){
       const pages=v.series.pages,item=pages[index], [failed,broke]=useState(false)
       const ref=useRef(null)
       useLayoutEffect(()=>{ref.current?.focus({preventScroll:true})},[])
-      const link=(key,title)=>h('a',{href:url('series',{film:id,version:v.label,item:key}),download:true},t(title))
+      const link=(key,title,what)=>h('a',{href:url('series',{film:id,version:v.label,item:key,name:nth+' '+t(what)}),download:true},t(title))
       return h('div',{className:'cb-series',tabIndex:-1,ref,role:'dialog','aria-label':t('看图文'),onPointerDown:e=>e.stopPropagation(),onKeyDown:e=>{
         e.stopPropagation()
         if(e.key==='Escape')close()
         if(e.key==='ArrowLeft'&&index)go(index-1)
         if(e.key==='ArrowRight'&&index+1<pages.length)go(index+1)
-      }},div('cb-line',tool('close','关闭',close),span('cb-clock',v.label),span('cb-grow'),h('a',{href:url('video',{film:id,version:v.label,download:1}),download:true},t('下载视频')),link('pages','下载图文'),link('project','可编辑工程')),
+      }},div('cb-line',tool('close','关闭',close),span('cb-clock',nth),span('cb-grow'),h('a',{href:url('video',{film:id,version:v.label,download:1,name:nth}),download:true},t('下载视频')),link('pages','下载图文','图文'),link('project','可编辑工程','可编辑工程')),
         failed?div('cb-series-image',t('图文没加载出来')):h('img',{className:'cb-series-image',src:url('series',{film:id,version:v.label,item:item.id}),alt:item.heading,onError:()=>broke(true)}),
         div('cb-line',tool('left','上一页图文',()=>go(index-1),{disabled:index===0}),span('cb-clock',`${index+1} / ${pages.length}`),tool('right','下一页图文',()=>go(index+1),{disabled:index+1===pages.length}),span('cb-grow'),
-          item.locked?span('cb-copy',t('这页已锁定')):edit&&btn(t('回到这镜改字'),()=>edit(item.id)),btn(t('直接改'),studio,'cb-local-make')))
+          item.locked?span('cb-copy',t('这页已锁定')):edit&&btn(t('回到这镜改字'),()=>edit(item.id)),btn(t('直接改'),studio,'cb-primary')))
     }
     function Viewer({data:all,refresh,sid,back,bar,wide,expand,showChat}){
       // 正在「已删掉 · 恢复」里的意见，这里一处当它没有：圈和字、胶片上的环 / 点 / T / 方块、刻度、「意见」里的行同时消失；
@@ -44,7 +59,7 @@
       // 「今天」「昨天」：过本地午夜时 Viewer 重画一次（版本钮、版本列表、拍法面板里的 stamp 都跟着重算）。
       useMidnight()
       const [label,select]=useState(latest.label),[menu,setMenu]=useState(false),[error,fail]=useState()
-      const [busy,lock]=useState(false),[done,finish]=useState([]),[task,review]=useState(),[noted,setNoted]=useState(null)
+      const [busy,lock]=useState(false)
       const [history,showNotes]=useState(false),[finalTold,setFinalTold]=useState(false)
       const [album,showAlbum]=useState(null)
       const [studying,inspectRef]=useState(false)
@@ -87,9 +102,11 @@
       const hold=useRef(false)
       // The frame playing started from: a note already up there stays up instead of fading in again.
       const begin=useRef(-1)
-      const pending=tasksFor(data).filter(x=>!done.includes(latest.label+'/'+x.key))
-      const question=task?.kind==='question'
-      const issue=task?.say||(!drawing&&!task&&changes(v,'open').find(x=>x.shot&&x.shot===shot?.id)?.say)
+      // 放大: only the film. In the page it folds both sides and the host's own sidebar (32-split.js); a board alone only has
+      // the director's column to fold.
+      const big=bar?.big||{on:wide,toggle:()=>expand(!wide)}
+      const pending=tasksFor(data)
+      const issue=!drawing&&changes(v,'open').find(x=>x.shot&&x.shot===shot?.id)?.say
       const [w,height]=v.size||[1920,1080],size=[w,height]
       const current=label===latest.label
       useEffect(()=>{
@@ -107,11 +124,11 @@
           {key:n.id+'.'+i,frame:m.frame,strokes:m.strokes||[],text:m.text,img:m.image&&url('image',{film:id,note:n.id,n:i})})]),
         ...saving.filter(s=>s.version===label)].filter(m=>m&&m.strokes.length)
       // The picked shot and what hangs on it: its row of looks, the sample wall, 多来点 / 少来点, dots left while watching (44–47).
-      const pk=usePick({id,v,label,shots,shot,frame,playing,sid,video,data,refresh,fail,setOffer,seek,annotate,revisit,
-        blocked:!!task||compareOn||drawing||!!lines.length})
+      const pk=usePick({id,v,label,shots,shot,frame,playing,sid,video,root,data,refresh,fail,setOffer,seek,annotate,revisit,
+        blocked:compareOn||drawing||!!lines.length})
       const writing=useRef(false)
       writing.current=!!(lines.length||text)
-      const ct=useCut({id,v,label,shots,sid,setOffer,fail,seek:seekWhenFree,data,muted,showChat,frame,playing,stop,go:()=>toggle(),unpick:pk.off,blocked:!!task||compareOn||drawing||!!lines.length})
+      const ct=useCut({id,v,label,shots,sid,setOffer,fail,seek:seekWhenFree,data,muted,showChat,frame,playing,stop,go:()=>toggle(),unpick:pk.off,blocked:compareOn||drawing||!!lines.length})
       // Who is up on this board, for 「一屏只说一件事」 (21-say.js): the versions, 意见, a picked shot's row or the cut.
       const who=useAsking()
       useSayUp('versions',menu);useSayUp('notes',history);useSayUp('wall',pk.on||ct.on)
@@ -142,7 +159,7 @@
         setFrame(value);undo()
       }
       function reset(){
-        stop();review();setNoted(null);split(false);quit();setMenu(false);showNotes(false)
+        stop();split(false);quit();setMenu(false);showNotes(false)
       }
       // 每次落笔和改字就存，不能等到卸载：刷新或关页未必会跑 React 的清理。只清自己刚编辑的版本。
       const inkKey=useRef(null)
@@ -152,6 +169,20 @@
         else if(inkKey.current===key)inkKept.delete(key)
         inkKey.current=lines.length?key:null
       },[id,label,frame,lines,text,aim])
+      const owed=useKept(inkOwed,id+'|'+label)
+      function takeOwed(){
+        const key=id+'|'+label,[x,...rest]=inkOwed.get(key)||[]
+        if(!x||lines.length||text||missing||compareOn||ct.on||!root.current?.offsetWidth)return
+        rest.length?inkOwed.set(key,rest):inkOwed.delete(key)
+        setOffer(o=>o?.kind==='drop'?null:o)
+        seek(x.frame);pen(true);draw(x.lines);write(x.text);setAim(x.aim||null)
+      }
+      useEffect(()=>{if(owed)takeOwed()})
+      // Words whose saving failed on this cut: the picture stands where they are, as it does for a circle.
+      useLayoutEffect(()=>{
+        const w=Object.values(retextOwed.get(id+'|'+label)||{})[0]
+        if(w&&!writing.current&&!goTo)seek(w.frame)
+      },[label])
       function switchTo(next){
         showAlbum(null)
         if(next===label&&lines.length){setMenu(false);return}
@@ -162,16 +193,6 @@
           if(kept){setFrame(kept.frame);pen(true);draw(kept.lines);write(kept.text);setAim(kept.aim||null)}
         }
       }
-      function start(item){
-        switchTo(latest.label)
-        setOffer(x=>x?.kind==='drop'?null:x)
-        review(item);split(item?.kind==='changed')
-      }
-      useLayoutEffect(()=>{
-        if(!task||!shots.length)return
-        const target=shots.find(s=>s.id===task.shot)
-        if(target)seekWhenFree((target.start+target.end-1)/2)
-      },[task,timeline])
       useLayoutEffect(()=>{
         if(!goTo||goTo.version!==label||!timeline)return
         setGoTo(null)
@@ -182,7 +203,7 @@
         if(ct.on)return ct.toggle()
         const el=video.current
         if(!el.paused||hold.current)return stop()
-        if(question||lines.length)return
+        if(lines.length)return
         quit();el.play().catch(e=>{if(e.name!=='AbortError')fail(e)})
       }
       useEffect(()=>{
@@ -203,9 +224,9 @@
           else if(menu)setMenu(false)
           else if(lines.length)drop()
           else if(drawing)quit()
-          else if(task||compare)reset()
+          else if(compare)reset()
           else if(pk.on)pk.off()
-          else if(wide)expand(false)
+          else if(big.on)big.toggle()
           else return
         }else if(e.key===' '&&!e.target.closest('button'))toggle()
         else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(!lines.length)seek(frame+(e.key==='ArrowLeft'?-1:1))}
@@ -216,33 +237,6 @@
         if(busy)return
         lock(true);fail()
         try{await fn();await refresh();refreshList()}catch(e){fail(e)}finally{lock(false)}
-      }
-      async function advance(){
-        const idx=pending.findIndex(x=>x.key===task.key)
-        const remaining=pending.filter(x=>x.key!==task.key)
-        if(!remaining.length)await post('film.update',{film:id,seen:label})
-        finish(prev=>[...prev,label+'/'+task.key])
-        start(remaining[idx]||remaining[0])
-      }
-      function approve(){
-        run(async()=>{
-          if(task.note)await post('note.update',{film:id,note:task.note.id,pass:true,rev:task.note.rev||0,replyAt:task.note.answer?.at??null})
-          if(task.index!=null&&!pending.some(x=>x.key!==task.key&&x.kind===task.kind&&x.index===task.index))
-            await post('ack',{film:id,version:latest.label,kind:task.kind,index:task.index,state:'ok'})
-          await advance()
-        })
-      }
-      function choose(option,index){
-        run(async()=>{
-          const {note}=await post('decide',{film:id,version:label,id:task.q.id,round:task.q.round||1,optionId:task.q.optionIds[index],expected:expectedAnswer({id:task.q.id,version:label},notes)})
-          const answer=note.decision.answer
-          const r={kind:'note',film:id,id:note.id,rev:note.rev,decisionAt:note.decisionAt,version:label,q:words(task.q.q),words:words(answer),
-            see:[option?.shot?rel('thumb',{film:id,version:option.version||label,shot:option.shot}):
-              option?.hasImage&&rel('decide.image',{film:id,label,id:task.q.id,n:index,round:task.q.round||1})].filter(Boolean)}
-          try{insertChip(sid,r,words(answer))}catch(e){fail(e)}
-          await advance()
-          setOffer({id:'pick'+note.id,kind:'pick',note:note.id,ref:r,label:words(answer),version:label,q:task.q.id,task,done:label+'/'+task.key})
-        })
       }
       function revisit(n){
         if(lines.length||!n)return
@@ -259,15 +253,17 @@
         const el=video.current
         if(!sid||!lines.length||!atPicture(el,frame))return
         const fromMark=aim?.fromMark&&aim.version===label&&aim.frame===frame&&notes.find(n=>n.id===aim.fromMark&&n.kind==='mark'&&n.state==='draft'&&n.version===label&&n.frame===frame)
-        const strokes=lines,owner=task||(aim?.fromMark?null:aim),at=frame,caption=shot?.caption,key='new'+performance.now()
+        const strokes=lines,owner=aim?.fromMark?null:aim,at=frame,caption=shot?.caption,key='new'+performance.now(),cut=id+'|'+label
         setAim(null)
         const payload=capture(el,v,at,strokes,comment)
         keep(list=>[...list,{key,version:label,frame:at,strokes,text:comment}])
         undo();root.current.focus({preventScroll:true})
         ;(async()=>{
+          let saved=false
           try{
             const {note}=owner?.note?await post('note.update',{film:id,note:owner.note.id,rev:owner.note.rev||0,followup:payload}):
               await post('note',{film:id,kind:'frame',...payload})
+            saved=true
             const ref=noteRef(id,note,{caption,fps:v.fps,size})
             if(fromMark){
               ref.fromMark=fromMark.id
@@ -275,12 +271,11 @@
               await post('note.update',{film:id,note:fromMark.id,delete:true}).catch(e=>{if(e.code!=='note_not_found')fail(e)})
             }
             try{insertChip(sid,ref,comment);tellAdded(note)}catch(e){fail(e)}
-            if(owner&&owner.kind!=='question'){
-              if(task)setNoted(note.id)
+            if(owner){
               if(owner.index!=null)await post('ack',{film:id,version:owner.version||latest.label,kind:owner.kind,index:owner.index,state:'noted',note:note.id})
             }else setOffer({id:'note'+note.id,kind:'note',note:note.id,ref,label:comment,frame:at,lines:strokes,text:comment})
             await refresh();refreshList()
-          }catch(e){fail(e);draw(strokes);write(comment);setAim(aim)}
+          }catch(e){if(!saved)inkOwe(cut,{frame:at,lines:strokes,text:comment,aim});fail(e)}
           finally{keep(list=>list.filter(x=>x.key!==key))}
         })()
       }
@@ -288,32 +283,27 @@
         if(drawing)return quit()
         stop();pen(true);root.current.focus({preventScroll:true})
       }
-      // 撤回: a note goes back into the box under its circle, an answer goes back to its question, a circle comes back.
+      // 撤回: a note goes back into the box under its circle, a circle thrown away comes back.
       // Only while nothing has been sent; the chip leaves the composer with it.
       async function takeBack(o){
         if(o.kind!=='drop'&&busy)return
         setOffer(null)
         // A circle comes back aimed only if it was thrown away aimed; a note that comes back is a plain circle again.
-        const again=()=>{setAim(o.kind==='drop'&&o.aim||null);if(o.frame!==frame)seek(o.frame);pen(true);draw(o.lines);write(o.text)}
-        if(o.kind==='drop')return again()
+        if(o.kind==='drop'){setAim(o.aim||null);if(o.frame!==frame)seek(o.frame);pen(true);draw(o.lines);write(o.text);return}
         lock(true);fail()
         const source='clapperboard-note:'+o.note
+        // The chip goes back where it was; when the box does not take it, it stays in sight over the director's column.
+        const chip={source,r:o.ref,label:o.label},putBack=()=>backChip(sid,chip).then(ok=>{if(ok===false)chipAside(sid,chip)})
         let had=false
         try{
-          if(o.kind==='note'&&(await request('film',{id})).notes.find(n=>n.id===o.note)?.state!=='draft')throw Object.assign(Error('sent'),{code:'already_sent'})
+          if((await request('film',{id})).notes.find(n=>n.id===o.note)?.state!=='draft')throw Object.assign(Error('sent'),{code:'already_sent'})
           had=chipIn(sid,source)
           if(!dropChip(sid,source))throw Error('composer')
           let r
-          try{r=o.kind==='note'?await post('note.update',{film:id,note:o.note,rev:o.ref.rev||0,delete:true}):await clearAnswer(id,o.version,o.q,o.note,o.ref.decisionAt,o.ref.rev)}
-          catch(e){if(had)try{insertChip(sid,o.ref,o.label)}catch{};throw e}
+          try{r=await post('note.update',{film:id,note:o.note,rev:o.ref.rev||0,delete:true})}
+          catch(e){if(had)putBack();throw e}
           // A note that went out before only loses the words not sent yet; it stays his note, nothing comes back to write.
-          if(o.kind==='note'){if(r.trimmed!=null)await refresh();else try{await refresh()}finally{again()}}
-          else{
-            // An answer already sent is not undone: it stays used and its chip goes back where it was.
-            if(r.sent&&!r.cleared){if(had)try{insertChip(sid,o.ref,o.label)}catch{}}
-            else if(!r.sent&&!r.changed){finish(prev=>prev.filter(k=>k!==o.done));start(o.task)}
-            await refresh()
-          }
+          if(r.trimmed!=null)await refresh();else try{await refresh()}finally{inkOwe(id+'|'+label,{frame:o.frame,lines:o.lines,text:o.text,aim:null})}
           refreshList()
         }catch(e){
           // Already sent: there is nothing to take back. The circle stays a note, the page catches up, the pill is gone.
@@ -439,7 +429,7 @@
       // seeks it, so a hover, a press (seek) and leaving in the same move only ever seek to what is on screen last.
       // A skim asks for many frames in a row: one seek at a time, and when it lands the last frame asked for is shown.
       function glance(f){
-        const el=video.current,still=el&&!playing&&!compareOn&&!drawing&&!lines.length&&!question&&!missing
+        const el=video.current,still=el&&!playing&&!compareOn&&!drawing&&!lines.length&&!missing
         setGlanced(still?f:null)
       }
       const shownFrame=glanced??frame
@@ -474,15 +464,16 @@
       const finalLive=finalNote?thingLive(sid,{key:'final:'+id,source:'clapperboard-note:'+finalNote.id}):''
       const finalSent=!!film.final&&finalLive!=='unsent'&&finalLive!=='queued'&&finalNote?.state!=='draft'
       const finalTag=item=>film.final===item.label&&span('cb-final-tag'+(finalSent?'':' unsent'),t(finalSent?'定稿':'定稿 · 还没发'))
+      const versionTip=nth(v)+(film.final===label?' · '+t(finalSent?'定稿':'定稿 · 还没发'):'')+' · '+stamp(v.at)
       const versionButton=btn(group(span('cb-version-cover',h(Cover,{film,label}),film.final===label&&finalSent&&span('cb-final-tag',t('定稿'))),span('cb-version-n',nth(v)),cut(stamp(v.at)),icon('down')),
-        ()=>{showNotes(false);setMenu(!menu)},'cb-version',{'aria-expanded':menu,...tipOf(nth(v)+(film.final===label?' · '+t(finalSent?'定稿':'定稿 · 还没发'):'')+' · '+stamp(v.at)+t('。点开：换一版看、拆参考、下载、设为定稿'),'right')})
+        ()=>{showNotes(false);setMenu(!menu)},'cb-version',{'aria-expanded':menu,...tipOf(versionTip,'right'),'aria-label':versionTip+t('。点开：换一版看、拆参考、下载、设为定稿')})
       const cover=shots[Math.min(3,shots.length-1)]
       // 「设为定稿」下面那句：跟着定稿那条现在真到哪了走（30-chat.js thingLive），条被删了就回到原来那句。
       const finalChip=sid?chipAt(sid,'final:'+id):null,finalAt=thingLive(sid,{source:finalChip?.r?.version===label?finalChip.source:finalTold&&finalTold.label===label?finalTold.source:''})
       const openStudy=()=>{stop();showNotes(false);setMenu(false);inspectRef(true)}
       const editVoice=()=>{stop();showNotes(false);setMenu(false);inspectRef('voice')}
       const made=(label,page)=>{inspectRef(false);delivered({label,page});refresh();refreshList()}
-      const studyBlocked=!!lines.length||drawing||!!task||ct.on
+      const studyBlocked=!!lines.length||drawing||ct.on
       const stack=menu&&div('cb-pop cb-stack cb-versions',div('cb-line',h('b',null,t('这部片的每一版')),span('cb-grow'),tool('close','关闭',()=>setMenu(false))),
         div('cb-versions-list',versions.slice().reverse().map(item=>btn(group(h(Cover,{film,label:item.label}),
           div('cb-copy',h('b',null,nthFull(item)+' · '+stamp(item.at),finalTag(item)),words(item.say)),item.label===label&&icon('check')),
@@ -492,8 +483,8 @@
           btn(group(icon('filmFile'),div('cb-copy',h('b',null,t('拆参考')))),openStudy,'cb-versions-act',{disabled:studyBlocked}),
           v.series?.pages?.length>0&&btn(group(icon('right'),div('cb-copy',h('b',null,t('看图文')+' · '+v.series.pages.length))),()=>{
             stop();setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
-          },'cb-versions-act',{disabled:!!lines.length||drawing||!!task||ct.on}),
-          v.video&&h('a',{className:'cb-versions-act',href:url('video',{film:id,version:label,download:1}),download:true,title:t('把正在看的这一版存到电脑上')},icon('download'),
+          },'cb-versions-act',{disabled:!!lines.length||drawing||ct.on}),
+          v.video&&h('a',{className:'cb-versions-act',href:url('video',{film:id,version:label,download:1,name:nth(v)}),download:true,title:t('把正在看的这一版存到电脑上')},icon('download'),
             div('cb-copy',h('b',null,t('下载')))),
           // Already the final cut and the director knows: nothing left to press here (Host has no way to take it back).
           sid&&!(film.final===label&&finalSent)&&btn(group(icon('check'),div('cb-copy',h('b',null,t('设为定稿')),
@@ -511,31 +502,34 @@
           }),'cb-versions-act',{disabled:busy||film.final===label})),
         )
       // In the page: the films rail's switch first, the lamp and the director's column (when folded) last. In between, what
-      // tells the film (title, version, story, cast, 看新版), then his cut and focus. Who gives way when the head is short of
+      // tells the film (title, version, story, cast, 看新版), then his cut. Who gives way when the head is short of
       // room, and in what order, is decided in one place: 85-head.js.
       const head=div('cb-head',bar?bar.rail:back&&tool('back','片库',back),
         div('cb-head-mid'+([...film.title].reduce((w,c)=>w+(c.codePointAt(0)>0x2e7f?1:.62),0)>4.2?' cb-head-long':''),cut(film.title),versionButton,
-          h(StoryEntry,{id,sid,talk:showChat}),h(CastEntry,{id,sid,still:!playing&&!compareOn&&!drawing&&!lines.length&&!task&&!pk.on&&!ct.on,aside:pk.on||ct.on})),
-        span('cb-grow'),ct.head,bar?.focus,
-        h(Lamp,{data,sid,playing,label,switchTo,atWork:turnDoing(film),still:!playing&&!compareOn&&!drawing&&!lines.length&&!task&&!pk.on&&!ct.on,cover:menu||history,aside:pk.on||ct.on,refresh,again,fail,
+          h(StoryEntry,{id,sid,talk:showChat}),h(CastEntry,{id,sid,still:!playing&&!compareOn&&!drawing&&!lines.length&&!pk.on&&!ct.on,aside:pk.on||ct.on})),
+        span('cb-grow'),ct.head,
+        h(Lamp,{data,sid,playing,label,switchTo,atWork:turnDoing(film),still:!playing&&!compareOn&&!drawing&&!lines.length&&!pk.on&&!ct.on,cover:menu||history,aside:pk.on||ct.on,refresh,again,fail,
           report:(list,pin)=>setSpots([list,pin])}),bar?.chat)
       // The film's own tools stay where they are when a shot is picked (圈一下 does not turn into 画风 under his hand, 意见
       // is still there, 撤销 keeps its place); the shot's tools come as a row of their own right under them.
-      const actions=question?div('cb-tools',span('cb-grow'),undoPill):group(
+      const actions=group(
         div('cb-tools',div('cb-group',
           sid&&btn(group(icon('pen'),t('圈一下')),()=>{if(pk.on)pk.off();if(tipHub.state.cur==='first-cut')tipDo({type:'dismiss',key:'first-cut'});annotate()},drawing?'cb-on cb-pen':'cb-pen',{'aria-pressed':drawing,'data-tip':t(drawing?'在画面上圈出要改的地方，再写一句':'在画面上圈出要改的地方，写一句给导演'),'data-tip-at':'right'}),
           canCompare&&btn(group(icon('compare'),t('和上一版比')),()=>{if(pk.on)pk.off();quit();split(!compareOn)},compareOn?'cb-on':'',{'data-tip':t('这一版和上一版并排着看'),disabled:!!lines.length}),
           !!here.length&&btn(group(icon('chat'),t('意见')),()=>{stop();setMenu(false);showNotes(!history)},history?'cb-on':'',{'aria-expanded':history,'data-tip':t('你在这一版上圈过、说过的')})),
-          span('cb-grow'),!studyBlocked&&!pk.on&&!offer&&btn(t('拆参考'),openStudy,'cb-ref-open'),
+          // 拆参考 lives with the versions (the menu on the version button): one place, and this row stays short.
+          span('cb-grow'),
           v.voice===true&&!studyBlocked&&!pk.on&&!offer&&btn(t('改口播和画面'),editVoice,'cb-series-open'),
-          v.series?.pages?.length>0&&!drawing&&!lines.length&&!task&&!ct.on&&btn(t('视频和图文'),()=>{
+          v.series?.pages?.length>0&&!drawing&&!lines.length&&!ct.on&&btn(t('视频和图文'),()=>{
             stop();showNotes(false);setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
           },'cb-series-open'),undoPill),
         pk.on&&pk.row())
       const spot=spotOf(lines,size)
       const phrases=spot?[spot.y>70||spot.x<12||spot.x>88?'被切掉了':/字幕|标题|字样/.test(shot?.caption)?'字太小':'挡住了',
         shot&&shot.end-shot.start<=48?'太快':'太暗','不要这个']:[]
-      const inking=!!sid&&drawing&&!question&&!missing&&!!v.video
+      const inking=!!sid&&drawing&&!missing&&!!v.video
+      // The pen is in his hand: no first-time note comes up over the picture or the phrases (21-say.js).
+      useSayUp('drawing',inking)
       const stage=div('cb-stage',h('div',{className:'cb-frame'},
         h('video',{ref:video,playsInline:true,src:v.video?media(id,label):undefined,muted,
           onPlay:()=>{begin.current=frame;play(true)},onPause:()=>hold.current||play(false),onError:()=>lost(true),
@@ -543,39 +537,39 @@
           onLoadedMetadata:syncPicture,onLoadedData:syncPicture}),
         ct.layer,
         (missing||!v.video)?div('cb-error',t('成片不在了')):
-        compareOn?h(Compare,{film:id,base,video,playing,shots,v,hold,stop}):
+        compareOn?h(Compare,{film:id,base,video,playing,shots,v,hold,stop,close:()=>split(false)}):
         group(pk.cover,ct.plain&&h(Recam,{film:id,v,shot,frame,pk,playing,video:ready&&shownFrame===frame?video:{current:null},sid,notes,setOffer,refresh,fail}),!!shown.length&&h(Said,{marks:shown,size}),
-          inking?ready&&shownFrame===frame&&h(Ink,{size,lines,stroke}):!question&&h('button',{className:'cb-stop','aria-label':t(playing?'暂停':'播放'),onClick:()=>pk.press()||toggle()}),
+          inking?ready&&shownFrame===frame&&h(Ink,{size,lines,stroke}):h('button',{className:'cb-stop','aria-label':t(playing?'暂停':'播放'),onClick:()=>pk.press()||toggle()}),
           inking&&!!lines.length&&h(Write,{key:lines.length,strokes:lines,size,area:pad,phrases,text,edit:write,leave,
             undo:()=>{drop();root.current.focus({preventScroll:true})}}),
-          !pk.cover&&ct.plain&&h(Retext,{id,v,label,shot,frame:ready?shownFrame:-1,playing,sid,video,notes,refresh,reload,fail,setOffer,tellAdded,off:inking||!!lines.length||question})),
+          !pk.cover&&ct.plain&&h(Retext,{id,v,label,shot,frame:ready?shownFrame:-1,playing,sid,video,notes,refresh,reload,fail,setOffer,tellAdded,off:inking||!!lines.length})),
           issue&&!lines.length&&!drawing&&div('cb-say',issue),
           // 「不行，我来圈」 just pressed: the pen is on, the picture says what to do with it.
-          inking&&!!aim&&!aim.fromMark&&!lines.length&&div('cb-say cb-say-redo',t('圈出哪里不行，写一句'))),
-        question&&div('cb-options',h('h3',null,words(task.q.q)),
-          div('cb-choices',task.q.options.map((option,index)=>h(Choice,{key:task.q.optionIds?.[index]||task.key+index,film:id,v,option,index,q:task.q,choose,disabled:busy}))),
-          tool('close','关闭',reset)))
-      const reviewBar=div('cb-tools cb-review',tool('close','关闭',reset),span('cb-grow'),undoPill,
-        noted?btn(t(pending.length>1?'下一个':'好了'),()=>run(advance),'cb-primary',{disabled:busy}):group(
-          task?.kind==='changed'&&btn(t('不行，我来圈'),annotate,drawing?'cb-on cb-pen':'cb-pen',{disabled:busy,'aria-pressed':drawing}),
-          btn(t(task?.kind==='open'?'知道了':'行'),approve,'cb-primary',{disabled:busy||missing||!!lines.length})))
+          inking&&!!aim&&!aim.fromMark&&!lines.length&&div('cb-say cb-say-redo',t('圈出哪里不行，写一句'))))
+      const panel=pk.wall
       const transport=div('cb-transport',
-        span('cb-clock',time((glanced??frame)/v.fps),span('cb-total',' / '+time(v.frames/v.fps))),
+        clockRow({at:glanced??frame,end:v.frames,fps:v.fps,still:!playing&&glanced==null,name:panel&&shot&&textCaption(shot,label,notes)}),
         div('cb-deck',tool('left','上一个镜头',()=>skip(-1),{disabled:!!lines.length}),
-          btn(h(PlayIcon,{playing}),toggle,'cb-play',{'aria-label':t(playing?'暂停':'播放'),disabled:!!lines.length||question||missing}),
+          btn(h(PlayIcon,{playing}),toggle,'cb-play',{'aria-label':t(playing?'暂停':'播放'),disabled:!!lines.length||missing}),
           tool('right','下一个镜头',()=>skip(1),{disabled:!!lines.length})),
-        div('cb-util',tool(muted?'mute':'volume',muted?'声音':'静音',()=>mute(!muted)),tool(wide?'fold':'expand',wide?'缩小':'放大',()=>expand(!wide))))
-      return h('section',{ref:root,className:'cb-view'+(glanced!=null?' glancing':'')+(sayNow({panel:sayPanel(who),bubble:who.bubble,turn:'waiting'}).turn?'':' cb-say-nowait'),style:{'--ar':w/height},tabIndex:0,
-        onKeyDown:e=>{if(glanced!=null)glance(null);keys(e)},onPointerDown:e=>{
-        if(!e.target.closest('input,textarea,button,a'))root.current.focus({preventScroll:true})
+        div('cb-util',tool(muted?'mute':'volume',muted?'声音':'静音',()=>mute(!muted),muted?{'data-on':''}:{}),tool(big.on?'fold':'expand',big.on?'缩小':'放大',big.toggle,{'aria-pressed':!!big.on})))
+      // What a press anywhere else puts away: the versions, the notes, a circle not begun, the picked shot. In the 现在 row
+      // that waits for the click (before the button's own): what goes away can move the row, and a press that is let go
+      // beside the button is no click, so 看看 did nothing.
+      const putAway=e=>{
         if(menu&&!e.target.closest('.cb-stack,.cb-version'))setMenu(false)
         if(history&&!e.target.closest('.cb-stack,.cb-tools'))showNotes(false)
         if(drawing&&!lines.length&&!text.trim()&&!e.target.closest('.cb-frame,.cb-pen,.cb-undo,[data-cut-undo]'))quit()
         pk.away(e)
-      }},head,div('cb-screen',stage,
+      }
+      return h('section',{ref:root,className:'cb-view'+(w/height<1.34?' cb-tall':'')+(big.on?' cb-big':'')+(glanced!=null?' glancing':'')+(sayNow({panel:sayPanel(who),bubble:who.bubble,turn:'waiting'}).turn?'':' cb-say-nowait'),style:{'--ar':w/height},tabIndex:0,
+        onKeyDown:e=>{if(glanced!=null)glance(null);keys(e)},onPointerDown:e=>{
+        if(!e.target.closest('input,textarea,button,a'))root.current.focus({preventScroll:true})
+        if(!e.target.closest('.cb-turn-row'))putAway(e)
+      },onClickCapture:e=>{if(e.target.closest('.cb-turn-row'))putAway(e)}},head,div('cb-screen',stage,
           receipt?.label===label&&receiptAt&&!inking&&!playing&&h('div',{style:{position:'relative',height:0,pointerEvents:'none',zIndex:2}},
             h('div',{style:{position:'absolute',right:16,bottom:4,padding:'2px 8px',background:'var(--raise)',borderRadius:16}},h(SaidLive,{key:receipt.stamp,at:receiptAt}))),
-          task&&!question?reviewBar:actions,
+          div('cb-under',actions,
           // 「现在轮到谁」那一行（18-turn.js）：工具行下面，一直占着这一行的高（它出来、走掉，画面不动）。
           h(TurnLine,{film,data:all,sid,viewing:label,refresh,goLatest:()=>switchTo(latest.label),showChat,
             openNotes:(version,target)=>{
@@ -583,14 +577,14 @@
               if(version!==label)switchTo(version)
               stop();setMenu(false);showNotes(target)
             },
-            openLamp:()=>openLamp(id)}),
-          pk.wall),
+            openLamp:()=>openLamp(id)})),
+          panel),
         div('cb-desk',h(Strip,cutStrip(ct,{film:id,v,shots,captionOf:s=>textCaption(s,label,notes),current:shot,marks,ideas,lit,frame,size,seek,glance,disabled:!!lines.length,
-          picked:pk.id,stamp:pk.stamp,pins:pk.pins,pick:pk.pick})),cutDeck(ct,transport)),stack,noteList,
-        studying==='voice'&&v.voice===true&&h(VoiceStudio,{id,version:v,latest:latest.label,close:()=>inspectRef(false),ready:made}),
-        studying===true&&h(ReferenceDesk,{id,sid,connect:showChat,version:v,latest:latest.label,close:()=>inspectRef(false),ready:made}),
-        album?.label===label&&album.studio&&h(SeriesStudio,{id,version:v,latest:latest.label,index:album.index,close:()=>showAlbum({...album,studio:false}),ready:(label,page)=>{delivered({label,page});refresh();refreshList()}}),
-        album?.label===label&&!album.studio&&v.series?.pages?.[album.index]&&h(SeriesPages,{key:label+album.index,id,v,index:album.index,go:index=>showAlbum({label,index}),close:()=>showAlbum(null),studio:()=>showAlbum({...album,studio:true}),
+          picked:pk.id,stamp:pk.stamp,pins:pk.pins,pick:pk.pick})),cutDeck(ct,transport,!!panel)),stack,noteList,
+        studying==='voice'&&v.voice===true&&h(VoiceStudio,{id,version:v,nth:nth(v),latest:latest.label,close:()=>inspectRef(false),ready:made}),
+        studying===true&&h(ReferenceDesk,{id,sid,connect:showChat,version:v,nth:nth(v),latest:latest.label,close:()=>inspectRef(false),ready:made}),
+        album?.label===label&&album.studio&&h(SeriesStudio,{id,version:v,nth:nth(v),latest:latest.label,index:album.index,close:()=>showAlbum({...album,studio:false}),ready:(label,page)=>{delivered({label,page});refresh();refreshList()}}),
+        album?.label===label&&!album.studio&&v.series?.pages?.[album.index]&&h(SeriesPages,{key:label+album.index,id,v,nth:nth(v),index:album.index,go:index=>showAlbum({label,index}),close:()=>showAlbum(null),studio:()=>showAlbum({...album,studio:true}),
           edit:sid&&shots.length?target=>{const s=shots.find(x=>x.id===target);if(!s)return;showAlbum(null);if(pk.on)pk.off();split(false);seek(Math.floor((s.start+s.end)/2))}:null}),
         failure(shotError,reload),error&&h(Notice,{err:error,onClose:fail}))
     }

@@ -101,7 +101,7 @@
           if(!next.changed)return
           cardsNow.current=next.cards;mineNow.current=next.mine
           setCards(next.cards);setMine(next.mine)
-        }catch{}
+        }catch{if(!cardsNow.current&&token===ticket.current)setAskNext(id,'cards',false)} // no answer: the bubble need not wait for it
       }
       useEffect(()=>{load()},[id,poll])
       // 这一页删了 / 恢复了一件事（30-chat.js forgetThings）：选的是哪张马上跟着变（先照没选显示），再以后台为准。
@@ -142,26 +142,46 @@
       useEffect(()=>{const f=()=>setOpen(o=>o||waiting[0]?.id||'cast');castDoors.set(id,f);return ()=>{if(castDoors.get(id)===f)castDoors.delete(id);setCastDue(id,0)}},[id,waiting[0]?.id])
       // One thing he opened at a time: 故事, the lamp's list, the versions or 意见 coming up folds this panel.
       useEffect(()=>{if(open&&(asking.story||asking.inbox||asking.versions||asking.notes))setOpen(null)},[asking.story,asking.inbox,asking.versions,asking.notes])
+      // Esc puts it away wherever he is on the board (the press that opened it left him on the button, outside the panel):
+      // the large picture first. Not from a field, nor from a screen that lies over the board.
       useEffect(()=>{
-        if(open||!still)return
+        if(!open)return
+        const esc=e=>{
+          if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.target.closest?.('input,textarea,[contenteditable]'))return
+          const a=document.activeElement
+          if(a&&a!==document.body&&!me.current?.closest('.cb-view')?.contains(e.target))return
+          e.stopPropagation()
+          if(look!=null)setLook(null);else setOpen(null)
+        }
+        document.addEventListener('keydown',esc)
+        return ()=>document.removeEventListener('keydown',esc)
+      },[open,look])
+      // Whether it opens before or after the lamp's bubble is one rule (19-said.js askFirst).
+      const c=waiting.find(c=>!cardOffered.has(id+'/'+c.id+'/'+c.round)),wants=!cards?'wait':!!c
+      useEffect(()=>setAskNext(id,'cards',wants),[id,wants])
+      useEffect(()=>()=>setAskNext(id,'cards',undefined),[id])
+      const myTurn=askTurn(id)==='cards'
+      useEffect(()=>{
+        if(open||!still||!c||!myTurn)return
         // Never while the lamp's bubble is asking something: it opens when that has gone (the entry shows 「N 项待选」 meanwhile).
-        if(otherTip||askingNow.bubble||sayPanel(askingNow)||me.current?.closest('.cb-view')?.querySelector('.cb-bubble'))return
-        const c=waiting.find(c=>!cardOffered.has(id+'/'+c.id+'/'+c.round))
-        if(!c)return
+        if(otherTip||askingNow.bubble||sayPanel(askingNow))return
         waiting.forEach(w=>cardOffered.add(id+'/'+w.id+'/'+w.round))
         setAsking('cards',true);setOpen(c.id)
-      },[cards,still,open,bubbleRev,asking.bubble,otherTip])
+      },[cards,still,open,bubbleRev,asking.bubble,otherTip,myTurn])
       // The first time the director asks him to settle something and the panel is not open: one sentence at the entry.
       const castTip=waiting.length>0&&!open&&!asking.bubble
       useEffect(()=>castTip?firstTime('cast-first',()=>me.current||null,t('导演请你给片子定几样设定。点开挑一挑。'),{pri:1}):undefined,[castTip])
-      // The panel takes its height out of the stage (the picture shrinks, nothing covers it) and sits on the desk.
+      // With a film the panel lies over the filmstrip and is as high as it: the picture keeps its size and its place, and
+      // nothing covers it. Before the first cut (故事) there is no picture: it sits on the desk and the story makes room.
       useLayoutEffect(()=>{
         const view=me.current?.closest('.cb-view'),el=panel.current
         if(!view||!el)return
         const desk=view.querySelector(':scope>.cb-desk')
         const screen=view.querySelector(':scope>.cb-screen')
         const fit=()=>{
-          view.style.setProperty('--cb-cards-h',el.offsetHeight+'px');el.style.bottom=(desk?desk.offsetHeight:0)+'px'
+          view.style.setProperty('--cb-cards-h',el.offsetHeight+'px')
+          const over=!!desk&&!!screen?.querySelector(':scope>.cb-stage')
+          el.style.bottom=(desk&&!over?desk.offsetHeight:0)+'px';el.style.height=over?desk.offsetHeight+'px':''
           // The large picture lies over the stage, between the head and this panel.
           view.style.setProperty('--cb-look-top',(screen?screen.offsetTop:0)+'px')
           // …and only the picture: the tools row and the 现在 line under it stay in sight (你有 N 条还没发 must not be covered).
@@ -309,29 +329,29 @@
           error&&h(Notice,{err:error,onClose:fail})))
     }
     STYLES.push(`
-.cb-view:has(.cb-cards-panel)>.cb-screen{padding-bottom:var(--cb-cards-h,0px)}
-.cb-view .cb-cards-stack{position:relative;flex:none;padding:0 8px;border-radius:15px}
+.cb-view .cb-cards-stack{position:relative;flex:none;padding:0 8px;border-radius:16px}
 .cb-view .cb-cards-stack.cb-on{background-color:var(--raise-2);color:var(--ink)}
 .cb-cards-faces{display:flex;align-items:center;padding-left:10px}
 .cb-cards-faces img{width:30px;height:30px;margin-left:-10px;border-radius:8px;object-fit:cover;background:var(--well);box-shadow:0 0 0 2px var(--stage)}
 .cb-cards-stack:hover .cb-cards-faces img{box-shadow:0 0 0 2px var(--chip)}
 .cb-view .cb-cards-stack{gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
 .cb-cards-due{font-weight:500;color:var(--lamp);margin-left:-6px}
-.cb-cards-stack .cb-cards-dot{position:absolute;right:2px;top:2px}
+.cb-cards-stack .cb-cards-dot{position:absolute;right:-4px;top:-4px;corner-shape:round}
 .cb-cards-stack:has(.cb-cards-due) .cb-cards-dot{display:none}
 .cb-cards-dot{width:14px;height:14px;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 2.5px var(--stage)}
-.cb-cards-panel{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:10px 16px 4px;background:var(--stage);animation:cb-arrive 240ms var(--curve)}
+.cb-cards-panel{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;flex-direction:column;padding:8px 16px;background:var(--stage);animation:cb-arrive 240ms var(--curve)}
+.cb-cards-panel>:not(.cb-cards-tiles){flex:none}
 .cb-cards-say{display:flex;align-items:center;gap:10px;min-height:44px}
-.cb-cards-title{flex:none;font-size:17px;line-height:24px;font-weight:600;color:var(--ink);white-space:nowrap}
+.cb-cards-title{flex:none;font-size:16px;line-height:24px;font-weight:600;color:var(--ink);white-space:nowrap}
 .cb-cards-sub{min-width:0;font-size:14px;line-height:20px;color:var(--sub);text-wrap:pretty}
 .cb-cards-quote{display:flex;align-items:center;gap:8px;min-height:32px;margin-top:2px}
 .cb-cards-quote .cb-bulb{flex:none;width:26px;height:28px;margin-left:-2px;color:var(--sub)}
-.cb-cards-words{min-width:0;font-size:15px;line-height:22px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-cards-hint{flex:none;font-size:13.5px;color:var(--sub);white-space:nowrap}
+.cb-cards-words{min-width:0;font-size:14px;line-height:22px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-cards-hint{flex:none;font-size:13px;color:var(--sub);white-space:nowrap}
 .cb-view .cb-cards-seg{flex:none;white-space:nowrap;height:44px;border:4px solid transparent;background-clip:padding-box;border-radius:999px;padding:0 14px 0 8px;gap:4px;background-color:var(--raise);color:var(--ink);font-size:14px}
 .cb-cards-seg svg{width:16px;height:16px}
 .cb-cards-say>.cb-tool{border-radius:50%;color:var(--sub)}
-.cb-cards-tiles{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.cb-cards-tiles{display:flex;justify-content:center;gap:8px;margin-top:8px;flex:1 1 auto;min-height:0}
 .cb-view .cb-cards-tile{position:relative;display:block;flex:0 1 232px;min-width:0;padding:0;border-radius:12px;background:var(--raise);overflow:hidden;color:var(--ink);
  transition:transform 140ms var(--curve),opacity 140ms var(--curve);animation:cb-arrive 200ms var(--curve)}
 .cb-view .cb-cards-tile:not(:disabled):hover{background-color:var(--raise-2);transform:translateY(-2px)}
@@ -340,7 +360,7 @@
 .cb-view .cb-cards-tile.on,.cb-view .cb-cards-tile.on:hover{background-color:var(--tint);box-shadow:0 0 0 2px var(--accent);color:var(--blue)}
 /* 已定 / 待选: said in words on the picture's corner. */
 .cb-cards-state{position:absolute;top:7px;right:7px;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px 0 6px;border-radius:12px;
- background:var(--accent);color:var(--white);font-size:12.5px;line-height:24px;font-weight:600}
+ background:var(--accent);color:var(--white);font-size:13px;line-height:24px;font-weight:600}
 .cb-cards-state svg{width:13px;height:13px}
 .cb-cards-state.due{padding:0 9px;background:var(--lamp);color:var(--black)}
 .cb-cards-name{display:block;height:36px;padding:0 8px;font-size:14px;line-height:36px;font-weight:500;text-align:center}
@@ -352,10 +372,10 @@
 .cb-view .cb-cards-arrow{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;padding:0;border-radius:50%;background:var(--raise);color:var(--ink)}
 .cb-view .cb-cards-arrow.prev{left:12px}
 .cb-view .cb-cards-arrow.next{right:12px}
-.cb-view .cb-cards-shut{position:absolute;top:8px;right:12px;height:36px;min-height:0;padding:0 12px 0 8px;gap:4px;border-radius:18px;background:var(--raise);color:var(--sub);font-size:13px}
+.cb-view .cb-cards-shut{position:absolute;top:8px;right:12px;height:36px;min-height:0;padding:0 12px 0 8px;gap:4px;border-radius:16px;background:var(--raise);color:var(--sub);font-size:13px}
 .cb-cards-shut svg{width:15px;height:15px}
 .cb-cards-act{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;margin-top:2px}
-.cb-view .cb-cards-use{min-width:132px;height:44px;border-radius:22px;font-size:15px;font-weight:600}
+.cb-view .cb-cards-use{min-width:132px}
 .cb-cards-is{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--blue)}
 .cb-cards-is svg{width:15px;height:15px}
 .cb-cards-count{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -363,7 +383,7 @@
 .cb-view .cb-cards-panel.looking .cb-cards-tile{flex:0 1 92px}
 .cb-view .cb-cards-panel.looking .cb-cards-tile.look{box-shadow:0 0 0 2px var(--ink)}
 .cb-cards-panel.looking .cb-cards-state{top:4px;right:4px;height:18px;padding:0 4px;font-size:0;gap:0}
-@container (width < 610px){.cb-cards-words{font-size:14px}.cb-cards-name{font-size:13px}.cb-cards-sub{white-space:normal}.cb-cards-hint{display:none}.cb-cards-title{font-size:15px}
+@container (width < 610px){.cb-cards-words{font-size:14px}.cb-cards-name{font-size:13px}.cb-cards-sub{white-space:normal}.cb-cards-hint{display:none}.cb-cards-title{font-size:14px}
  .cb-cards-look{padding:8px 52px}.cb-view .cb-cards-arrow.prev{left:4px}.cb-view .cb-cards-arrow.next{right:4px}}
 /* On a narrow board the entry folds by 85-head.js's steps; under 640 it is one picture whatever the head says. */
 @container (width < 640px){

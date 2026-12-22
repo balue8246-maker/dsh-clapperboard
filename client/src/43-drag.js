@@ -6,11 +6,11 @@
     // frame); a quick shake still does, and puts the playhead back where the press was. A shake is 3 direction reversals
     // inside 450ms, each swing 6px to about half a cell wide (a narrow cell takes up to one), the whole shake inside about one
     // cell (cbShake below).
-    // Past 14 shots the strip scrolls itself near either edge. Let go over the shelf, it goes there instead (cbShelfAdd)
+    // Where the cells do not fit, the strip scrolls itself near either edge. Let go over the shelf, it goes there instead (cbShelfAdd)
     // and the order stays. The picked cell has a blue handle either side (trim within the shot; the picture shows the
-    // frame at the edge) and a + on the seam after it (a beat: half a second holding the last frame, up to two); the
-    // striped beat goes again when pressed. Taking hold of the strip (a cell lifted to move, a trim handle) or putting a
-    // beat in is leaving the picture's 换个角度 (52-recam.js), as Esc does: cbRecamLeave() closes the white model and keeps nothing.
+    // frame at the edge; ← → on a handle move it a tenth of a second). 结尾多停半秒 is under 更多 on its row (44-pick.js: a
+    // beat, half a second holding the last frame, up to two seconds); the striped beat goes again when pressed. Taking hold
+    // of the strip (a cell lifted to move, a trim handle) or putting a beat in is leaving the picture's 换个角度 (52-recam.js), as Esc does: cbRecamLeave() closes the white model and keeps nothing.
     Object.assign(paths,{takes:'M8 8V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3M4 9a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z'})
     // A cell still under the hand this long, with no more than 5px of movement, lifts (touch has no easy shake).
     const holdMs=400
@@ -61,7 +61,16 @@
       }
       return false
     }
-    function useCutDrag({cut,cells,W,many,GAP,view,off,full,picked,seek,held}){
+    // A beat after the i-th clip of the cut on the strip: false once it holds two seconds already (or cannot be changed).
+    const cutBeatRoom=(cut,i)=>!!cut?.editable&&!!cut.from()[i]&&(cut.from()[i].hold||0)<Math.max(1,Math.round(cut.fps/2))*4
+    function cutBeat(cut,i){
+      if(!cutBeatRoom(cut,i))return
+      cbRecamLeave()
+      const one=Math.max(1,Math.round(cut.fps/2)),b=cut.from(),c=b[i],n=Math.min((c.hold||0)+one,one*4)
+      cut.edit(b.map((x,k)=>k===i?{...x,hold:n}:x))
+      cut.setSel(c.key)
+    }
+    function useCutDrag({cut,cells,W,many,GAP,view,off,full,picked,seek,held,setPull}){
       const [lifted,setD]=useState(null),[handle,setTrim]=useState(null),[tag,setTag]=useState(null)
       const press=useRef(null),shelf=useRef(null)
       // The middle of each cell, left to right, for where a lifted cell lands. The cells only move when the layout does.
@@ -166,7 +175,7 @@
         if(p){clearTimeout(p.timer);press.current=null}
         held.current=false
         shelf.current?.classList.remove('cb-shelf-over');shelf.current=null
-        if(handle){setTrim(null);setTag(null);cut.setTrial(null);cut.setGlanced(null)}
+        if(handle){setTrim(null);setPull(null);setTag(null);cut.setTrial(null);cut.setGlanced(null)}
         setD(null)
       }
       useEffect(()=>()=>{clearTimeout(press.current?.timer);shelf.current?.classList.remove('cb-shelf-over')},[])
@@ -183,14 +192,27 @@
         const c=cells[i]
         cut.setPlaying(false);cut.setSel(c.s.id)
         cbRecamLeave()
-        setTrim({...identity(i),side,x0:e.clientX,ppf:c.w/Math.max(1,c.s.end-c.s.start),base:cut.from()})
+        const ppf=c.w/Math.max(1,c.s.end-c.s.start)
+        setTrim({...identity(i),side,x0:e.clientX,ppf,base:cut.from()});setPull({key:c.s.id,ppf})
+      }
+      function trimmed(b,i,side,df){
+        const clip=b[i],min=Math.min(clip.full,one)
+        let a=clip.in,z=clip.out
+        if(side<0)a=limit(clip.in+df,0,clip.out-min);else z=limit(clip.out+df,clip.in+min,clip.full)
+        return {a,z,next:b.map((c,k)=>k===i?{...c,in:a,out:z}:c)}
+      }
+      // The same handle from the keyboard: each press is a tenth of a second, and one step he can take back.
+      function trimKey(e,i,side){
+        const dir=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0
+        if(!dir)return
+        e.preventDefault();e.stopPropagation()
+        const b=cut.from(),{a,z,next}=trimmed(b,i,side,dir*Math.max(1,Math.round(one/5)))
+        if(a===b[i].in&&z===b[i].out)return
+        cbRecamLeave();cut.edit(next);cut.setSel(b[i].key)
       }
       function trimMove(e){
         if(!trim)return
-        const b=trim.base,clip=b[trim.i],df=Math.round((e.clientX-trim.x0)/trim.ppf),min=Math.min(clip.full,one)
-        let a=clip.in,z=clip.out
-        if(trim.side<0)a=limit(clip.in+df,0,clip.out-min);else z=limit(clip.out+df,clip.in+min,clip.full)
-        const next=b.map((c,k)=>k===trim.i?{...c,in:a,out:z}:c)
+        const {next,a,z}=trimmed(trim.base,trim.i,trim.side,Math.round((e.clientX-trim.x0)/trim.ppf))
         let at=0
         for(let k=0;k<trim.i;k++)at+=next[k].out-next[k].in+(next[k].hold||0)
         cut.setTrial(next);cut.setGlanced(trim.side<0?at:at+z-a-1);setTag(cutSecs(z-a,cut.fps))
@@ -199,7 +221,7 @@
       function trimUp(e){
         if(!trim)return
         const changed=e?.type==='pointercancel'||e?.type==='keydown'?null:cut.trial
-        setTrim(null);setTag(null);cut.setGlanced(null)
+        setTrim(null);setPull(null);setTag(null);cut.setGlanced(null)
         if(changed&&JSON.stringify(changed)!==JSON.stringify(trim.base))cut.edit(changed);else cut.setTrial(null)
       }
       useEffect(()=>{
@@ -208,12 +230,6 @@
         window.addEventListener('keydown',esc,true)
         return ()=>window.removeEventListener('keydown',esc,true)
       },[trim])
-      function beat(i){
-        cbRecamLeave()
-        const b=cut.from(),c=b[i],n=Math.min((c.hold||0)+one,one*4)
-        if(n!==c.hold)cut.edit(b.map((x,k)=>k===i?{...x,hold:n}:x))
-        cut.setSel(c.key)
-      }
       const unbeat=i=>{const b=cut.from();cut.edit(b.map((x,k)=>k===i?{...x,hold:0}:x))}
       const holdOf=c=>c.s.clip?.hold||0
       return {d,tag:trim?tag:null,down,move,up,cancel,shift,editable,
@@ -227,10 +243,8 @@
           if(!editable||i<0||d)return null
           const c=cells[i],right=c.x+c.w-c.w*holdOf(c)/Math.max(1,c.s.end-c.s.start)
           const handle=(side,x)=>h('button',{key:'trim'+side,type:'button',className:'cb-cut-ui cb-cut-trim'+(side>0?' cb-cut-end':'')+(trim?.side===side?' cb-on':''),
-            style:{left:x+'px'},'aria-label':t(side<0?'开头':'结尾'),onPointerDown:e=>trimDown(e,i,side),onPointerMove:trimMove,onPointerUp:trimUp,onPointerCancel:trimUp})
-          return group(handle(-1,c.x),handle(1,right),
-            !trim&&holdOf(c)<one*4&&h('button',{key:'beat',type:'button',className:'cb-cut-ui cb-cut-beat',style:{left:c.x+c.w+GAP/2+'px'},
-              'aria-label':t('多停半秒'),onClick:()=>beat(i)},icon('add')))
+            style:{left:x+'px'},'aria-label':t(side<0?'开头':'结尾'),onKeyDown:e=>trimKey(e,i,side),onPointerDown:e=>trimDown(e,i,side),onPointerMove:trimMove,onPointerUp:trimUp,onPointerCancel:trimUp})
+          return group(handle(-1,c.x),handle(1,right))
         }
       }
     }

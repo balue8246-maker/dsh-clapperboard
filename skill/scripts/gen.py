@@ -55,13 +55,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from _env import KEY_HELP, add_env_file_argument, child_env, load_env, resolve_env_files  # noqa: E402
+from _env import (KEY_HELP, add_env_file_argument, child_env, load_env, note_task, resolve_env_files,  # noqa: E402
+                  use_task_pair, withheld)
 import progress  # noqa: E402
 from providers import REGISTRY, RESUME  # noqa: E402
 from providers.mopass import AccessError, access_tag  # noqa: E402
 from providers.common import (RUNNABLE, Ctx, GenError, alternatives, append_verified, effective_status,  # noqa: E402
                               env_status, expand_target, key_for, label, load_catalog, load_config,
-                              local_path, missing_paths, parse_route, plan_edit_window, read_verified,
+                              local_path, missing_paths, mopass_origin, parse_route, plan_edit_window, read_verified,
                               sanitize_record_value, summarize_references, route_entries, verified_path,
                               valid_task_id, verified_record)
 
@@ -207,6 +208,8 @@ def usable(cat, cfg, env, aid: str, host: str | None, cap: str, codex_check=None
         return False, f"配置 hosts 里没有 {host}"
     ok, have, miss = env_status(ad, env)
     if not ok:
+        if ad["provider"] == "mopass" and not have and withheld(ad.get("env")):
+            miss = "网关地址换过，原来的密钥不会自动发给新地址。请负责人在板子的「模型」里重新填一把，只改密钥文件不管用"
         return False, miss
     mp = missing_paths(ad)
     if mp:
@@ -428,7 +431,13 @@ def main() -> int:
         cfg, cfg_src = {'routes': {}}, ['未设本机配置，使用默认路由']
     cat = load_catalog()
     verified = read_verified(verified_path(cfg_path))
-    env, files = load_env(cfg, a.env_file)
+    held = {}
+    env, files = load_env(cfg, a.env_file, held=held)
+    pairs = verified_path(cfg_path).with_name("gateway-tasks.jsonl")
+    if resuming and not use_task_pair(pairs, a.resume, env, held, mopass_origin()):
+        print("这个任务是在原来的网关地址上创建的，那边的密钥这台电脑上找不到了，所以没去查，也没提交任何东西。"
+              "请负责人在板子的「模型」里换回原来的地址、填上那边的密钥，再接着等；别重新生成。", file=sys.stderr)
+        return 2
     missing_files = [f for f, ok in files if not ok]
     print(f"配置：{' + '.join(cfg_src)}" + (f"；env 文件不存在：{', '.join(missing_files)}" if missing_files else ""))
     rc = 0
@@ -492,6 +501,11 @@ def main() -> int:
                            status="created", seconds=round(time.time() - t0, 1),
                            output=None, **({"resumed": True} if resuming else {}))
                 save_call(proj, rec)
+                if ad["provider"] == "mopass":
+                    try:
+                        note_task(pairs, tid, mopass_origin(), key)
+                    except OSError:
+                        print("  提醒：没能记下这个任务用的是哪个网关地址。拿到片子之前先别换地址。", file=sys.stderr)
 
             ctx = Ctx(proj=proj, out=out, keyname=keyname, key=key, timeout=a.timeout, dry=a.dry_run,
                       host_name=host, host=((cfg.get("hosts") or {}).get(host) if host else None), name=name, cap=cap,

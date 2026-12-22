@@ -20,7 +20,7 @@
     image / video 写进交片文件时补成绝对路径，交片时由 Host 拷进面板存储。
   - 门禁只读输出，不转述：--gates 目录下每个 *.txt 一项，按文件名排序；取文件里最后一行含「结果：」的行。
     FAIL 或不通过 → ok=false，须用 --gates-note 说明；不适用、未验、没读到结果 → ok=null。失败说明和跳过原因也记进 open：
-    整份检查在 open 里只占一句，不带门的名字；--gates-note 是给没做过视频的人看的白话（references/speak.md）。
+    整份检查在 open 里只占一句，不带门的名字；不适用的不写进 open，用户看不到，也不算没过；--gates-note 是给没做过视频的人看的白话（references/speak.md）。
   - --checking：先给他看、检查还没做完的一版（references/first-cut.md）。交片文件写 checking=true，板子在灯里加一句
     「我还在检查」；检查做完后用同一个版本号、同一个成片带 --gates 再交一次（或交了下一版），标记和那句话就去掉。
   - 剪辑表（板子上「直接改字」读的是它每镜登记的 texts，不交剪辑表这一版就没有可点的字）：
@@ -33,7 +33,7 @@
     answers[].verdict 只能是 fixed / not_fixed / shot_removed，fixed 要带 shots，
     写了的 shots 都要是镜头表里的镜头号。
   - 路径一律写成绝对路径。成功时最后一行打印：
-    交片文件：<路径>；门禁 N 项：过 A，没过 B，没读到 C
+    交片文件：<路径>；门禁 N 项：过 A，没过 B，未判定 C（有整项不适用的再加一句「，不适用 D」）
 """
 from __future__ import annotations
 
@@ -508,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
                           help="先给他看、检查还没做完（第一版）；检查完用同一版本号、同一成片带 --gates 重交")
     ap.add_argument("--gates-note", default="", help="检查没过或没读到结果时给用户的一句说明")
     ap.add_argument("--note", help="导演写的 delivery_note.json（say/changed/open/decide/answers）")
-    ap.add_argument("--base", help="备选的 base 版本号（有 = 这是 base 那一版的备选）")
+    ap.add_argument("--base", help="这一版从哪一版改来的，例如 v04（板子拿它比出改了哪几镜；不写就每一镜都算新拍法）")
     ap.add_argument("--kind", choices=("sample", "guide"), help="sample = 手感样片；guide = 引导片（代码出的灰模）")
     ap.add_argument("-o", dest="output", required=True, help="交片文件输出路径")
     a = ap.parse_args(argv)
@@ -519,8 +519,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     ok = sum(1 for g in gates if g["ok"] is True)
     bad = sum(1 for g in gates if g["ok"] is False)
-    miss = sum(1 for g in gates if g["ok"] is None)
-    summary = gates[0]['line'] if a.gates_skipped or a.checking else f"门禁 {len(gates)} 项：过 {ok}，没过 {bad}，未判定 {miss}"
+    skipped = sum(1 for g in gates if g["ok"] is None and any(word in g["line"] for word in SKIP_WORDS))
+    miss = sum(1 for g in gates if g["ok"] is None) - skipped
+    summary = gates[0]['line'] if a.gates_skipped or a.checking else f"门禁 {len(gates)} 项：过 {ok}，没过 {bad}，未判定 {miss}" + (f"，不适用 {skipped}" if skipped else "")
     print(f"交片文件：{out_path}；{summary}")
     return 0
 

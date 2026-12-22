@@ -23,7 +23,10 @@ import { fileURLToPath } from 'node:url'
 export const name = 'clapperboard'
 export const inject = []
 
-export function apply(ctx, config) {
+export function apply(ctx, config) { void start(ctx, config) }
+
+/** apply, plus a promise that settles once nothing it began on its own is still touching the disk (DSH does not need it). */
+export function start(ctx, config) {
   const store = createStore({ filmsRoot: (config && config.filmsRoot) || defaultFilmsRoot() })
   const pluginRoot = dirname(fileURLToPath(import.meta.url))
   const pythonRunner = createPythonRunner({ skillDir: join(pluginRoot, 'skill') })
@@ -34,7 +37,7 @@ export function apply(ctx, config) {
     return { migrated: false, error: String(error) }
   })
   // Directors in folders made by an earlier version read the current folder note too.
-  void ready.then(() => ensureRootAgents(store, { present: true })).catch((error) => {
+  const settled = ready.then(() => ensureRootAgents(store, { present: true })).catch((error) => {
     console.error('[clapperboard] folder note not refreshed:', error)
   })
   const getController = () => sessionControllerFrom(ctx)
@@ -57,7 +60,8 @@ export function apply(ctx, config) {
       const offs = handlers.map((handler) => connection.fetch.register({
         path: handler.path,
         methods: handler.methods,
-        requestBody: 'buffered',
+        // 'buffered' would have DSH hold the whole body (up to 300 MB) before a route can apply its own limit (host/body.js).
+        requestBody: 'streaming',
         fetch: handler.fetch,
       }))
       return () => {
@@ -81,4 +85,5 @@ export function apply(ctx, config) {
   })
 
   registerSkill(ctx, dirname(fileURLToPath(import.meta.url)))
+  return settled
 }

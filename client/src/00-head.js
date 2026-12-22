@@ -32,11 +32,12 @@ window.__ModuleLoader__.load({
       panel:'Clapperboard','片库':'Films','新片':'New film','片名':'Title','找片子':'Search films',
       '确定':'Confirm','取消':'Cancel','改名':'Rename','恢复':'Restore',
       '更多':'More','关闭':'Close','今天':'Today','昨天':'Yesterday','没成功':'Failed','重试':'Retry',
+      '这部片还没有导演，先选一个或新建一个':'This film has no director yet. Choose or create one.','DSH 还没准备好，等几秒再试':'DSH is not ready yet. Try again in a few seconds.','没能放进导演的输入框，再试一次':'Could not add it to the director\'s message box. Try again.',
       '播放':'Play','暂停':'Pause','后退一点':'Back','前进一点':'Forward','上一镜':'Previous shot','下一镜':'Next shot','声音':'Sound','静音':'Mute',
       '放大':'Enlarge','缩小':'Shrink','进度':'Position','这一版':'Latest','上一版':'Previous','和上一版比':'Compare','留下这句':'Keep this',
       '回片库':'All films',
       '有 {n} 部旧片没搬过来':'{n} older films did not come over','《{f}》的导演':'Directing “{f}”',
-      '等你':'Review','可以':'Looks good','还不对':'Needs work','知道了':'Got it','导演推荐':'Recommended',
+      '等你':'Review','可以':'Looks good','还不对':'Needs work','知道了':'Got it',
       '圈一下':'Circle','太暗':'Too dark','太快':'Too fast','字太小':'Too small','挡住了':'In the way',
       '不要这个':'Remove this','被切掉了':'Cropped','太亮':'Too bright','慢一点':'Slower','撤销':'Undo','已删掉':'Deleted','已删掉 {n} 条':'{n} deleted','没删成，已放回输入口':'Could not delete — put back','恢复不了了':'Could not restore','排在导演手头这件事后面':'Queued behind what the director is doing','还有 {n} 条没发':'{n} more not sent','排着':'Queued','这里已经改选了，没恢复':'You chose again here — not restored','恢复了 {n} 条；另有 {m} 条这里已经改选了，没恢复':'{n} restored; {m} not — you chose again there','其余的恢复了；有的已经不在了':'The rest are back; some no longer exist','没恢复成':'Not restored','已恢复，但没放进输入口':'Restored, but not in your message','没删成，也没能放回去':'Could not delete, and could not put it back','放回输入口':'Put back','再试一次':'Try again','已加入':'Added','加入':'Add','加入要发的话':'Add to message','记下了，还没发给导演。想好了按右下角的发送。':'Noted — not sent to the director yet. Press send, bottom right, when you are ready.',
       '板子':'Board','对话':'Chat','找导演':'Choose chat','找会话':'Search chats','新会话':'New session',
@@ -46,6 +47,14 @@ window.__ModuleLoader__.load({
       '链接设置':'Link settings','设置密钥':'Set API key','保存密钥':'Save key','移除密钥':'Remove key','确认移除':'Confirm removal',
       '已保存，输入可更换':'Saved. Type to replace','输入密钥':'Enter key','此入口共用密钥和额度。':'Key and quota are shared here.',
       '开始分析':'Analyze','读取一次':'Read once','分析中…':'Analyzing…','加入待发':'Add to draft','交给导演':'Ask director',
+      '挑拍法':'Pick details','想借哪一段的拍法？':'Which parts do you like?',
+      '三版选片':'Compare takes','边看边挑，把喜欢的段落拼成一条':'Combine the parts you like from three takes',
+      '用过的参考':'Recent references','借用参考':'Reuse reference','只借取样和本机分析，不带原声。':'Use sampled frames and local analysis only, without audio.',
+      '还想补充什么？选填':'Anything to add? Optional','清空选择':'Clear picks','取消对照':'Remove comparison',
+      '节奏':'Pacing','构图':'Framing','光色':'Lighting','未带原声':'Original audio excluded','{n} 段':'{n} parts','第 {n} 段':'Part {n}',
+      '点选你想借的拍法，也可以直接写。':'Pick what to borrow or write a note.','选好导演后，回到「拆参考」继续。':'Choose a director, then return to Study a video.',
+      '借拍法 · {n} 段':'Study · {n} parts','从哪里开始？':'Where would you like to start?',
+      '挑出喜欢的片段，借它的拍法':'Choose moments from a reference','用自己的照片做一版短片和图文':'Make a short and a set of posts','先和导演聊聊':'Start with a conversation',
       '本机分析 · 免费':'Analyze on host · Free','拆参考试拍':'Study & adapt','选视频，再用自己的图片试拍':'Study a video, then use your own photos','导演生成未配置':'Director generation not set up',
       '换参考':'Change video','试拍':'Try a cut','分析依据':'Analysis details','拍法':'How to shoot','全部取样':'All samples',
       '固定左帧':'Pin left','取消固定':'Unpin','上一帧':'Previous frame','下一帧':'Next frame','用这两帧提问':'Ask about these frames',
@@ -61,15 +70,20 @@ window.__ModuleLoader__.load({
       '下载':'Download','定稿':'Approve cut','意见':'Feedback','加入对话':'Add to chat','不要这条':'Discard','选用':'Choose',
       '还没选片':'Select film','导演在做':'In production','前后对比':'Compare','成片不在了':'Video unavailable',
       '上一段':'Previous shots','下一段':'Next shots','看新版':'New cut','改主意':'Change choice','查看':'View',
-      '下一个':'Next','好了':'Done','信箱':'Inbox','收起':'Hide','试试':'Try it','不用':'Skip','现在':'Now',
+      '信箱':'Inbox','收起':'Hide','试试':'Try it','不用':'Skip','现在':'Now',
       '导演想这样':'Director’s take','换一种':'Choose again','撤回':'Take back','再试':'Try again',
       '用了':'Used','没采纳':'Not taken','导演':'Director','业余导演工作台':'The amateur director’s desk','跟导演说想拍什么':'Tell the director your idea','先这样做了':'Went ahead','没看过':'New','更早':'Earlier','有新的就亮出来':'Show new ones'
       ,'待发':'Pending'
       ,'没发出去 · 你写的都还在':'Not sent · what you wrote is still there','去发送':'Go to send','已发给导演':'Sent to the director'
+      ,'导演没接上，因为 DSH 还没登录模型':'No director yet: DSH is not signed in to a model','还没登录模型':'Not signed in','登录好了，再发一次':'Signed in. Send again','这一轮没做完':'Not finished','去登录':'Sign in'
+      ,'你的话还在右边，登录后再发':'Your words are on the right. Sign in, then send again'
+      ,'你的话还在右边。到 DSH「设置」的「模型」里填好密钥，再发一次':'Your words are on the right. Add a key under Models in DSH Settings, then send again'
+      ,'登录好了，到右边把那句话再发一次':'Signed in. Send your words again on the right'
+      ,'导演这一轮没做完，原因在右边':'The director did not finish. The reason is on the right','你的话没丢，也在右边':'Your words are there too'
       ,'这次小样已发或排着，不用再发':'This sample request was sent or queued. No need to send it again.','核对没成功，请稍后再发':'Could not verify delivery. Try again later.'
       ,'刚开始':'just started','已经 {n} 分钟':'{n} min so far','已经 {h} 小时 {n} 分钟':'{h} h {n} min so far','刚才：{say}':'Just now: {say}','第一版可能要等半小时左右':'A first cut can take half an hour or so','去对话里看导演在做什么':'See what the director is doing in the chat'
       ,'导演已经 {n} 分钟没有新动静，可以去对话里看看它在做什么':'Nothing new from the director for {n} min — you can look in the chat to see what it is doing'
-      ,'你有 {n} 条还没发给导演':'{n} not sent to the director yet','看看':'Show','新的一版好了 · 第 {n} 版':'A new cut is ready · cut {n}'
+      ,'你有 {n} 条还没发给导演':'{n} not sent to the director yet','{n} 条没发':'{n} not sent','看看':'Show','新的一版好了 · 第 {n} 版':'A new cut is ready · cut {n}'
       ,'导演回话了：没改成':'The director replied: not changed','导演回话了：有 {n} 条没改成':'The director replied: {n} not changed','导演有 {n} 件事等你回':'The director is waiting on you for {n}','说一句想拍什么，按发送':'Say what you want to film, then press send'
       ,'还没发给导演的':'Not sent yet','这些只是先记下了。按右边输入口的发送，导演才收到。':'These are only noted. The director gets them when you press send in the box on the right.','删掉这条':'Delete this','你写的一段话':'Something you wrote'
       ,'导演没改成':'Not changed','再说一句':'Say more','导演说：':'Director: ','好，知道了':'OK, noted'
@@ -81,7 +95,7 @@ window.__ModuleLoader__.load({
       ,'这条在别处改过了':'Changed elsewhere','用新的':'Use new','删掉':'Remove','这条在别处改过了，核对后再发':'Changed elsewhere. Check before sending.'
       ,'故事':'Story','看片':'Watch','留下':'Keep','全撤':'Undo all','加一拍':'Add a beat','停顿':'Beat','认定':'Picked','人物':'Person','东西':'Thing','地方':'Place','感觉':'Look'
       ,'改字':'Edit text'
-      ,'看图文':'View pages','下载图文':'Download pages','可编辑工程':'Editable project','上一页图文':'Previous page','下一页图文':'Next page','回到这镜改字':'Edit shared text in this shot','这页已锁定':'Page locked','图文没加载出来':'Could not load this page'
+      ,'看图文':'View pages','下载图文':'Download pages','图文':'Pages','可编辑工程':'Editable project','上一页图文':'Previous page','下一页图文':'Next page','回到这镜改字':'Edit shared text in this shot','这页已锁定':'Page locked','图文没加载出来':'Could not load this page'
       ,'有个好点子捂不住了？':'An idea you can’t hold in?','你想改哪里？':'What would you change?','这个镜头换个角度？':'This shot from another angle?','角度':'angle','这两镜换个顺序？':'Swap these two shots?','说一句，就开拍':'Say the word, and we roll'
       ,'跟导演说':'Talk to the director'
       ,'回正':'Reset','远一点':'Further','近一点':'Closer'
@@ -133,7 +147,7 @@ window.__ModuleLoader__.load({
       ,'圈、挑、拖，再按发送':'Circle, choose, drag, then send'
       ,'在右边的输入口里打字，按发送。':'Type it in the box on the right and press send.','要等一阵。做好了，片子出现在中间。':'It takes a while. When it is done the film appears in the middle.','这些只是先记下，按了发送导演才收到。':'These are only noted; the director gets them when you press send.'
       ,'这台电脑可以做片了':'This computer is ready to make films','稍后再说':'Later','：':': ','，导演做不出画面。':': the director cannot make pictures.'
-      ,'楼下新开的咖啡店，暖一点':'The new café downstairs, warm','这里再亮一点':'Brighter here'
+      ,'楼下新开的咖啡店，暖一点':'A new corner café, warm','这里再亮一点':'Brighter here'
       ,'还有东西没配好，导演可能做不出画面。':'Something is not set up; the director may not be able to make pictures.'
       ,'去配置':'Set up'
       ,'开第一部片':'Start your first film','开一部新片':'Start a new film','把提示再出一遍':'Show the hints again','好，提示会再出现':'Done: hints will show again'
@@ -144,27 +158,26 @@ window.__ModuleLoader__.load({
       ,'可以做片了':'Ready to make films','还差一步':'One step to go','还差 {n} 步':'{n} steps to go','还有东西没配好':'Something is not set up','导演可能做不出画面。':'The director may not be able to make pictures.'
       ,'在下面填一把密钥，导演才做得出画面。':'Add a key below so the director can make pictures.','装好之前查不了哪些能做；密钥可以先填。':'Until it is installed the list cannot be checked; you can still add keys.'
       ,'改用 {name}':'Use {name}','这台电脑用不了':'This computer is not supported','看原因':'See why','这台电脑的配置刚变过，已经重新查了一遍。':'This computer’s setup just changed; it has been checked again.','现在改不了，刷新页面后再试。':'This cannot be changed now. Reload the page and try again.','没改成，过一会儿再试。':'It did not change. Try again in a moment.'
-      ,'没填':'No key','能用':'Works','没通过':'Failed','正在测':'Testing','{a}没开通':'{a}: not enabled','视频':'Video','转文字':'Transcription','按用途分开填':'One key per use','全部能力和工具':'All abilities and tools'
+      ,'没填':'No key','能用':'Works','没通过':'Failed','正在测':'Testing','{a}没开通':'{a}: not enabled','视频':'Video','转文字':'Speech to text','按用途分开填':'One key per use','全部能力和工具':'All abilities and tools'
       ,'不是在这里填的，这里不能换、不能删。':'Not added here, so it cannot be replaced or removed here.'
-      ,'密钥原样存在这台电脑上，没有加密；存好后不再显示，也不会写进给导演的话。出图、出视频和「测一下」时会发给对应的服务商，生成可能产生费用。':'Keys are stored on this computer as they are, not encrypted. Once saved a key is never shown again and never written into what the director is told. Making pictures or video, and Test, send it to its service; generating may cost money.'
       ,'导演能做什么':'What the director can do','还缺 {n} 样，导演做不出画面。':'{n} missing: the director cannot make pictures.','模型服务':'Model services','这台电脑上的工具':'Tools on this computer'
       ,'有了':'Ready','部分':'Partly','还没有':'Missing','暂时不能用这项能力。':'Not available for now.','还查不了':'Cannot check yet','走 {p}':'via {p}','、':', '
       ,'密钥':'Key','把密钥粘贴到这里':'Paste the key here','保存':'Save','正在存':'Saving','已填':'Saved','换一把':'Replace','正在删':'Removing','不删':'Keep'
-      ,'删掉这把密钥？':'Remove this key?','这台机器上已经有了':'Already on this computer','管理员给的是出图、视频各一把时，在这里分开填':'If your administrator gave you one key for images and another for video, enter them here'
+      ,'删掉这把密钥？':'Remove this key?','这台机器上已经有了':'Already on this computer','拿到的是出图、视频各一把时，在这里分开填':'If you were given one key for images and another for video, enter them here'
       ,'出图专用密钥':'Image key','视频专用密钥':'Video key','被拒':'Access denied'
       ,'出图：通过。':'Image access confirmed.','出图：这把密钥没开通。':'Image access is not enabled for this key.','出图：密钥无效。':'Invalid image key.','出图：暂时无法确认。':'Could not verify image access.'
-      ,'这把 Mopass 密钥没有开通出图模型。请向管理员申请开通，或在「模型」里另填一把出图专用密钥。':'This Mopass key lacks image access. Ask your administrator to enable it or add an image key in Models.'
-      ,'这把 Mopass 密钥没有开通视频模型。请向管理员申请开通，或在「模型」里另填一把视频专用密钥。':'This Mopass key lacks video access. Ask your administrator to enable it or add a video key in Models.'
+      ,'这把 Mopass 密钥没有开通出图模型。请找给你密钥的人开通，或在「模型」里另填一把出图专用密钥。':'This Mopass key lacks image access. Ask whoever gave you the key to enable it, or add an image key in Models.'
+      ,'这把 Mopass 密钥没有开通视频模型。请找给你密钥的人开通，或在「模型」里另填一把视频专用密钥。':'This Mopass key lacks video access. Ask whoever gave you the key to enable it, or add a video key in Models.'
       ,'测一下':'Test','只问一下密钥能不能用，不生成，不花钱':'Only asks whether the key works: nothing is generated, nothing is charged'
       ,'正在问对方，可能要等半分钟':'Asking the service; this can take half a minute','不等了':'Stop waiting'
       ,'没查到这台电脑的情况。':'Could not check this computer.','再查一次':'Check again','正在检查这台电脑':'Checking this computer'
       ,'这不像一把密钥：要完整的一行，中间不能有换行。请重新粘贴。':'That does not look like a key: it must be one whole line with no line breaks. Paste it again.'
       ,'这一家还没有密钥，先填一把再测。':'No key for this service yet: add one, then test.','这台电脑还没装 uv，现在测不了。装法在下面「这台电脑上的工具」里。':'uv is not installed on this computer, so it cannot test now. See “Tools on this computer” below.'
       ,'这一项现在存不了，刷新页面后再试。':'This cannot be saved now. Reload the page and try again.','没找到这一家，刷新页面后再试。':'Service not found. Reload the page and try again.','没成功，过一会儿再试。':'It did not work. Try again in a moment.'
-      ,'去 {u} 申请密钥。':'Get a key at {u}.','请向公司管理员申请密钥。':'Ask your company admin for a key.'
-      ,'出图':'Pictures','没有它，导演做不出新画面':'Without it the director cannot make new pictures','改图':'Edit pictures','不能照着参考图改画面':'Cannot change a picture from a reference'
-      ,'让图片动起来':'Bring pictures to life','不能把选好的图拍成视频':'Cannot turn chosen pictures into video','指定开头和结尾':'Set first and last frame','不能指定视频从哪张图变到哪张图':'Cannot set which picture a video starts and ends on'
-      ,'按文字拍视频':'Video from text','要先准备图片才能拍视频':'Pictures are needed first to make video','配乐':'Music','需要自己提供音乐':'You provide the music','音效':'Sound effects','需要自己提供声音素材':'You provide the sounds'
+      ,'去 {u} 申请密钥。':'Get a key at {u}.','密钥找给你网关地址的人要。':'Ask whoever gave you the gateway address for a key.'
+      ,'出图':'Image generation','没有它，导演做不出新画面':'Without it the director cannot make new pictures','改图':'Image editing','不能照着参考图改画面':'Cannot change a picture from a reference'
+      ,'让图片动起来':'Image to video','不能把选好的图拍成视频':'Cannot turn chosen pictures into video','指定开头和结尾':'First and last frame','不能指定视频从哪张图变到哪张图':'Cannot set which picture a video starts and ends on'
+      ,'按文字拍视频':'Text to video','要先准备图片才能拍视频':'Pictures are needed first to make video','配乐':'Music','需要自己提供音乐':'You provide the music','音效':'Sound effects','需要自己提供声音素材':'You provide the sounds'
       ,'配音':'Voice-over','需要自己录旁白':'You record the narration','把语音转成文字':'Speech to text','不能自动听写对白':'Cannot transcribe dialogue'
       ,'中文字体':'Chinese fonts','Chrome（只在录界面时需要）':'Chrome (only for recording screens)','Blender（做三维画面时用）':'Blender (for 3D pictures)','Codex（也可以用来出图）':'Codex (can also make pictures)'
       ,'到 astral.sh/uv 安装 uv，再重开应用。':'Install uv from astral.sh/uv, then reopen the app.','到 ffmpeg.org 下载并安装完整版。':'Download and install the full build from ffmpeg.org.','请在系统字体册里安装中文字体。':'Install a Chinese font in the system font book.'
@@ -202,6 +215,8 @@ window.__ModuleLoader__.load({
       ,'没听到节拍词，请核对原话或换一段口播。':'Cue not found. Check the phrase or replace the recording.','听到多次节拍词，请选一段只说一次的原话。':'Cue repeated. Choose a phrase spoken only once.'
       ,'本地语音模型不可用，请检查安装后重试。':'Local speech model unavailable. Check the installation and retry.','制作没成功，请检查素材和改片机后重试。':'Could not finish. Check the files and editing machine, then retry.'
       ,'参考或版本已更新，请重新打开。':'Reference or version changed. Reopen to continue.','格式不支持或文件超过 24 MiB，请重新选择。':'Unsupported format or file over 24 MiB. Choose another file.'
+      ,'这次参考已发或排着，不用再发':'This reference was sent or queued. No need to send it again.','参考已更新，请重新加入':'The reference has changed. Add it again.','会话已变更，请重新加入':'The chat has changed. Add it again.'
+      ,'拼法和导演的一样了，已从要发的话里拿掉':'Same as the director’s cut now, so it was taken out of your message','在第 {n} 版时出的':'Made for cut {n}','已发，等导演出小样':'Sent. Waiting for the director’s samples','改成：':'Change to: '
     }
     const zh = {...Object.fromEntries(Object.keys(en).map(k=>[k,k])),panel:'Clapperboard'}
     const url = (path, params) => new URL('api/clapperboard.' + path + (params ? '?' + new URLSearchParams(params) : ''), document.baseURI).href
@@ -220,9 +235,6 @@ window.__ModuleLoader__.load({
     const span = (className,...children) => h('span',{className},...children)
     const cut = text => h('span',{className:'cut',title:text},text)
     const btn = (label,onClick,className='',props={}) => h('button',{type:'button',className,onClick,...props},label)
-    const badge = n => n > 0 && span('cb-count',n)
-    // On a cover: the lamp and how many things wait in it (magenta when one of them needs his nod).
-    const lampBadge = (n,nod) => n > 0 && span('cb-count'+(nod?' nod':''),h(LampIcon,{lit:true}),h('b',null,n))
     // The option the director leans to: an index into the options now, a label in older cuts.
     const leans = (q,label,i) => typeof q?.suggest==='number' ? i===q.suggest : label!=null && label===q?.suggest
     const leaning = q => {const s=q?.suggest,o=typeof s==='number'?q.options?.[s]:s;return o==null?null:o.label??o}
@@ -286,7 +298,7 @@ window.__ModuleLoader__.load({
       mute:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
       chat:'M4 4h16v13H9l-5 4zM8 9h8m-8 4h5',swap:'M3 12l4-4m-4 4 4 4m14-4-4-4m4 4-4 4',
       star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
-      archive:'M3 4h18v5H3zM5 9v11h14V9m-10 4h6',
+      archive:'M3 4h18v5H3zM5 9v11h14V9m-10 4h6',picture:'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5M15.5 9h.01',
       download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'
     }
     function icon(id) {
@@ -326,6 +338,15 @@ window.__ModuleLoader__.load({
       }
       return s
     }
+    // The notice names the reason when the Host gave one he can act on. Anything else stays the short 「没成功」.
+    function noticeSay(err){
+      return ({
+        no_session:'这部片还没有导演，先选一个或新建一个',
+        no_session_api:'DSH 还没准备好，等几秒再试',
+        no_workspace_api:'DSH 还没准备好，等几秒再试',
+        composer:'没能放进导演的输入框，再试一次'
+      })[err?.code]||'没成功'
+    }
     function Notice({err,onClose,retry}){
       const [,paint]=React.useReducer(n=>n+1,0)
       const clock=useRef(null)
@@ -350,6 +371,6 @@ window.__ModuleLoader__.load({
       if(!s.shown)return null
       return h('div',{key:s.gen,className:'cb-notice'+(s.gen>1&&!retry?' cb-notice-again':'')+(retry?' cb-notice-wait':''),role:'alert',
           onPointerEnter:hold(true),onPointerLeave:hold(false),onFocus:hold(true),onBlur:hold(false)},
-        span('cb-notice-text',t('没成功')),
+        span('cb-notice-text',t(noticeSay(err))),
         retry?btn(t('重试'),retry,'cb-notice-act'):btn(icon('close'),onClose,'cb-notice-x',{title:t('关闭'),'aria-label':t('关闭')}))
     }

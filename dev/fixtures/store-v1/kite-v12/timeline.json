@@ -1,0 +1,123 @@
+{
+ "fps": 24.0,
+ "size": [
+  1920,
+  1080
+ ],
+ "frames": 960,
+ "duration": 40.0,
+ "output": "out/v12.mp4",
+ "cut": "cuts/cut_v12.json",
+ "print": {
+  "grade": true,
+  "soften": 0.4,
+  "grain": 0.03,
+  "grain_seed": 7
+ },
+ "shots": [
+  {
+   "id": "a1",
+   "kind": "gen-video",
+   "cam": "gen",
+   "form": null,
+   "motion": "model",
+   "src": "../gen/a1.mp4",
+   "start": 0,
+   "end": 96,
+   "frames": 96,
+   "start_s": 0.0,
+   "end_s": 4.0
+  },
+  {
+   "id": "a2",
+   "kind": "gen-video",
+   "cam": null,
+   "form": null,
+   "motion": "model",
+   "src": "../gen/a2.mp4",
+   "start": 96,
+   "end": 216,
+   "frames": 120,
+   "start_s": 4.0,
+   "end_s": 9.0
+  },
+  {
+   "id": "b1",
+   "kind": "live",
+   "cam": null,
+   "form": null,
+   "motion": "info",
+   "src": "../plates/b1",
+   "start": 216,
+   "end": 288,
+   "frames": 72,
+   "start_s": 9.0,
+   "end_s": 12.0
+  },
+  {
+   "id": "b2",
+   "kind": "gen-video",
+   "cam": null,
+   "form": null,
+   "motion": "model",
+   "src": "../gen/b2.mp4",
+   "start": 288,
+   "end": 432,
+   "frames": 144,
+   "start_s": 12.0,
+   "end_s": 18.0
+  },
+  {
+   "id": "c1",
+   "kind": "gen-video",
+   "cam": null,
+   "form": null,
+   "motion": "info",
+   "src": "../gen/c1.mp4",
+   "start": 432,
+   "end": 528,
+   "frames": 96,
+   "start_s": 18.0,
+   "end_s": 22.0
+  },
+  {
+   "id": "c2",
+   "kind": "gen-video",
+   "cam": "gen",
+   "form": null,
+   "motion": "model",
+   "src": "../gen/c2.mp4",
+   "start": 528,
+   "end": 696,
+   "frames": 168,
+   "start_s": 22.0,
+   "end_s": 29.0
+  },
+  {
+   "id": "d1",
+   "kind": "gen-video",
+   "cam": null,
+   "form": null,
+   "motion": "model",
+   "src": "../gen/d1.mp4",
+   "start": 696,
+   "end": 816,
+   "frames": 120,
+   "start_s": 29.0,
+   "end_s": 34.0
+  },
+  {
+   "id": "end",
+   "kind": "gen-video",
+   "cam": "gen",
+   "form": null,
+   "motion": "info",
+   "src": "../gen/end.mp4",
+   "start": 816,
+   "end": 960,
+   "frames": 144,
+   "start_s": 34.0,
+   "end_s": 40.0
+  }
+ ]
+}

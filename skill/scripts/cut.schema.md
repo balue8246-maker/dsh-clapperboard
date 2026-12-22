@@ -9,7 +9,8 @@
 |---|---|---|---|
 | `fps` | 数 | 24 | 成片帧率。所有来源按时间取最近帧规整到这个 CFR（变帧率源也对） |
 | `size` | `[宽, 高]` | `[1920,1080]` | 成片尺寸；两个正整数，且偶数（`validate` 查） |
-| `kind` | `promo`\|`ui` | promo | 片子种类，**`check.py` 读**（`assemble.py` 不读）：`promo` 快剪宣传片（原节奏门）；`ui` 界面产品片，另一套门，见 `../references/ui-film.md`。和每镜的 `kind`（来源类别）不是一回事 |
+| `kind` | `promo`\|`ui`\|`story` | promo | 片子种类，**`check.py` 读**（`assemble.py` 不读）：`promo` 快剪宣传片（原节奏门）；`ui` 界面产品片，另一套门，见 `../references/ui-film.md`；`story` 讲故事的片子（信、故事、访谈、音乐片、长镜头），不判刀长和单镜上限，画面有没有在动、闪切、孤立帧、响度照判。和每镜的 `kind`（来源类别）不是一回事 |
+| `black` | 对象 | 无 | 开头结尾有意留黑，**`check.py` 读**（`assemble.py` 不读）：`{"head": {"frames": 48, "sound": true}, "tail": {"frames": 36, "sound": false}}`，只写需要的那一头。`frames` 是黑几帧，超过才 FAIL；`sound` 是黑场里有没有声音，和量到的不一样也 FAIL。不写的那头上限照旧 12 帧 |
 | `print` | 对象 | 见下 | 统一底片，整片一套 |
 | `lens` | 对象 | 关 | 全片镜头效果，叠完 layer、过底片之前加（`assemble.py` 读）：`vignette` 0..1，默认 0，亮度 ×(1−v·r^2.4)（r：中心 0 → 角 1，角上 ×(1−v)）；`ca` ≥0，默认 0，横向色差——R 向外、B 向内绕中心缩放，中心 0、角上各错开约 ca 像素。不合法 `validate` 报错 |
 | `shots` | 列表 | 必填 | 非空；按顺序硬切（单帧切，没有转场） |
@@ -60,7 +61,7 @@ shot 级 `out`、`reverse`：合成代码没有任何地方读（`validate`、`_
   - 旧 cut 路（`assemble.py cut.json`）：顶层 `fps`、`size`、`frames`、`duration`、`output`、`cut`（这份剪辑表的绝对路径）、`print`（原样抄的 `print` 对象）、`shots`；每镜 `id`、`kind`、`form`、`motion`、`src`、`start`、`end`、`frames`、`start_s`、`end_s`、`caption`（`end` 不含；`id` 不写就是 `null`）。
   - record 路（`assemble.py <项目目录|record.json>`，`record.py:timeline_data` 生成）：顶层 `fps`、`size`、`frames`、`duration`、`print`、`shots`；每镜同上，但**没有 `output`、没有 `cut`**；`caption` 来自 `shots.<id>.caption`。两条路的 timeline 都没有 `texts`。
 - 交片：`deliver.py --cut` 才把这份剪辑表交给板子（板子读每镜 `texts` 和 `note`）。旧 cut 路 timeline 带 `cut`，不写 `--cut` 时 deliver 顺着它找；record 路 timeline 没有 `cut`，要带字就得显式 `--cut cuts/cut_vNN.json`（`--cut` 还要求 cut 镜头号与 timeline 对得上，cut 里要写 `id`）。
-- `check.py`：用 `--cut` 或 timeline 的 `cut` 字段回读剪辑表，读顶层 `kind`/`fps` 和各镜 `ui`、`id`、`in`、`frames`、`speed`、`src`、`seq_fps`、`layers`（layer 的 `src`/`in`/`speed`/`seq_fps`），核对源在不在、帧数够不够、和 timeline 是否同一版。record 路 timeline 没有 `cut`，要显式 `check.py --cut` 才读得到 `kind=ui`、每镜 `ui` 和源核对（不传就按 `promo`）。剪辑表搬走或改名后用 `--cut` 指给它。
+- `check.py`：用 `--cut` 或 timeline 的 `cut` 字段回读剪辑表，读顶层 `kind`/`black`/`fps` 和各镜 `ui`、`id`、`in`、`frames`、`speed`、`src`、`seq_fps`、`layers`（layer 的 `src`/`in`/`speed`/`seq_fps`），核对源在不在、帧数够不够、和 timeline 是否同一版。record 路 timeline 没有 `cut`，要显式 `check.py --cut` 才读得到 `kind=ui`、每镜 `ui` 和源核对（不传就按 `promo`，`story` 和 `black` 也读不到）。剪辑表搬走或改名后用 `--cut` 指给它。
 - `--sheet`：每镜中间帧（第 `frames//2` 帧）接触表。
 
 ## 底片缓存与发布前复核（旧 cut 路）

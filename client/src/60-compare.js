@@ -1,6 +1,6 @@
     // Before and after, one shot at a time: each side plays only its own take of the shot under the playhead. The shorter
     // take rests on its last frame, a little dimmed; while playing, this cut waits there until the old take is done.
-    function Compare({film,base,video,playing,shots,v,hold,stop}){
+    function Compare({film,base,video,playing,shots,v,hold,stop,close}){
       const old=useRef(),[split,move]=useState(50),[error,fail]=useState(false),[rest,setRest]=useState('')
       const {data}=useLoad('shots',{film,version:base.label})
       useEffect(()=>()=>{if(hold.current){hold.current=false;video.current?.play().catch(()=>{})}},[])
@@ -79,9 +79,18 @@
       const veil=(side,clip)=>h('i',{className:'cb-veil'+(rest===side?' on':''),style:{clipPath:clip},'aria-hidden':true})
       return group(h('video',{ref:old,src:media(film,base.label),muted:true,playsInline:true,className:'cb-before',
         onError:()=>fail(true),style:{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}),
+        close&&btn(icon('close'),close,'cb-tool cb-compare-x',{title:t('关闭'),'aria-label':t('关闭')}),
         error?div('cb-error',t('成片不在了')):group(
           veil('b','inset(0 '+(100-split)+'% 0 0)'),veil('a','inset(0 0 0 '+split+'%)'),
           span('cb-side',t('上一版')),span('cb-side after',t('这一版')),
           h('div',{className:'cb-divider',style:{left:split+'%'}},icon('swap')),
           h('input',{className:'cb-split',type:'range',min:0,max:100,step:.1,'aria-label':t('前后对比'),value:split,onChange:e=>move(+e.target.value)})))
     }
+    STYLES.push(`
+@scope (.cb-page) to (.cb-chat > *){
+ .cb-view .cb-compare-x{position:absolute;z-index:3;right:8px;top:8px;border-radius:50%;background:rgba(10,10,12,.72);color:var(--ink)}
+ .cb-view .cb-compare-x:hover{background:var(--raise-2)}
+ .cb-view .cb-frame:has(.cb-compare-x) .cb-side{top:19px}
+ .cb-view .cb-frame:has(.cb-compare-x) .cb-side.after{right:60px}
+}
+`)

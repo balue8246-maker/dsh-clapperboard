@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
-const version = '0.4.3', archive = `dsh-clapperboard-${version}.tgz`
+const version = '0.5.0-pre.3', archive = `dsh-clapperboard-${version}.tgz`
 
 function fixture(t) {
   const parent = realpathSync(tmpdir()), root = mkdtempSync(join(parent, 'cb-upgrade043-'))
@@ -23,11 +23,14 @@ function fixture(t) {
   return {root, put}
 }
 
-test('0.4.3 packages cuecut sources without local Python environments or ASR weights', t => {
+test('private preview packages try modules, three sample clips and cuecut sources without Python environments or ASR weights', t => {
   const {root, put} = fixture(t)
   assert.equal(JSON.parse(source('package.json')).version, version)
   for (const file of ['package.json','README.md','LICENSE','NOTICE','docs/INSTALL.md',
     'dev/handoff/package.py','dev/handoff/setup.mjs','dev/handoff/README.md']) put(file, source(file))
+  const preview = ['host/try.js','host/try-assets.js','host/try-recipes.js','host/try-render.js','host/try-clean.js']
+  const samples = ['a','b','c'].map(id => `samples/try/${id}.mp4`)
+  for (const file of [...preview, ...samples, 'samples/try/notes.txt', 'samples/try/extra.mp4']) put(file, file)
   const scripts = ['asr.py', ...['align.mjs','art.py','build.mjs','plan.mjs','render.mjs','run.mjs'].map(f => 'cuecut/'+f)]
   for (const file of [...scripts, 'cuecut/.venv/lib/site.py','cuecut/.uv-cache/a.py','models/whisper-large-v3-turbo/config.json',
     'cuecut/weights.npz','cuecut/weights.safetensors','cuecut/__pycache__/art.pyc']) put('skill/scripts/'+file, '# fixture')
@@ -35,6 +38,8 @@ test('0.4.3 packages cuecut sources without local Python environments or ASR wei
   mkdirSync(join(root,'dist'))
   run('npm',['pack','--offline','--ignore-scripts','--silent','--pack-destination','dist'])
   const files = run('tar',['-tzf','dist/'+archive]).trim().split('\n')
+  assert.deepEqual(files.filter(f=>f.startsWith('package/samples/')).sort(), samples.map(f=>'package/'+f).sort())
+  for (const file of preview) assert.ok(files.includes('package/'+file), file)
   assert.deepEqual(files.filter(f=>f.startsWith('package/skill/scripts/')).sort(), scripts.map(f=>'package/skill/scripts/'+f).sort())
   run('python3',['dev/handoff/package.py'])
   const zip = `dist/Clapperboard-${version}-DSH.zip`
@@ -63,7 +68,7 @@ test('only known upgrades and fresh installs can stage, with separate approval',
   assert.equal(dirname(target),join(root,'.clapperboard-packages'))
   assert.equal(readFileSync(target,'utf8'),payload)
   const installed = v => put('profile/node_modules/dsh-clapperboard/package.json', JSON.stringify({name:'dsh-clapperboard',version:v}))
-  for (const v of ['0.4.2','0.4.0-beta.2','0.4.0-beta.3','0.4.0-beta.3.1']) {
+  for (const v of ['0.4.3','0.4.2','0.4.0-beta.2','0.4.0-beta.3','0.4.0-beta.3.1']) {
     installed(v)
     assert.equal(setup('plan').action,'ask-to-upgrade',v)
     assert.equal(setup('stage'),null)

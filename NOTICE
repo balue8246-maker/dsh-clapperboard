@@ -214,7 +214,26 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
-5. Separately obtained software and models
+5. Sample clips
+---------------
+
+samples/try/a.mp4, b.mp4 and c.mp4 ("Paper Plane", 12 seconds each) were made
+for Clapperboard. They contain AI-generated pictures.
+
+Picture: two text-to-video generations by ByteDance Seedance 2.0, from story
+and camera text written for this film. No reference image, video or audio was
+submitted, and the model's own sound was turned off. Clips a and c use the
+first generation; clip b uses both. Cropping, cutting and the paper look of
+clip c were done by the scripts in dev/preview05 of the source repository.
+The cut points of clip a and the palette of clip c follow measurements of two
+reference films, "The Rig" and "120% Listening". No picture or sound from
+either film is included.
+
+Sound: one original score, the same in all three clips, synthesized from
+oscillators and noise by dev/preview05/sound.py. No recording, sample library
+or music model was used.
+
+6. Separately obtained software and models
 -----------------------------------------
 
 Popost 4.6.31 — Copyright © 2026 CLIPCAT AI LTD
@@ -233,6 +252,15 @@ gain requires written permission from CLIPCAT AI LTD. See the linked license
 for the full terms, including the distinction between software and outputs.
 Components such as GSAP and fonts supplied through Popost retain their own
 licenses; consult its THIRD_PARTY_NOTICES before redistributing project files.
+
+GSAP 3.15.1 — Copyright (c) Webflow
+https://gsap.com/community/standard-license/
+
+Popost installs GSAP from npm and can copy its unchanged files into a series
+project. It is not included in the Clapperboard package. GSAP is free to use,
+including in commercial projects, but its Standard License is not an open
+source license. It does not permit use in no-code animation tools that help
+create a competitor to Webflow's visual animation builder. Keep its notices.
 
 Depth Anything V2 Small — Apache License 2.0
 https://huggingface.co/depth-anything/Depth-Anything-V2-Small

@@ -36,7 +36,7 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
 - `input.mjs`：点一下按钮「留下」、点输入框、逐字输入「这盏灯再暗一点」、回车（页面要有 `#bSend`、`#noteIn` 这些选择器，照你的页面改）。
 - `circle.mjs`：把光标移到画布上，画一个闭合的圈，再把光标移开。
 
-两份范例都是 24fps × 3 秒 = 72 帧（和成片同帧率，接进成片时 `frames` 照抄 `rec.json.frames`）。
+两份范例都是 24fps × 3 秒 = 72 帧。
 录 Clapperboard 自己的看片页，用 `templates/uirec/clapperboard/` 里的模板，见「录 Clapperboard 自己」。
 
 完整字段的例子（JSON 版；`.mjs` 版见上面两个范例）：
@@ -175,7 +175,7 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
 
 ## 确定性：页面时间由录制器推进
 
-同一脚本在同一台机器同一 Chrome 上录两遍，逐帧 PNG 的 sha256 相同（验收里 72 帧全同；只对默认的 `video:"clock"`、`gl:"none"` 比）。
+同一脚本在同一台机器同一 Chrome 上录两遍，逐帧 PNG 的 sha256 相同（实测 72 帧全同；只对默认的 `video:"clock"`、`gl:"none"` 比）。
 录制器在页面脚本执行前注入虚拟时钟：
 
 - `requestAnimationFrame` 的队列由录制器每帧按虚拟时间戳执行；`setTimeout` / `setInterval` 在推进每一步时按到期时间触发；
@@ -198,13 +198,12 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
   `rec.json.video_wait_timeouts`），同机重录一般一样，但解码帧不保证逐字节相同。办法：
   1. 最稳：把视频先解成图片序列，在页面里用 `<img>`/canvas 按虚拟时钟切帧（自己写一个 `setTimeout`/rAF 驱动的帧号）。
   2. 把视频换成静帧/封面，运动交给页面 CSS/JS 动画（虚拟时钟能逐帧确定）。
-  3. 一定要真 `<video>` 就接受它不保证逐帧哈希相同，只当素材用，别在验收里比它的帧哈希。
+  3. 一定要真 `<video>` 就只当素材用，别比它的帧哈希。
 - **真实网络内容 / 实时数据**：页面 `fetch` 的结果、广告、在线字体、实时时间服务等随真实时间变，虚拟时钟管不到。
   把页面和素材（图片、字体、数据）落到本地 `file://`，或提供固定数据桩；`http://` 页至少要保证请求结果固定。
 - **WebGL / WebGPU / GPU 合成、跨机器**：GPU 路径和不同 Skia/系统版本可能差抗锯齿色阶或渲染结果；默认 `gl:"none"`
   用 `--disable-gpu` 等无头标志走软件路径，同机同 Chrome 上哈希相同，但不承诺跨机器逐字节相同。
-  `gl:"swiftshader"`（软件 WebGL）同机一般可复现但不保证；`gl:"gpu"` 跟显卡和驱动走，逐帧哈希不保证相同。
-  页面要 WebGL 才改 `gl`，验收里别比这种镜头的帧哈希。
+  `gl:"swiftshader"`（软件 WebGL）同机一般可复现，`gl:"gpu"` 跟显卡和驱动走，都不保证逐帧相同；页面要 WebGL 才改 `gl`。
   要跨机器一致，把复杂 3D/滤镜先在目标环境渲染成图片再进页面，并用相同的 Chrome 版本与字体。
 - **真实事件 / 多线程**：Worker/ServiceWorker 里的定时器、摄像头/麦克风、传感器、`IntersectionObserver` 等
   没有走这套虚拟时钟，或依赖异步调度；把这些逻辑换到主线程的 rAF/定时器/显式状态机，或用固定数据。
@@ -216,7 +215,7 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
 - **拖动一步太大 / 事件被合并**：`drag` / `circle` 按 ≤6px 采样成小步；按下后每帧先用页面里的
   `PointerEvent('pointermove')` 把该帧的中间采样点补发给按下（或 `setPointerCapture`）的目标，
   再发一次真实 `Input.dispatchMouseEvent mouseMoved`；**按下和抬起始终是真实 CDP 鼠标事件**。
-  所以页面用 `pointermove` / `pointerdown` / `pointerup` 都能收到连续点，300px 拖动页面能收到几十次（验收要求 ≥20）。
+  所以页面用 `pointermove` / `pointerdown` / `pointerup` 都能收到连续点，300px 拖动页面能收到几十次。
 - **`setPointerCapture` 在 CDP 下不生效**：脚本拦截 `Element.prototype.setPointerCapture` /
   `releasePointerCapture` 记下捕获目标；补发的 `PointerEvent` 直接派发给捕获目标（没有捕获就派给 pointerdown 目标），
   事件冒泡照常到 window/document。画的线跨出画布也不丢。
@@ -225,8 +224,6 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
   平时移动仍是真鼠标事件。
 - **光标截不到**：页面注入 `__uirec_cursor` 的 SVG 光标，默认开（`cursor: true`），固定在视口层、不接收事件、位置跟着每帧光标更新；
   `cursor: false` 不创建。
-- **原生 caret 闪烁**：由真实时间驱动，已藏掉（见上）。
-- **合成器慢半帧**：每帧截两次丢第一张（见上）。
 - **页面在加载期间就播掉初始动画**：加载时用真实计时器把新出现的动画/过渡持续钉在虚拟 t=0，开录前才停掉这个真实计时器，改由每帧虚拟时钟同步。
 
 ## 接进成片：`assemble.py`
@@ -243,8 +240,6 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
   ] }
 ```
 
-**帧率统一 24fps**：模板和范例都是 24fps，别自己改帧率再照抄帧数去合。录 24fps、成片 24fps 时 `frames` 照抄 `rec.json.frames`，不写 `seq_fps`。
-
 **万一录的帧率和成片不同**：`seq_fps` 写录的帧率。`frames` 写的是**成片**帧数，等于录的秒数 × 成片 fps
 （`rec.json.duration × 24`），不是 `rec.json.frames`；照抄 `rec.json.frames` 会报「取帧越界」——序列按时间重采样成 24fps 后帧数变了。
 
@@ -258,7 +253,7 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
   mkdir -p plates/screen/circle && for p in frames/circle/[0-9]*.png; do cp "$p" "plates/screen/circle/f$(basename "$p")"; done
   ```
 
-  贴屏是每个成片帧往前取 `ui_speed` 张界面帧：录成 24fps 时 `ui_speed` 写 1（模板和范例都录 24fps；用了别的帧率才要按 `seq_fps/24` 换算，不建议）。
+  贴屏是每个成片帧往前取 `ui_speed` 张界面帧：录 24fps 时 `ui_speed` 写 1，别的帧率按 `seq_fps/24` 换算。
 
 ## 录 Clapperboard 自己
 
@@ -272,7 +267,7 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
 |---|---|---|
 | `open` | 从空片 `CB_DEMO_EMPTY` 切到有成片的目标片 | 84 |
 | `circle` | 在首镜下方圈出补光区域并写意见 | 120 |
-| `pick` | 最新版第 4 格挂至少两张画风小样；`CB_PICK=声音` 用第 5 格的声音小样 | 156 |
+| `pick` | 这部片已经接好导演（没接就没有输入口，等不到那一条）；最新版第 4 格挂至少两张画风小样；`CB_PICK=声音` 用第 5 格的声音小样 | 156 |
 | `cut_reorder` / `cut_trim` | 建议六格等长；长按 0.46 秒拎起首格再拖动，后者再收短第 5 格 | 62 / 74 |
 | `recam` | 第 5 格选轮廓简单的主体，需 WebGL 和深度模型，首次可能下载权重 | 132 |
 | `retext` | 第 2 格有可编辑字幕，示例替换末尾九个字符 | 132 |
@@ -289,8 +284,8 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
   1. 点掉「预览版说明」；
   2. 宿主侧栏点 Clapperboard，再收起宿主侧栏；
   3. 在片子栏点 `film`，然后按 `rail` 开或关片子栏；
-  4. `chat:false` 收起导演栏（默认开着），再跑 `extra`；
-  5. **开录前收干净**（`tidy`）：等一进片就自己弹出来的「设定」面板（种子测试图）和灯的气泡，点它们的 ×（按 `data-act` 找：`close` / `put-away`），等它们消失——默认两样都收，**第 0 帧干净**。想演它们：`cards:true`（设定面板）/ `bubble:true`（灯气泡）；`preclean:false` 跳过（只给 `open` 用，见下）；
+  4. `chat:false` 收起导演栏（默认开着），再跑 `extra`。有东西进输入口时导演栏会自己打开，版面跟着跳，这类镜开着录；
+  5. **开录前收干净**（`tidy`）：等一进片就自己弹出来的「设定」面板和灯的气泡，点它们的 ×（按 `data-act` 找：`close` / `put-away`），等它们消失——默认两样都收，**第 0 帧干净**。想演它们：`cards:true`（设定面板）/ `bubble:true`（灯气泡）；`preclean:false` 跳过（只给 `open` 用，见下）；
   6. 等画面定好（空片不等）；
   7. 光标停到 `park`（只在画面里挪画出来的光标，不发悬停）。
 
@@ -302,7 +297,7 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
 
 写新模板时注意：
 
-- 开录前收干净是 `enter` 默认做的（`tidy`），新模板只要用 `enter()` 就有干净的第 0 帧；想演灯或设定面板就传 `bubble:true` / `cards:true`（气泡被 `收起` 两次或 `quietLamp` 调静音后不会再自己弹，要演就得用没收过的数据）。
+- 灯的气泡被收起两次，或用 `quietLamp` 调静音后，不会再自己弹；要演它就换没收过的数据。
 - 等后台的事用 `waitFor`，比如回包、算深度、导演交东西。等的那段不进画面。
 - `waitFor` 等来的那一帧，页面可能正停在半截动画里（比如墙重新挂上时的淡入），下一帧就播完了，录出来是一帧闪，`check.py` 会报「孤立帧」。
   在同一个 `at` 上紧跟一条 `settle(at)`（`_cb.mjs`），等有限时长的动画播完再截这一帧。
@@ -310,18 +305,18 @@ UIREC_URL="file:///abs/path/to/your-page.html" node skill/scripts/uirec.mjs skil
   开录时光标停在画面里（`enter` 默认 `park:[760,400]`）；要去胶片，先用 `hover:false` 挪到那格上方，再从上方点进去。
 - 点中一镜后，有小样墙的那一镜，墙会自己打开；这时再按「画风」反而会把墙关上。墙上点一张只是看看（盖在画面上，不进输入口），要再点 `[data-act="wall-use"]`（用这个样子）才记下。没有小样的那一种，按下去只出一句「这个镜头还没有…小样」和按钮 `[data-act="wall-ask"]`（让导演出小样），点了才往输入口放一条。
 - 换角度用 `gl:"swiftshader"`，用 `waitFor` 等待白模。新版本要重新挂小样，录制前核对。
+- 导演栏空着时，里面的字标一直在轮播，每遍录到的相位不同。要逐帧一致，就别把导演栏取进画面。
 
 ## 和检查门的关系
 
 - **`motion.py` 的错位重剪**：同一条录像里如果硬换取景（推近一点、挪一点再硬切），会被判错位重剪 FAIL。
   要换景/换机位就**分两镜各录一遍**，或者让取景连续推拉（不要硬切）。
-- **`check.py` 的「不动」**：现有 64 宽模糊灰度差口径对界面镜头偏严——只有一行字逐字出现、只有光标或一条线在动也会算静帧，
-  容易逼导演加无意义推拉；口径和界面产品片的说明见 `references/ui-film.md`。录之前先看那一份。
-  不要为了过旧口径在 `uirec` 里造假运动；`rec.json.motion.ranges` 给的是像素真变化的帧区间，可用于剪接和说明。
+- **`check.py` 的「不动」**：界面镜要写 `"ui": true`，才按局部变化量；漏写的话，逐字出现、光标移动都会算静帧。
+  口径见 `ui-film.md`，录之前先看。不要为了过检查造假运动；`rec.json.motion.ranges` 给的是像素真变化的帧区间，可用于剪接和说明。
 
 ## 局限
 
 - 单页视口录制；不支持系统级录屏、多标签、原生弹窗/权限框、浏览器地址栏；`<select>` 下拉等原生控件截图可能不在 surface 里。
 - 页面自己开的 `alert`/`confirm` 会卡住页面（CDP 没自动处理），不要录这种交互。
 - 真视频解码、WebGL、实时网络不保证逐帧相同（见上）。
-- 录制耗时取决于分辨率、页面复杂度和渲染环境。
+- 逐帧截图比实时慢得多：1920×1080、24fps 实测普通一镜约 1 分钟，换角度（软件 WebGL）要两三分钟，别当成卡死。

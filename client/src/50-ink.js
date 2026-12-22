@@ -1,10 +1,13 @@
     function capture(video,v,frame,lines,comment) {
       // A playing mark can be left just as playback starts. Its picture is optional, never attach the old one.
       if(video.seeking||video.readyState<2)return {}
-      const [w,height]=v.size||[video.videoWidth,video.videoHeight],canvas=document.createElement('canvas')
+      const [w,height]=v.size||[1920,1080],canvas=document.createElement('canvas')
       canvas.width=w;canvas.height=height
       const ctx=canvas.getContext('2d')
-      ctx.drawImage(video,0,0,w,height)
+      // As he saw it: a film of another shape than its version says stands between black bars, and he circled over that.
+      const k=Math.min(w/video.videoWidth,height/video.videoHeight),fit=(n,full)=>Math.abs(n*k-full)<2?full:n*k
+      const vw=fit(video.videoWidth,w),vh=fit(video.videoHeight,height)
+      ctx.drawImage(video,(w-vw)/2,(height-vh)/2,vw,vh)
       ctx.lineWidth=INK_W;ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=INK
       const strokes=lines.map(line=>line.map(pt=>pt.map(Math.round)))
       strokes.forEach(line=>ctx.stroke(new Path2D(pathOf(line))))

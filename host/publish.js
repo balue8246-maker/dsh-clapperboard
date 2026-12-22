@@ -189,6 +189,25 @@ function normalizeTimeline(timelineRaw, cutNotes, cutTexts = {}) {
   return { fps, frames, size, shots }
 }
 
+// Which kind of film this is, the black it meant to have at its ends, and which shots are interface: check.py picks its
+// numbers by these. They are written in the cut sheet, or in the timeline a board recut was spliced into (it has no cut
+// sheet), and the stored shot table keeps them as written, whatever the kind, because the next recut starts from it.
+function filmKind(cut, timeline) {
+  const first = (key, ok) => [cut?.[key], timeline?.[key]].find(ok)
+  const kind = first('kind', (value) => typeof value === 'string' && /^[\w-]{1,40}$/.test(value))
+  const black = first('black', (value) => value && typeof value === 'object')
+  const rows = new Map([timeline, cut].flatMap((doc) => (Array.isArray(doc?.shots) ? doc.shots : []))
+    .filter((shot) => shot?.id).map((shot) => [String(shot.id), shot.ui === true]))
+  return {
+    film: { ...(kind && { kind }), ...(black && { black }) },
+    shot: (row) => (kind && rows.has(String(row.id)) ? withUi(row, rows.get(String(row.id))) : row),
+  }
+}
+
+function withUi({ ui, ...row }, on) {
+  return on ? { ...row, ui: true } : row
+}
+
 function normalizeItemList(raw, field) {
   if (raw === undefined || raw === null) return { items: [] }
   if (!Array.isArray(raw)) return { error: `${field} 要是数组，改好交片文件再交。` }
@@ -652,7 +671,7 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     const conflict = labelConflict(versions, label)
     if (conflict) return conflict
     if (local && (film.state === 'archived' || (versions.at(-1)?.label ?? null) !== local.head ||
-        versions.some(v => v.label === label) || (!delivery.series && !local.voicePlan) || delivery.answers?.length ||
+        versions.some(v => v.label === label) || (!delivery.series && !local.voicePlan && !local.tryCut) || delivery.answers?.length ||
         (local.baseKey && versions.find(v => v.label === delivery.base)?.series?.key !== local.baseKey))) {
       return fail('stale', '片子已有变化，请看最新一版再做。')
     }
@@ -699,11 +718,13 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     }
     const cutNotes = {}
     const cutTexts = {}
+    let cutRaw = null
     let burnedProgress = delivery.burnedProgress === true
     if (typeof delivery.cut === 'string' && delivery.cut) {
       try {
         const cut = JSON.parse(await readFile(delivery.cut, 'utf8'))
         if (cut.kind === 'ui') burnedProgress = true
+        cutRaw = cut
         for (const shot of cut.shots || []) {
           if (!shot || !shot.id) continue
           const shotId = String(shot.id)
@@ -714,6 +735,8 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     }
     const shotsDoc = normalizeTimeline(timelineRaw, cutNotes, cutTexts)
     if (shotsDoc.error) return fail('bad_texts', shotsDoc.error)
+    const written = filmKind(cutRaw, timelineRaw)
+    Object.assign(shotsDoc, written.film, { shots: shotsDoc.shots.map(written.shot) })
     if (cutRef && currentCut.state === 'sent' && currentCut.base === base && !delivery.cut) {
       await carrySpliceTexts(store, filmId, currentCut, timelineRaw, shotsDoc)
     }
@@ -872,7 +895,8 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
         const deliveredTexts = new Map(shotsDoc.shots.map((shot) => [String(shot.id), shot.texts || []]))
         const nextShots = {
           ...existingShots,
-          shots: existingShots.shots.map((shot) => {
+          ...written.film,
+          shots: existingShots.shots.map(written.shot).map((shot) => {
             const shotId = String(shot.id)
             const previous = Array.isArray(shot.texts) ? shot.texts : []
             // No cut table in this delivery means "leave the registered words alone", not "clear them".

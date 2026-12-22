@@ -28,7 +28,7 @@ class AccessError(GenError):
         self.denied = denied
         action = {'img.gen': '出图', 'img.ref': '改图'}.get(cap, '出视频')
         kind = '出图' if action != '出视频' else '视频'
-        why = (f'这把 Mopass 密钥有效，但没有开通{action}模型。请向管理员申请开通，或在板子左下角「模型」里另填一把{kind}专用密钥。'
+        why = (f'这把 Mopass 密钥有效，但没有开通{action}模型。请找给你密钥的人开通，或在板子左下角「模型」里另填一把{kind}专用密钥。'
                if denied else f'Mopass {action}密钥无效。请在板子左下角「模型」里检查或更换密钥。')
         if unknown:
             why = f'Mopass {action}请求被拒，请检查密钥和访问权限。'

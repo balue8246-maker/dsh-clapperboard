@@ -20,15 +20,23 @@
       return 'tell'
     }
     const SAID_TAG={done:'导演改好了',no:'导演没改成',plan:'导演想这样改',ask:'导演问你',chose:'导演先替你选了',tell:'导演说一声'}
-    // Still waits on his answer: 要 / 不要, 行 / 不行, or a pick. A telling (open) and a choice made for him do not.
-    function awaitsReply(item){return !!item&&item.state==='new'&&item.kind!=='open'}
-    function waitingCount(items){return (items||[]).filter(awaitsReply).length}
+    // Two sentences about one thing, worded a little differently: most of the shorter one's pairs of letters are in the other.
+    function sameWords(a,b){
+      const pairs=x=>{const c=[...String(x||'').replace(/[\s\p{P}\p{S}]/gu,'')];return new Set(c.slice(1).map((v,i)=>c[i]+v))}
+      const [x,y]=[pairs(a),pairs(b)].sort((m,n)=>m.size-n.size)
+      return x.size>0&&[...x].filter(v=>y.has(v)).length/x.size>=.6
+    }
+    // Still waits on his answer: 要 / 不要, 行 / 不行, or a pick. A telling (open) and a choice made for him do not, nor does
+    // a change on a cut that a newer one has replaced (Host: item.passedBy), nor a service that turned the director away
+    // (Host: item.trouble): the models panel solves that, not an answer of his.
+    function awaitsReply(item){return !!item&&item.state==='new'&&item.kind!=='open'&&!item.passedBy&&!item.trouble}
     // Where it lies in the list. `mark` is 20-lamp.js markState; `unread` = not seen yet, or first seen on this visit.
     // `old`: it is about a cut before the newest. What he was only told about an old cut goes with the past, folded (a film
     // on its ninth cut had 55 rows open); what still waits on his answer never does, whichever cut it is about.
     function saidPile(item,mark,unread,old){
       if(mark==='pending')return 'unsent'
       if(awaitsReply(item))return 'wait'
+      if(item.trouble&&item.state==='new')return 'tell' // whichever cut it is about: it is still broken
       if((item.state==='new'||item.state==='assumed')&&unread)return old?'past':'tell'
       return 'past'
     }
@@ -99,20 +107,37 @@
       if(where&&(n.kind==='frame'||n.image))return t('圈了一处：')+where
       return t('意见')
     }
+    // The bubble is one bar of a fixed height, and it never touches the picture: it lies in the empty strip over the
+    // picture when that is high enough, else in the 现在 row under it, whose room is always kept (18-turn.js).
+    // Rects in, the bar's place in the view out.
+    const ASK_TOP=48,ASK_ROW=44
+    function bubblePlace(view,head,film,row){
+      const gap=film?film.top-head.bottom:0
+      if(gap>=ASK_TOP+8||!row)return {at:'top',left:10,right:10,top:Math.round(head.bottom-view.top+Math.max(0,gap-ASK_TOP)/2),height:ASK_TOP}
+      return {at:'row',left:Math.round(Math.max(16,row.left-view.left)),right:Math.round(view.right-row.right+16),top:Math.round(row.bottom-view.top-ASK_ROW),height:ASK_ROW}
+    }
+    // What comes up by itself first, when both the bubble and the 设定 panel have something new. Each says what it would
+    // put up: 'wait' (still asking Host), false, true, and for the bubble 'nod' (a question the director is stopped at).
+    // One left out is not on this screen. Nobody goes before both are known, so the order never hangs on which answer came
+    // back sooner: a question he must answer, then a 设定 to pick, then the rest of what the director said.
+    function askFirst({cards,bubble}){
+      if(cards==='wait'||bubble==='wait')return null
+      return bubble==='nod'?'bubble':cards?'cards':bubble?'bubble':null
+    }
     // ---- end of the pure rules
 
     // The one sentence for everything that only went into the composer: nothing has reached the director yet.
     const SAY_QUEUED='记下了，还没发给导演'
     // A sentence said in place right after a press (and an optional 撤销 beside it). It takes its own line and fades by
     // itself; the pointer resting on it holds it. `gone` is called when it has faded.
-    function Told({text,undo,gone,stay}){
+    function Told({text,undo,gone,stay,ms}){
       const [held,hold]=useState(false)
       // While it is up (the few seconds of it; not one that stays for as long as the thing is unsent) nothing else on the
       // board speaks over it: the bubble does not pop, no first-time note (21-say.js).
       useSayUp('told',!stay)
       useEffect(()=>{
         if(stay||held||!gone)return
-        const timer=setTimeout(gone,undo?7000:4000)
+        const timer=setTimeout(gone,ms||(undo?7000:4000))
         return ()=>clearTimeout(timer)
       },[held,stay,text])
       return h('span',{className:'cb-told',role:'status',onPointerEnter:()=>hold(true),onPointerLeave:()=>hold(false)},
@@ -161,6 +186,14 @@
       askingNow[who]=!!on
       askingWatch.forEach(fn=>fn())
     }
+    const askNext=new Map()
+    function setAskNext(film,who,what){
+      const was=askNext.get(film)||{}
+      if(was[who]===what)return
+      askNext.set(film,{...was,[who]:what})
+      askingWatch.forEach(fn=>fn())
+    }
+    const askTurn=film=>askFirst(askNext.get(film)||{})
     function useAsking(){
       const [,bump]=React.useReducer(n=>n+1,0)
       useEffect(()=>{askingWatch.add(bump);return ()=>{askingWatch.delete(bump)}},[])
@@ -189,17 +222,17 @@
     STYLES.push(`
  .cb-told{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 4px;font-size:14px;line-height:20px;color:var(--sub);
   animation:cb-told-in 200ms var(--curve)}
- .cb-told>svg{flex:none;width:15px;height:15px;color:var(--blue)}
+ .cb-told>svg{flex:none;width:15px;height:15px;color:var(--ink)}
  .cb-told-words{min-width:0}
  .cb-view .cb-told .cb-told-undo,.cb-told .cb-told-undo{flex:none;height:28px;min-height:0;padding:0 8px;border:0;border-radius:999px;background:transparent;
-  color:var(--blue);font-size:14px;font-weight:500}
+  color:var(--ink);font-size:14px;font-weight:500}
  .cb-view .cb-told .cb-told-undo:hover,.cb-told .cb-told-undo:hover{background:var(--raise-2)}
  @keyframes cb-told-in{from{opacity:0;transform:translateY(3px)}}
  /* A word tag: which of the four kinds this is. */
- .cb-kind{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:var(--raise-2);color:var(--sub);
-  font-size:12.5px;line-height:22px;font-weight:600;white-space:nowrap}
+ .cb-kind{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;background:var(--raise-2);color:var(--sub);
+  font-size:13px;line-height:22px;font-weight:600;white-space:nowrap}
  .cb-kind[data-kind=no]{background:color-mix(in srgb,var(--pink) 24%,transparent);color:var(--ink)}
- .cb-kind[data-kind=done]{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--blue)}
+ .cb-kind[data-kind=done]{background:var(--raise-2);color:var(--ink)}
  .cb-kind[data-kind=plan],.cb-kind[data-kind=ask]{background:color-mix(in srgb,var(--lamp) 22%,transparent);color:var(--lamp)}
  /* A hover tip that comes at once (the browser's own title waits a second and a half). */
  :where(.cb-view [data-tip]){position:relative}
@@ -214,16 +247,16 @@
  .cb-view .cb-stack.cb-versions{display:flex;flex-direction:column;overflow:hidden}
  .cb-versions>.cb-line,.cb-versions-acts{flex:none}
  .cb-versions-list{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-color:var(--raise-2) transparent}
- .cb-final-tag{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,#45E08A 26%,var(--raise));color:var(--ink);font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;vertical-align:1px}
+ .cb-final-tag{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,#45E08A 26%,var(--raise));color:var(--ink);font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;vertical-align:1px}
  .cb-final-tag.unsent{background:var(--raise-2);color:var(--sub)}
  .cb-version-cover{position:relative;flex:none;display:flex}
- .cb-version-cover>.cb-final-tag{position:absolute;left:50%;bottom:-7px;translate:-50% 0;margin:0;padding:0 5px;font-size:10.5px;line-height:15px;background:#2E9D62;color:#fff}
+ .cb-version-cover>.cb-final-tag{position:absolute;left:50%;bottom:-7px;translate:-50% 0;margin:0;padding:0 4px;font-size:13px;line-height:16px;background:#2E9D62;color:#fff}
  .cb-versions-acts{display:flex;flex-direction:column;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--hair)}
  .cb-view .cb-versions-act{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:52px;padding:6px 10px;border-radius:12px;text-align:left;color:var(--ink);text-decoration:none}
  .cb-view .cb-versions-act:not(:disabled):hover{background:var(--raise-2)}
  .cb-versions-act>svg{flex:none;width:20px;height:20px;color:var(--sub)}
  .cb-versions-act .cb-copy{font-size:13px;line-height:18px;color:var(--sub);font-weight:400}
- .cb-versions-act .cb-copy b{display:block;font-size:14.5px;line-height:20px;font-weight:600;color:var(--ink)}
+ .cb-versions-act .cb-copy b{display:block;font-size:14px;line-height:20px;font-weight:600;color:var(--ink)}
  .cb-view .cb-tools [data-tip]::after{top:auto;bottom:calc(100% + 6px)}
  /* An empty film: a greyed control still says why. Its whole group is dimmed (80-css), which would dim the tip with it, so
     while the pointer rests on one the dimming moves from the group onto its parts and the tip reads at full strength. */
@@ -236,6 +269,4 @@
  .cb-view [data-tip][data-tip-at=left]::after{left:auto;right:0;translate:0 0}
  .cb-view [data-tip][data-tip-at=right]::after{left:0;translate:0 0}
  .cb-view [data-tip][data-tip-at=up]::after{top:auto;bottom:calc(100% + 6px)}
- /* In focus the way out carries its words. */
- .cb-head .cb-split-focusbtn[aria-pressed=true]{width:auto;padding:0 14px 0 10px;gap:6px;border-radius:999px;background:var(--raise);font-size:14px;font-weight:600;white-space:nowrap}
 `)

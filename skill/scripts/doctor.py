@@ -11,7 +11,8 @@
 
 判断按能力类型：一项能力只要有任一可用供应商就算「有」（当前路由 + 备用），同类别的没配不算缺口；
   「部分」= 有供应商但缺关键子能力（写清缺什么、影响哪步、有没有绕法）；
-  「缺」= 一个能用的都没有，才列进缺口，并给 2–3 个可选供应商（配什么变量、去哪拿、适配器状态）。
+  「缺」= 一个能用的都没有，才列进缺口：先说配好的那条差哪一步、怎么补，再给 2–3 个可选供应商（配什么变量、去哪拿、适配器状态）。
+  差哪一步的说法和「不补会怎样、补了好在哪」都写在 capabilities.json（gaps、owner），板子的「模型」用同一份。
 退出码：0 = 必配能力齐（建议级缺口照样列出）；2 = 有必配缺口（promo 要的先配好再开工；只是 voice 等附加片型带进来的，
 片子用不到就去掉那一项重跑）；1 = 用法或环境错误。
 
@@ -19,9 +20,10 @@
           可选 Mopass 网关只查询模型列表，不探测生成权限。
 --host    本地项（ffmpeg、uv、字体、blender、node、codex 登录、whisper 权重、ACE-Step、ComfyUI）改在配置 hosts.<名> 上检测
           （通过 hosts.<名>.run 执行一小段只读检测脚本）；key 和 API 供应商仍按本机。
-          路由里写了 codex-cli@<主机> 的，不加 --host 也会去那台查一下 codex 登录。参考片转写只在本机执行。
+          路由里写了 @<主机> 的（codex-cli、whisper、acestep…），不加 --host 也会去那台查一下。连不上和没装分开说。
 --verbose 每项能力下列出所有供应商的明细：状态、key 变量有没有、探测结果、最近一次实测。
---init    按检测结果写本机配置（默认 ~/.config/codetovideo/config.json；已存在就只打印 diff，--force 才覆盖）。
+--init    按检测结果写本机配置（默认 ~/.config/codetovideo/config.json；已存在就只打印 diff，--force 才写，写之前先备份）。
+          配过的路线和别的设置都保留；走不通的路线不删，在 not_working 里注明为什么。
           路由排序：tested > implemented > 目录顺序。env 文件、主机靠参数给（技能不内置任何一台机器的私有配置）。
 输出不含任何 key 的值：只写变量名和「有/没有」。
 """
@@ -33,12 +35,15 @@ import contextlib
 import io
 import difflib
 import json
+import os
 import re
 import shlex
 import socket
 import subprocess
 import sys
+import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,8 +53,9 @@ try:
 except ImportError:
     raise SystemExit('这一版只支持 Mac。这台电脑是 Windows，暂时用不了。') from None
 import gen  # noqa: E402
-from _env import KEY_HELP, add_env_file_argument, child_env, config_env_files, load_env  # noqa: E402
-from providers.common import MOPASS_SETUP, key_for, mopass_origin  # noqa: E402
+from _env import (KEY_HELP, add_env_file_argument, child_env, config_env_files, gateway, key_tag, load_env,  # noqa: E402
+                  moved, panel_gateway, parse_gateway, withheld)
+from providers.common import GenError, _check_media_url, key_for, mopass_origin, mopass_setup  # noqa: E402
 from providers.mopass import access_tag  # noqa: E402
 from providers.common import (RUNNABLE, STATUS_RANK, alternatives, effective_status,  # noqa: E402
                               env_status, expand_film, free_get, label, load_catalog, load_config,
@@ -65,7 +71,7 @@ FONT_GUESSES = ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/Hir
 FF_FILTERS = ["drawtext", "subtitles", "ass", "loudnorm", "ebur128", "xfade"]
 FF_ENCODERS = ["libx264", "prores", "prores_ks", "prores_videotoolbox", "h264_videotoolbox", "hevc_videotoolbox"]
 WHISPER_GUESSES = ["~/models/whisper-large-v3-turbo"]   # mlx 格式权重目录（refscan / asr.py 用）
-PER_HOST_NEEDS = ("codex_login", "acestep")
+PER_HOST_NEEDS = ("codex_login", "acestep", "whisper")
 
 
 # ------------------------------------------------------------------ 本地项检测（同一段脚本，本机或远端跑）
@@ -122,7 +128,8 @@ def parse_det(text: str) -> dict:
     return d
 
 
-def detect(cfg: dict | None, host: str | None = None, timeout: float = 40) -> dict:
+# 板子给整次自检 45 秒；一台主机卡住时要留得出时间把别的结果说完。
+def detect(cfg: dict | None, host: str | None = None, timeout: float = 30) -> dict:
     script = detect_script(cfg)
     if not host:
         r = subprocess.run(["bash"], input=script, env=child_env(), capture_output=True, text=True, timeout=timeout)
@@ -135,7 +142,9 @@ def detect(cfg: dict | None, host: str | None = None, timeout: float = 40) -> di
     b64 = base64.b64encode(script.encode()).decode()
     cmd = f"{h['run']} {shlex.quote(f'echo {b64} | base64 -d | bash')}"
     try:
-        r = subprocess.run(["bash", "-c", cmd], env=child_env(), capture_output=True, text=True, timeout=timeout)
+        # 标准输入要断开：连主机的命令可能先把它读完再走，而板子启动脚本时给的是一根不关的管道，会一直等到超时。
+        r = subprocess.run(["bash", "-c", cmd], env=child_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           timeout=timeout)
     except subprocess.TimeoutExpired:
         return {"_where": host, "_error": f"{timeout:.0f}s 没回应"}
     d = parse_det(r.stdout)
@@ -143,6 +152,21 @@ def detect(cfg: dict | None, host: str | None = None, timeout: float = 40) -> di
     if "host" not in d:
         d["_error"] = f"远端自检失败（退出码 {r.returncode}），请检查远端登录状态和网络。"
     return d
+
+
+def detect_hosts(cfg: dict | None, names, known: dict) -> dict:
+    """路由里写到的主机各查一遍，同时查。没写怎么连的不去查，和「连不上」是两回事。"""
+    out = dict(known)
+    todo = []
+    for h in sorted(set(names) - set(known)):
+        if (((cfg or {}).get("hosts") or {}).get(h) or {}).get("run"):
+            todo.append(h)
+        else:
+            out[h] = {"_where": h, "_error": "配置里没写怎么连", "_unset": True}
+    if todo:
+        with ThreadPoolExecutor(len(todo)) as pool:
+            out.update(zip(todo, pool.map(lambda h: detect(cfg, h), todo)))
+    return {h: out[h] for h in sorted(out)}
 
 
 # ------------------------------------------------------------------ 评估
@@ -194,7 +218,7 @@ def needs_ok(need: str | None, det: dict) -> tuple[bool, str]:
     if not need:
         return True, ""
     if det.get("_error"):
-        return False, f"{det['_where']} 检测失败"
+        return False, f"{det['_where']} {'' if det.get('_unset') else '连不上，没法确认装没装：'}{det['_error']}"
     w = det.get("_where", "本机")
     if need == "codex_login":
         lg = det.get("codex_login")
@@ -216,6 +240,49 @@ def needs_ok(need: str | None, det: dict) -> tuple[bool, str]:
     return False, f"未知前提 {need}"
 
 
+def needs_step(need: str | None, det: dict) -> str:
+    """needs_ok 不通过时，差的是哪一步（capabilities.json 的 gaps）。"""
+    if det.get("_error"):
+        return "host_unset" if det.get("_unset") else "host_down"
+    if need == "codex_login" and det.get("codex"):
+        return "login" if det.get("codex_login") == "no" else "slow"
+    return "not_running" if need == "comfyui" else "not_installed"
+
+
+def short_name(cat, aid: str) -> str:
+    """这一家叫什么（host/models.js 的 shortName 同一个取法）。"""
+    p = cat["providers"][cat["adapters"][aid]["provider"]] if aid in cat["adapters"] else {}
+    return p.get("short") or (p.get("name") or aid).split("（")[0].strip()
+
+
+def fill_words(text: str, **kw) -> str:
+    for k, v in kw.items():
+        text = text.replace("{" + k + "}", str(v or ""))
+    return re.sub(r"(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])", "", text)      # 「火山方舟 的密钥」→「火山方舟的密钥」
+
+
+def gap_of(cat, j: dict) -> dict:
+    """一条走不通的路线 → 差哪一步、怎么补。"""
+    words, name, host = cat["gaps"][j["step"]], short_name(cat, j["id"]), j["host"]
+    kw = dict(p=name, h=host or "这台电脑", need=j.get("need"))
+    return dict(step=j["step"], provider=j["provider"], name=name, host=host, need=j.get("need") or None, routes=[j["label"]],
+                say=fill_words(words["say"], **kw), fix=fill_words(words["fix"], **kw),
+                install=cat["adapters"].get(j["id"], {}).get("install") if j["step"] == "not_installed" else None)
+
+
+def gaps_of(cat, js: list[dict]) -> list[dict]:
+    """同一家差同一步的并成一条；离能用最近的在前（密钥在、只差地址的，排在要申请新密钥的前面）。"""
+    out = []
+    for g in (gap_of(cat, j) for j in js):
+        same = next((x for x in out if x["say"] == g["say"]), None)
+        if same:
+            same["routes"] += [r for r in g["routes"] if r not in same["routes"]]
+        else:
+            out.append(g)
+    order = list(cat["gaps"])
+    return sorted(out, key=lambda g: order.index(g["step"]))
+
+
 def instances(cat, cfg, cap, hosts_det: dict, where: str = "本机") -> list[tuple[str, str | None, bool]]:
     """覆盖该能力的 (适配器, 主机, 是否间接)。支持多主机的工具按主机列出。"""
     out = []
@@ -235,35 +302,43 @@ def instances(cat, cfg, cap, hosts_det: dict, where: str = "本机") -> list[tup
 
 
 def judge(cat, cfg, env, aid, host, det_main, hosts_det, probes, verified, cap=None) -> dict:
-    ad = cat["adapters"][aid]
+    ad = cat["adapters"].get(aid)
+    if not ad or cap is not None and cap not in ad["caps"] and cap not in (ad.get("indirect") or {}):
+        return dict(id=aid, host=host, label=label(aid, host), provider=(ad or {}).get("provider"), status="unknown", keys=[],
+                    probe=None, verified=None, usable=False, step="unknown", why="目录里没有它" if not ad else f"它不管 {cap}")
     st = effective_status(ad, verified, cap)
     ok_env, have, miss = env_status(ad, env)
     names = (ad.get("env") or []) + (ad.get("env_all") or [])
     keys = [(n, n in have) for n in names]
     r = dict(id=aid, host=host, label=label(aid, host), provider=ad["provider"], status=st,
              keys=keys, probe=probes.get(ad["provider"]), verified=verified_record(ad, verified, cap),
-             usable=False, why="")
+             usable=False, step="", why="")
     if st == "catalog":
-        r["why"] = "只有目录信息，要先写适配器"
+        r.update(step="no_adapter", why="只有目录信息，要先写适配器")
         return r
     if not ok_env:
+        if ad["provider"] == "mopass" and not mopass_origin():
+            r["step"] = "gateway_env" if gateway()[1] == "env" else "gateway" if have else "gateway_key"
+        elif not have and withheld(names):
+            r["step"] = "key_new"
+        else:
+            r.update(step="key_part" if have else "key", need="、".join(n for n in names if n not in have))
         r["why"] = miss
         return r
     mp = missing_paths(ad)
     if mp:
-        r["why"] = "缺 " + ", ".join(mp)
+        r.update(step="file", need="、".join(mp), why="缺 " + ", ".join(mp))
         return r
-    det = hosts_det.get(host) if host else det_main
-    if host and det is None:
-        r["why"] = f"{host} 没查（加 --host {host}）"
-        return r
-    ok, why = needs_ok(ad.get("needs"), det or {})
+    det = (hosts_det.get(host) or {"_where": host, "_error": "配置里没写怎么连", "_unset": True}) if host else det_main
+    ok, why = needs_ok(ad.get("needs"), det)
+    if det.get("_unset"):
+        ok, why = False, f"配置里没写怎么连 {host}"
     if not ok:
-        r["why"] = why
+        r.update(step=needs_step(ad.get("needs"), det), why=why)
         return r
     pr = r["probe"]
     if pr and pr[0] == "bad_key":
-        r["why"] = pr[1]
+        r.update(step="key_bad", why=pr[1])
         return r
     r["usable"], r["why"] = True, why or ("手动" if st == "manual" else "key 齐" if names else "")
     return r
@@ -302,9 +377,21 @@ def evaluate(cat, cfg, env, level, det_main, hosts_det, probes, verified) -> lis
         js.sort(key=lambda r: order_key(cat, r, route_pos))
         use = [j for j in js if j["usable"]]
         limited = bool(((cfg or {}).get('routes') or {}).get(cap))
+        # 配置点名的每一条都要有下文，包括目录里没有的、主机没写怎么连的、gen.py 说走不了的。
+        asked = {(j["id"], j["host"]): j for j in js if not j["indirect"]}
+        by_hand = lambda aid: cat["adapters"].get(aid, {}).get("status") in ("local", "manual")
+        for aid, h, (ok, _) in plan if limited else []:
+            if (aid, h) not in asked:
+                j = asked[aid, h] = dict(judge(cat, cfg, env, aid, h, det_main, hosts_det, probes, verified, cap), indirect=False)
+                if j["usable"]:
+                    use.append(j)
+            j = asked[aid, h]
+            if cap in gen.GEN_CAPS and j["usable"] and not ok and not by_hand(aid):
+                j["step"] = "no_adapter"
         if cap in gen.GEN_CAPS:
             by_route = {(j['id'], j['host']): j for j in use if not j['indirect']}
-            selected = [by_route[aid, h] for aid, h, (ok, _) in plan if ok and (aid, h) in by_route]
+            # gen.py 不经手的本机工具（ACE-Step 这类）配置里点了名也算数：装好了，导演自己去跑。
+            selected = [by_route[aid, h] for aid, h, (ok, _) in plan if (ok or limited and by_hand(aid)) and (aid, h) in by_route]
             if limited and not selected:
                 row['limited'] = [aid for aid, _ in ents if aid in cat['adapters']]
                 defaults = gen.candidates(cat, {**cfg, 'routes': {}}, env, cap, check)[0]
@@ -312,6 +399,10 @@ def evaluate(cat, cfg, env, level, det_main, hosts_det, probes, verified) -> lis
                                            if ok and (aid, h) in by_route and (aid, h) not in ents), None)
             # Preserve the informational indirect/manual channels only when unrestricted.
             use = selected + ([] if limited else [j for j in use if j['indirect'] or j['status'] not in RUNNABLE])
+        # 走不通的：配置点名的全算；没点名的，只说手里已经有密钥、差一步就能用的。
+        works = {(j["id"], j["host"]) for j in use}
+        row["gaps"] = gaps_of(cat, [asked[k] for k in dict.fromkeys(ents) if k in asked and k not in works and asked[k].get("step")
+                                    and (limited or asked[k]["step"] in ("gateway", "gateway_env", "key_new", "key_part", "key_bad"))])
         direct = [j for j in use if not j["indirect"]]
         got = set()
         for j in use:
@@ -364,14 +455,18 @@ def fillers(cat, cap, sub, n=3, det=None) -> list[str]:
     return out
 
 
+def alt_name(row, cat) -> str:
+    """能改用的那家。走不通的正是别的机器上的同一家时，要说明白是这台电脑上的。"""
+    n = short_name(cat, row["alternative"])
+    return f"这台电脑上的 {n}" if any(g["host"] and g["name"] == n for g in row.get("gaps") or []) else n
+
+
 def route_text(row, cat) -> str:
     if row["kind"] == "local":
         return row.get("note", "")
     if not row["usable"]:
-        if row.get('alternative'):
-            via = cat['adapters'][row['alternative']]['provider']
-            return '配置限定的路线不可用；可改用 ' + cat['providers'][via]['name']
-        return "—"
+        alt = [fill_words("可以改用 " + alt_name(row, cat))] if row.get('alternative') else []
+        return "；".join([g["say"] for g in row.get("gaps") or []] + alt) or "—"
     parts = []
     for j in row["usable"]:
         t = f"{j['label']}[{short_status(j, cat)}]"
@@ -379,6 +474,23 @@ def route_text(row, cat) -> str:
             t += "(间接)"
         parts.append(t)
     return parts[0] + (" → " + " / ".join(parts[1:]) if parts[1:] else "")
+
+
+def by_hand_text(row, cat) -> str:
+    """排在第一的那条要导演自己去跑的话，说清在哪台、怎么跑。"""
+    j = next(iter(row.get("usable") or []), None)
+    ad = cat["adapters"][j["id"]] if j else {}
+    text = ad.get("by_hand") or (ad.get("by_hand_remote") if j and j["host"] else None)
+    return f"{fill_words(text, h=j['host'] or '这台电脑')}（{j['why']}）" if text else ""
+
+
+def tell_owner(cat, cap: str) -> str:
+    """缺一项时，导演先对用户说什么。换做法由用户定，不能悄悄换。"""
+    c = cat["capabilities"][cap]
+    o = c.get("owner")
+    if not o:
+        return f"这台电脑还缺 {c['name']}，装好再开工。他说不装，再一起定换哪种做法"
+    return f"现在还差「{o['name']}」，{o['without']}；补上以后，{o['gain']}。等他定了补还是换做法再往下做，不要自己悄悄换"
 
 
 def only_from_extras(cat, films, need, caps) -> dict:
@@ -437,20 +549,45 @@ def print_report(rows, cat, meta, manual, verbose, det=None, films=None, need=No
                 fill = fillers(cat, r["cap"], s, det=det)
                 if fill:
                     print(f"     要补：{'；'.join(fill)}")
-    gaps = [r for r in rows if r["state"] == "缺" and r["level"] in ("必配", "建议")]
+    hands = [(r["cap"], t) for r in rows if r["kind"] == "gen" and (t := by_hand_text(r, cat))]
+    if hands:
+        print("\n要自己去跑的：")
+        for cap, t in hands:
+            print(f"  {cap}：{t}")
+    detour = [r for r in rows if r["kind"] == "gen" and r["usable"] and r.get("in_routes") and r.get("gaps")]
+    if detour:
+        print("\n配了却走不通的路线（能力还有，走的是另一条）：")
+        for r in detour:
+            for g in r["gaps"]:
+                print(f"  {r['cap']} {'、'.join(g['routes'])}：{g['say']}。{g['fix']}。现在走 {r['usable'][0]['label']}")
+    # 可选的能力平时不列；用户自己配了路线却走不通的要说。
+    gaps = [r for r in rows if r["state"] == "缺" and (r["level"] in ("必配", "建议") or r.get("in_routes"))]
     if gaps:
         print("\n缺口：")
         for r in gaps:
-            print(f"  ［{r['level']}］{r['cap']} {cat['capabilities'][r['cap']]['name']}：{'没有能用的供应商' if r['kind'] == 'gen' else r.get('note', '')}")
+            print(f"  ［{r['level']}］{r['cap']} {cat['capabilities'][r['cap']]['name']}："
+                  + (r.get('note', '') if r['kind'] == 'local' else '配置里写的路线走不通' if r.get('in_routes') else '还没有配好的'))
             if r["kind"] == "local":
                 print(f"     装法：{r.get('fix') or '—'}")
+                print(f"     先告诉用户：{tell_owner(cat, r['cap'])}。")
                 continue
+            for g in r.get("gaps") or []:
+                print(f"     差这一步：{g['say']}。{g['fix']}。（{'、'.join(g['routes'])}）")
+                if g.get("install"):
+                    print(f"       装法：{g['install']}")
+            if r.get("alternative"):
+                print(f"     现在就能改用：{alt_name(r, cat)}（{r['alternative']}，写进配置 routes.{r['cap']}，或在板子的「模型」里点「改用」）")
+            print(f"     先告诉用户：{tell_owner(cat, r['cap'])}。")
             if cat["capabilities"][r["cap"]].get("workaround"):
                 print(f"     不配的话：{cat['capabilities'][r['cap']]['workaround']}")
-            for a in r.get("alts") or []:
-                need = ("配 " + " 或 ".join(a["env"])) if a["env"] else (a.get("install") or "装好本地工具")
+            told = {parse_route(x)[0] for g in r.get("gaps") or [] for x in g["routes"]}
+            alts = [a for a in r.get("alts") or [] if a["id"] not in told]
+            if alts and told:
+                print("     上面补不了，再看别家：")
+            for a in alts:
+                todo = ("配 " + " 或 ".join(a["env"])) if a["env"] else (a.get("install") or "装好本地工具")
                 where = f"；去 {a['key_url']} 拿" if a.get("key_url") else ""
-                print(f"     - {a['id']}（{a['name']}，适配器 {a['status']}）：{need}{where}")
+                print(f"     - {a['id']}（{a['name']}，适配器 {a['status']}）：{todo}{where}")
     hard = [r for r in gaps if r["level"] == "必配"]
     print()
     if hard:
@@ -472,11 +609,51 @@ def print_report(rows, cat, meta, manual, verbose, det=None, films=None, need=No
     return 2 if hard else 0
 
 
+# ------------------------------------------------------------------ 板子上填网关地址
+def plan_gateway(cat, text: str, env: dict, held: dict) -> dict:
+    """他要把地址换成 text（空的就是删掉）：能不能用、密钥会发到哪个域名、要存成什么。只查不存，存由板子在他确认后做。"""
+    origin = ""
+    if text.strip():
+        origin, why = parse_gateway(text)
+        if not origin:
+            return {"error": why}
+        try:
+            _check_media_url(origin)                 # 和下载用同一条规则：本机和内网地址不收
+        except GenError as e:
+            return {"error": "gateway_private" if "内网" in str(e) else "gateway_lost"}
+        except OSError:
+            return {"error": "gateway_lost"}
+    names = {n for a in cat["adapters"].values() if a["provider"] == "mopass" for n in a.get("env") or []}
+    every = {n: [v for v in [env.get(n, ""), *held.get(n, [])] if v.strip()] for n in names}
+    old = panel_gateway()
+    owner, before = dict(old.get("keys") or {}), set(old.get("seen") or [])
+    # 一直在给旧地址用的归旧地址；头一次填，才归这一个。已经换过地址的，没记过的就是说不清，不替他猜。
+    whose = "" if moved(old) else old.get("value") or (origin if before <= {origin} else "")
+    if whose:
+        for v in (v for vs in every.values() for v in vs):
+            owner.setdefault(key_tag(v), whose)
+    record = {"value": origin, "keys": owner, "seen": sorted((before | {old.get("value"), origin}) - {"", None})}
+    unknown = None if moved(record) else origin
+    fit = [any(owner.get(key_tag(v), unknown) == origin for v in vs) for vs in every.values() if vs]
+    return {"host": origin.removeprefix("https://"), "sends": any(fit), "holds": not all(fit) if fit else moved(record),
+            "record": record}
+
+
 # ------------------------------------------------------------------ --init
 def build_config(cat, old: dict | None, env_files, hosts, taste, rows, det_main) -> dict:
-    cfg = {"env_files": env_files, "hosts": hosts, "routes": {}, "taste": taste}
+    """在现有配置上补，不删：他配过的路线原样留着，走不通的在 not_working 里注明为什么；别的键也不动。"""
+    before = (old or {}).get("not_working") or {}
+    old = {k: v for k, v in (old or {}).items() if k != "not_working"}
+    asked = old.get("routes") or {}
+    cfg = {**old, "env_files": env_files, "hosts": hosts, "routes": dict(asked), "taste": taste}
+    broken = {}
     for r in rows:
         if r["kind"] != "gen":
+            continue
+        if asked.get(r["cap"]):
+            why = {parse_route(x): g["say"] for g in r.get("gaps") or [] for x in g["routes"]}
+            if bad := {x: why[parse_route(x)] for x in asked[r["cap"]] if parse_route(x) in why}:
+                broken[r["cap"]] = bad
             continue
         rt = []
         for j in r["usable"]:
@@ -490,12 +667,43 @@ def build_config(cat, old: dict | None, env_files, hosts, taste, rows, det_main)
             rt.sort(key=lambda x: x.startswith("codex-cli"))
         if rt:
             cfg["routes"][r["cap"]] = rt
-    paths = dict((old or {}).get("paths") or {})
+    paths = dict(old.get("paths") or {})
     if det_main.get("acestep"):
-        paths["acestep"] = det_main["acestep"].replace(str(Path.home()), "~", 1)
+        paths.setdefault("acestep", det_main["acestep"].replace(str(Path.home()), "~", 1))
     if paths:
         cfg["paths"] = paths
+    if broken:
+        same = {k: v for k, v in before.items() if k != "since"} == broken
+        cfg["not_working"] = {"since": same and before.get("since") or time.strftime("%Y-%m-%d"), **broken}
     return cfg
+
+
+def replace_config(path: Path, text: str) -> Path | None:
+    """先把原来那份原样备份在旁边，再整份换上；中途断了，原来那份还在。返回备份的路径。"""
+    path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if path.exists():
+        for i in range(100):
+            backup = path.with_name(f"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}{f'-{i}' if i else ''}.bak")
+            try:
+                fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise SystemExit("备份没写成，配置没动。")
+        with os.fdopen(fd, "wb") as f:
+            f.write(path.read_bytes())
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return backup
 
 
 def tilde(p: str) -> str:
@@ -514,7 +722,7 @@ def dump_config(cfg: dict) -> str:
 def probe_one(cat, pid, env):
     p = cat['providers'][pid]
     if pid == 'mopass' and not mopass_origin():
-        return 'no_endpoint', MOPASS_SETUP
+        return 'no_endpoint', mopass_setup()
     if not any((ad.get('env') or ad.get('env_all')) and env_status(ad, env)[0]
                for ad in p['adapters'].values()):
         return 'no_key', '没有密钥'
@@ -535,15 +743,17 @@ def main() -> int:
     ap.add_argument("--json", help="结果另存为 JSON（不含 key 值）")
     ap.add_argument("--config", help="配置路径（默认 ~/.config/codetovideo/config.json）")
     ap.add_argument("--init", action="store_true", help="按检测结果生成本机配置")
-    ap.add_argument("--force", action="store_true", help="--init 时覆盖已有配置")
+    ap.add_argument("--force", action="store_true", help="--init 时写进已有配置（先备份，配过的路线不删）")
     add_env_file_argument(ap)
     ap.add_argument("--hosts-json", help="--init 用：主机定义 JSON（字符串或文件），格式见 templates/ctv.config.example.json")
+    ap.add_argument("--gateway", help=argparse.SUPPRESS)   # 板子专用：查一个要填的网关地址，不存
     ap.add_argument("--taste", help="--init 用：口味档名（taste/<名>.md）")
     a = ap.parse_args()
 
     cat = load_catalog()
     # The board shows machine defaults, not an unrelated ctv.json in the host cwd.
-    cfg, cfg_path, cfg_src = load_config(a.config, None if a.json == '-' else Path.cwd())
+    # --init 写的是本机配置，也不能把眼前这个项目的 ctv.json 混进去。
+    cfg, cfg_path, cfg_src = load_config(a.config, None if a.json == '-' or a.init else Path.cwd())
     films = [f for f in a.film.split(",") if f]
     need = [n for n in a.need.split(",") if n]
     try:
@@ -564,7 +774,11 @@ def main() -> int:
         return 1
 
     sources = {}
-    env, files = load_env(cfg, [] if a.init else a.env_file, sources=sources if a.json == '-' else None)
+    held = {}
+    env, files = load_env(cfg, [] if a.init else a.env_file, sources=sources if a.json == '-' else None, held=held)
+    if a.gateway is not None:
+        print(json.dumps(plan_gateway(cat, a.gateway, env, held)))
+        return 0
     if a.probe_provider:
         if not a.probe or a.json != '-' or a.probe_provider not in cat['providers']:
             ap.error('请用 --probe --json - 指定能力表里的供应商')
@@ -575,19 +789,13 @@ def main() -> int:
     if det_main.get("_error"):
         print(f"错误：在 {a.host} 上检测失败：{det_main['_error']}", file=sys.stderr)
         return 1
-    # 路由里写了 codex-cli@主机 的（--init 时是所有主机），去那台查本地项（只读命令）
+    # 路由里写了 @主机 的（--init 时是所有主机），去那台查本地项（只读命令）
     route_hosts = set(((cfg or {}).get("hosts") or {}) if a.init else [])
     for lst in ((cfg or {}).get("routes") or {}).values():
         for r in lst:
-            t, h = parse_route(r)
-            if h and t != 'whisper':
+            if h := parse_route(r)[1]:
                 route_hosts.add(h)
-    hosts_det = {}
-    for h in sorted(route_hosts):
-        if h == a.host:
-            hosts_det[h] = det_main
-        elif h in ((cfg or {}).get("hosts") or {}):
-            hosts_det[h] = detect(cfg, h)
+    hosts_det = detect_hosts(cfg, route_hosts, {a.host: det_main} if a.host in route_hosts else {})
     probes = {}
     if a.probe:
         for pid in cat['providers']:
@@ -611,13 +819,17 @@ def main() -> int:
             old = cfg_path.read_text()
             diff = list(difflib.unified_diff(old.splitlines(), text.splitlines(), str(cfg_path), "按检测结果建议", lineterm=""))
             if diff:
-                print(f"{cfg_path} 已存在，没覆盖。建议改动（加 --force 覆盖）：")
+                print(f"{cfg_path} 已存在，没改。建议改动（加 --force 写进去，会先备份；配过的路线都保留）：")
                 print("\n".join(diff))
             else:
                 print(f"{cfg_path} 已存在，和检测结果一致。")
             return 0
-        cfg_path.parent.mkdir(parents=True, exist_ok=True)
-        cfg_path.write_text(text)
+        backup = replace_config(cfg_path, text)
+        if backup:
+            print(f"原来的配置备份在 {backup}")
+        for cap, bad in (new.get("not_working") or {}).items():
+            if cap != "since":
+                print("".join(f"保留但现在走不通：{cap} {x}（{why}）\n" for x, why in bad.items()), end="")
         print(f"已写 {cfg_path}：")
         print(text, end="")
         return 0
@@ -638,8 +850,10 @@ def main() -> int:
                 if ad['provider'] == 'mopass' and (key := key_for(ad, env)[1])}
         print(json.dumps(dict(exit=rc, sources=sources, chrome=bool(det_main.get('chrome')), tags=tags,
                               mopassConfigured=bool(mopass_origin()),
+                              gateway=dict(origin=mopass_origin(), source=gateway()[1], held=sorted(n for n in held if withheld([n]))),
                               caps=[dict(cap=r['cap'], state=r['state'], level=r['level'],
                                          limited=r.get('limited'), alternative=r.get('alternative'),
+                                         gaps=[{k: g[k] for k in ('step', 'provider', 'name', 'host', 'need', 'say', 'fix')} for g in r.get('gaps') or []],
                                          adapter=next((a['id'] for a in r.get('usable', [])), None),
                                          via=next((a['provider'] for a in r.get('usable', [])), None))
                                     for r in rows])))

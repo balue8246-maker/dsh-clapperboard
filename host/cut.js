@@ -194,6 +194,7 @@ export async function createCut(store, filmId, body) {
           from: versionLabel,
           ...(holdRaw > 0 ? { hold: holdRaw } : {}),
           ...caption,
+          ...(shot.ui === true ? { ui: true } : {}),
         })
       }
 

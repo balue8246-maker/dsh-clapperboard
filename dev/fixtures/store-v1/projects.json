@@ -1,0 +1,29 @@
+{
+ "_说明": "v0.1 片单的样例，片子和意见都是编的。video=成片，timeline=镜头表（shots[].id/start/end，帧），cut=剪辑表（取 note 当镜头说明）。意见在 <id>/annotations.jsonl，带圈的图在 <id>/notes/。",
+ "projects": [
+  {
+   "id": "kite-v12",
+   "title": "Paper Town · The Kite v12",
+   "owner": "示例",
+   "video": "/films/kite_v12.mp4",
+   "timeline": "kite-v12/timeline.json",
+   "cut": "kite-v12/cut.json"
+  },
+  {
+   "id": "60s-v04",
+   "title": "60% Sunlight · v04",
+   "owner": "示例",
+   "video": "/films/sunlight_v04.mp4",
+   "timeline": "60s-v04/timeline.json",
+   "cut": "60s-v04/cut.json"
+  },
+  {
+   "id": "60s-v04-alt",
+   "title": "60% Sunlight · v04 (alt)",
+   "owner": "示例",
+   "video": "/films/sunlight_v04_alt.mp4",
+   "timeline": "60s-v04-alt/timeline.json",
+   "cut": "60s-v04-alt/cut.json"
+  }
+ ]
+}

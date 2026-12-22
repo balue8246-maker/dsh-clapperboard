@@ -12,14 +12,14 @@ const project={rev:'saved',mode:'director',language:'zh',music:hash(3),report,sh
   voice:hash(i+1),backdrop:hash(i+5),insert:i?hash(8):null,voiceKind:i?'video':'audio'}))}
 
 // Render the actual desk with hook slots and a recording transport (no browser or ASR dependency).
-async function mount({fresh=false,version,failures=[]}={}){
+async function mount({fresh=false,version,failures=[],nth}={}){
   const hooks=[],sent=[],ready=[]
   let cursor,controls,tree,output,closed=0
   const h=(tag,p,...children)=>{
     if(['input','textarea','select','button'].includes(tag))controls.push({tag,label:children[0],...p})
     return {tag,...p,children}
   }
-  const env={STYLES:[],t:String,h,div:(cls,...c)=>h('div',{className:cls},...c),group:(...c)=>c,span:(cls,...c)=>h('span',{className:cls},...c),cut:String,
+  const env={STYLES:[],en:{},zh:{},formKept:()=>null,formKeep(){},fileDrop:()=>({}),t:String,h,div:(cls,...c)=>h('div',{className:cls},...c),group:(...c)=>c,span:(cls,...c)=>h('span',{className:cls},...c),cut:String,
     btn:(label,onClick,cls,p)=>h('button',{className:cls,onClick,...p},label),tool:(_,s,onClick,p)=>h('button',{onClick,...p},s),
     window:{addEventListener(){},removeEventListener(){}},useLayoutEffect(){},useRef:current=>hooks[cursor++]??={current},
     useState:initial=>{const i=cursor++;if(!(i in hooks))hooks[i]=initial;return [hooks[i],v=>{hooks[i]=v}]},
@@ -36,7 +36,7 @@ async function mount({fresh=false,version,failures=[]}={}){
   const studio=Function(...Object.keys(env),src+';return VoiceStudio')(...Object.values(env))
   function render(){
     controls=[];cursor=0
-    tree=studio({id:'f',version:version||(fresh?null:{label:'v01',voice:true}),latest:fresh?undefined:'v02',close:()=>closed++,ready:x=>ready.push(x),
+    tree=studio({id:'f',nth,version:version||(fresh?null:{label:'v01',voice:true}),latest:fresh?undefined:'v02',close:()=>closed++,ready:x=>ready.push(x),
       reference:fresh?{rev:'new',mode:'local',plan:{beats:[]},frames:[{image:'poster'}]}:null})
     output=JSON.stringify(tree)
   }
@@ -65,7 +65,7 @@ test('reference: one upload per media file, linked video, known keys only, expli
   for(const {path,data} of s.sent.slice(1,-1)){assert.equal(path,'voice.asset');assert.deepEqual(Object.keys(data),['film','data'])}
   assert.deepEqual(s.sent.at(-1).data,{film:'f',head:null,base:null,rev:'new',mode:'local',fresh:true,music:hash(2),language:'en',shots:[
     {...shots[0],layout:'bottom',voice:hash(3),backdrop:hash(3),insert:null},{...shots[1],voice:hash(4),backdrop:hash(5),insert:hash(6)}]})
-  assert.match(s.output,/0.120–0.240 s/);assert.match(s.output,/复用画面/);assert.match(s.output,/新渲染/)
+  assert.match(s.output,/第 0.1 秒/);assert.doesNotMatch(s.output,/复用|渲染/)
   assert.equal(s.guard,undefined);assert.deepEqual(s.ready,[]);s.click('查看成片');assert.deepEqual(s.ready,['v03'])
 })
 
@@ -88,4 +88,10 @@ test('single-line codepoint limits, unique cues, rejecting non-voice versions an
   for(const text of ['没有','风很大风','风\n起','风'.padEnd(55,'a')]){s.fill('textarea',0,text);assert.ok(s.button('做成新版').disabled)}
   s.fill('textarea',0,'慢慢慢');s.fill('input',1,'慢慢');assert.ok(s.button('做成新版').disabled)
   s.click('关闭');s.click('放弃修改');assert.equal(s.closed,1);assert.equal(s.sent.length,1)
+})
+
+test('the cut is named as everywhere else, by its place; its label only stands in when the viewer gave no name',async()=>{
+  const named=await mount({nth:'第 2 版'}),bare=await mount()
+  assert.match(named.output,/第 2 版/);assert.doesNotMatch(named.output,/"v01"/)
+  assert.match(bare.output,/"v01"/)
 })
