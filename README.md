@@ -59,7 +59,7 @@
 
 ## 在 Mac 上拍第一版
 
-1. 先在 DeepSeek Harness 里选好能对话的模型。从[发布页](https://github.com/balue8246-maker/dsh-clapperboard/releases)下载 **Clapperboard-0.5.0-pre.5-DSH.zip**，整包拖进去，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
+1. 先在 DeepSeek Harness 里选好能对话的模型。从[发布页](https://github.com/balue8246-maker/dsh-clapperboard/releases)下载 **Clapperboard-0.5.0-pre.6-DSH.zip**，整包拖进去，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
 2. 在左栏打开 **Clapperboard → 新片**，起个名字，按回车。说一句想拍什么，或者选 **学一条视频的拍法**、**从几版里挑着拼**、**一张图做短片**。
 3. 先把你想好的那一点告诉导演。比如「桌上有一封明天寄来的信。我想让观众比她先看到，给我看两种开场。」
 

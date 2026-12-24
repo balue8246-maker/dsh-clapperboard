@@ -7208,20 +7208,25 @@ SOFTWARE.
  /* The director's column as an open drawer: this page keeps to the width that is left in sight, and moves there with it. */
  .cb-split-drawer .cb-launch{transition:padding-right 240ms var(--curve)}
  .cb-split-open .cb-launch{padding-right:calc(var(--cb-chat-w) + 4px)}
- .cb-start-list{width:min(100%,560px);margin:clamp(0px,calc(38cqh - 120px),260px) auto auto;display:grid;gap:12px;min-width:0}
- /* The box stays where it was under a line of words: what the name needs more is taken from above it. */
- .cb-start-list:has(>.cb-mark-stage){margin-top:clamp(20px,calc(38cqh - 172px),208px)}
- .cb-start-list>.cb-mark-stage{--cb-mark-ink:var(--ink);--cb-mark-sub:var(--sub);--cb-mark-lamp:#F6BD4C;margin-bottom:8px}
+ /* All of it grows with the stage, from the size it has on a laptop (560 wide) to half as large again: --w is the box,
+    --g how far it has grown, 0 to 1px. --h is about how tall it all is, and what is left of the height goes 42 above, 58
+    below. It hangs from the top, not centred, so a picture put in the box pushes nothing above it. */
+ .cb-start-list{--w:clamp(560px,min(42cqw,62cqh),840px);--g:calc((var(--w) - 560px)/280);--h:calc(200px + 60*var(--g));
+  width:min(100%,var(--w));margin:max(0px,calc((100cqh - var(--h))*.42)) auto auto;display:grid;gap:calc(12px + 6*var(--g));min-width:0}
+ .cb-start-list:has(>.cb-start-box){--h:calc(248px + 70*var(--g))}
+ .cb-start-list:has(>.cb-mark-stage){--h:calc(300px + 110*var(--g))}
+ /* The acts are drawn for one size of the name, so it is zoomed whole. */
+ .cb-start-list>.cb-mark-stage{--cb-mark-ink:var(--ink);--cb-mark-sub:var(--sub);--cb-mark-lamp:#F6BD4C;margin-bottom:8px;zoom:calc(1 + .5*tan(atan2(var(--g),1px)))}
  /* The stage centres what is in its buttons, which folds a picture without a width of its own to nothing. */
  .cb-view .cb-start-list .cb-mark-btn,.cb-view .cb-start-list .cb-mark-btn:hover{height:48px;padding:0;border-radius:4px;background:none;justify-items:stretch;justify-content:stretch}
  @container (height < 380px){.cb-start-list>.cb-mark-stage{display:none}}
- .cb-start-list h2{margin:0 0 4px;font-size:22px;line-height:28px;font-weight:600;text-align:center}
- .cb-start-box{display:flex;flex-direction:column;min-width:0;padding:12px;border-radius:16px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--hair);
+ .cb-start-list h2{margin:0 0 4px;font-size:calc(22px + 6*var(--g));line-height:calc(28px + 8*var(--g));font-weight:600;text-align:center}
+ .cb-start-box{display:flex;flex-direction:column;min-width:0;padding:calc(12px + 4*var(--g));border-radius:calc(16px + 4*var(--g));background:var(--raise);box-shadow:inset 0 0 0 1px var(--hair);
   transition:box-shadow 140ms var(--curve)}
  .cb-start-box:focus-within{box-shadow:inset 0 0 0 1px var(--sub)}
  .cb-start-box.over{box-shadow:inset 0 0 0 2px var(--accent)}
- .cb-view .cb-start-box textarea{display:block;width:100%;min-height:80px;padding:4px;border:0;outline:0;resize:none;background:none;box-shadow:none;
-  color:var(--ink);font:400 16px/26px system-ui;field-sizing:content;max-height:240px}
+ .cb-view .cb-start-box textarea{display:block;width:100%;min-height:calc(80px + 40*var(--g));padding:4px;border:0;outline:0;resize:none;background:none;box-shadow:none;
+  color:var(--ink);font:400 calc(16px + 3*var(--g))/calc(26px + 4*var(--g)) system-ui;field-sizing:content;max-height:calc(240px + 80*var(--g))}
  .cb-start-box textarea::placeholder{color:var(--dim)}
  .cb-start-foot{gap:8px}
  .cb-view .cb-start-foot .cb-tool{border-radius:50%;corner-shape:round;color:var(--sub);margin-left:-4px}
@@ -7232,7 +7237,7 @@ SOFTWARE.
  .cb-view .cb-start-file .cb-tool svg{width:24px;height:24px;padding:5px;border-radius:50%;background:rgba(10,10,12,.72);color:var(--white)}
  .cb-start-ways{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
  .cb-start-ways.off{visibility:hidden}
- .cb-view .cb-start-ways .cb-start-way{height:44px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--sub)}
+ .cb-view .cb-start-ways .cb-start-way{height:44px;padding:0 calc(12px + 4*var(--g));border-radius:999px;font-size:calc(14px + 2*var(--g));font-weight:500;color:var(--sub)}
  .cb-view .cb-start-ways .cb-start-way.on{display:inline-flex;align-items:center;gap:4px;background-color:var(--raise);color:var(--ink)}
  .cb-start-way.on video{width:28px;height:21px;border-radius:4px;object-fit:cover;background:var(--well);pointer-events:none}
  .cb-start-way.on video:last-of-type,.cb-start-pic{margin-right:4px}

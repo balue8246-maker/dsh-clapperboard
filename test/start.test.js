@@ -129,3 +129,11 @@ test('the name over the box keeps its width inside a stage button, and its own c
   assert.match(rule, /justify-content:stretch/)
   assert.match(src, /\.cb-start-list>\.cb-mark-stage\{--cb-mark-ink:var\(--ink\)/)
 })
+
+test('the start box grows with the stage and hangs from the top, so what is put in it pushes nothing above', () => {
+  const list = src.match(/\.cb-start-list\{--w:[^}]*\}/)?.[0] || ''
+  const [, low, high] = list.match(/--w:clamp\((\d+)px,min\([\d.]+cqw,[\d.]+cqh\),(\d+)px\)/).map(Number)
+  assert.ok(low === 560 && high > low, list)
+  assert.ok(list.includes(`--g:calc((var(--w) - ${low}px)/${high - low})`), 'grown runs from 0 to 1px')
+  assert.match(list, /margin:max\(0px,calc\(\(100cqh - var\(--h\)\)\*\.\d+\)\) auto auto/)
+})

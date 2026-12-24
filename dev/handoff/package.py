@@ -7,8 +7,8 @@ import io, json, sys, tarfile
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
 version = json.loads((repo/'package.json').read_text())['version']
-if not __debug__ or version != '0.5.0-pre.5':
-    raise ValueError('Expected 0.5.0-pre.5 and Python checks enabled')
+if not __debug__ or version != '0.5.0-pre.6':
+    raise ValueError('Expected 0.5.0-pre.6 and Python checks enabled')
 dist = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else repo / 'dist'
 tgz = dist / f'dsh-clapperboard-{version}.tgz'
 out = tgz.with_name(f'Clapperboard-{version}-DSH.zip')

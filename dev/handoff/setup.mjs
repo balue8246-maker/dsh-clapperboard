@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const release = '@VERSION@', expected = '@PACKAGE_HASH@'
-const upgradeFrom = new Set(['0.5.0-pre.3', '0.4.3', '0.4.2', '0.4.0-beta.2', '0.4.0-beta.3', '0.4.0-beta.3.1'])
+const upgradeFrom = new Set(['0.5.0-pre.5', '0.5.0-pre.3', '0.4.3', '0.4.2', '0.4.0-beta.2', '0.4.0-beta.3', '0.4.0-beta.3.1'])
 const file = `dsh-clapperboard-${release}.tgz`
 const source = join(dirname(fileURLToPath(import.meta.url)), file)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
