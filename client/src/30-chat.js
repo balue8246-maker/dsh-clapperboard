@@ -1309,6 +1309,8 @@ SOFTWARE.
     // Host whether it changed: each Room tells the parts under its own Viewer, through this. The empty stage has no
     // provider and polls its own row every 6 s.
     const FilmPoll=React.createContext(null)
+    // Whether the start box is the one box here (startsHere, 32-split.js). A board docked beside a conversation has no column of its own: it stays.
+    const StartsHere=React.createContext(true)
     function useFilmPoll(fn){
       const hub=React.useContext(FilmPoll),ref=useRef(fn)
       ref.current=fn
@@ -1321,7 +1323,7 @@ SOFTWARE.
     }
     function Room({film,back,slot,shell}){
       const [data,set]=useState(),[error,fail]=useState(),[chat,talk]=useState(false),[binding,bind]=useState(false)
-      const [wide,expand]=useState(false),[focus,aim]=useState(film.latest||shell?.narrow?0:1)
+      const [wide,expand]=useState(false),[focus,aim]=useState(film.latest||shell?.narrow||shell?.first?0:1)
       // If the director delivers a first cut while a local desk is open, keep the editor mounted until it closes.
       const [desk,setDesk]=useState(null)
       const room=useRef(),ticket=useRef(0),id=film.id,sid=sidOf(data?.film||film)
@@ -1385,14 +1387,14 @@ SOFTWARE.
       useEffect(()=>{if(met&&sid){meet(0);showChat()}},[met,sid])
       // In the page the films rail's switch stands where the way back used to be.
       const home=shell?shell.bar.rail:back&&tool('back','片库',back)
-      return h('div',{ref:room,className:'cb-room'+(embedded?' split':'')+(chat?' talking':'')+(wide?' wide':'')},
+      return h(StartsHere.Provider,{value:shell?shell.first:true},h('div',{ref:room,className:'cb-room'+(embedded?' split':'')+(chat?' talking':'')+(wide?' wide':'')},
         embedded&&div('cb-tabs',home,btn(t('板子'),()=>talk(false),chat?'':'cb-on'),btn(t('对话'),showChat,chat?'cb-on':'')),
         div('cb-board',failure(error,refresh),
           !desk&&data?.versions.length?h(FilmPoll.Provider,{value:hub.current},h(Viewer,{data,refresh,sid,back,bar,wide,expand,showChat:embedded?showChat:shell?()=>bind(true):null})):
             desk||!film.latest?h(StoryVoid,{desk,setDesk,film,home,end:bar?.chat,talk:embedded?showChat:sid?()=>composerFocus(sid):()=>bind(true)}):group(div('cb-head',home),div('cb-blank')),
           !sid&&!shell&&btn(t('找导演'),()=>bind(true),'cb-bind-btn'),
           binding&&!sid&&h(Bind,{film,done:ok=>{bind(false);refresh();if(ok&&shell)meet(n=>n+1)}})),
-        embedded&&shell?.gap,embedded&&div('cb-chat',h(Director,{...slot,key:sid,sid,focus})))
+        embedded&&shell?.gap,embedded&&div('cb-chat',h(Director,{...slot,key:sid,sid,focus}))))
     }
     function Page(props){
       return div('cb-page',h('style',null,CSS+STYLES.join('')),h(Shell,{slot:props}))

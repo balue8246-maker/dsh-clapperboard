@@ -22,8 +22,8 @@ test('docs: what they tell him to download and install is this version', () => {
 
 test('docs: every version the installer upgrades from is named to him, and no other', () => {
   const list = [.../upgradeFrom = new Set\(\[([^\]]+)\]/.exec(read('dev/handoff/setup.mjs'))[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
-  assert.ok(list.includes('0.4.3'), 'the version people have now')
-  const named = (text) => [...new Set(text.match(/\b0\.4\.\d+(?:-beta(?:\.\d+)+)?/g))].sort()
+  for (const v of ['0.4.3', '0.5.0-pre.3']) assert.ok(list.includes(v), `${v} was given out in public`)
+  const named = (text) => [...new Set(text.match(/\b0\.\d+\.\d+-(?:beta(?:\.\d+)+|pre\.\d+)|\b0\.4\.\d+/g))].sort()
   const line = (file, start) => read(file).split('\n').find((row) => row.includes(start))
   assert.deepEqual(named(line('dev/handoff/README.md', '帮我升级')), [...list].sort())
   assert.deepEqual(named(line('docs/INSTALL.md', '升级**：')), [...list].sort())

@@ -86,21 +86,24 @@ test('dragging a file: enter, over, leave and drop all stay with the board, so t
 
 test('the start box: his words leave it only when the director\'s box really took them', async () => {
   const from = src.indexOf('      async function tell(words){'), body = src.slice(from, src.indexOf('\n      }\n', from) + 9)
-  const run = async (answer, box = { draft: '', occurrences: [] }) => {
-    const seen = { cleared: 0, said: [], opened: 0, asked: 0 }
+  const run = async (answer, box = { draft: '', occurrences: [] }, sends = true) => {
+    const seen = { cleared: 0, said: [], opened: 0, asked: 0, sent: 0 }, startPut = new Set()
     const env = { film: { id: 'f' }, sidOf: () => 'sid', chipInputOf: () => box && { state: { getSnapshot: () => box } },
       composerFill: (sid, prompt) => { seen.asked++; assert.equal(sid, 'sid'); assert.deepEqual(prompt, { text: '拍一只猫', references: [] }); return answer },
-      say: (x) => seen.said.push(x), talk: () => seen.opened++, startKept: new Map(), startPut: new Set(), startDone: () => seen.cleared++ }
+      say: (x) => seen.said.push(x), talk: () => seen.opened++, startKept: new Map(), startPut, startDone: () => seen.cleared++,
+      composerSend: () => { seen.sent++; return sends } }
     await new Function(...Object.keys(env), body + '\nreturn tell')(...Object.values(env))('拍一只猫')
-    return seen
+    return { ...seen, waits: startPut.size }
   }
-  assert.deepEqual(await run('applied'), { cleared: 1, said: [], opened: 1, asked: 1 })
+  assert.deepEqual(await run('applied'), { cleared: 1, said: [], opened: 1, asked: 1, sent: 1, waits: 0 })
+  // DSH did not send them: they are in its box, waiting for his arrow, and not here as well.
+  assert.deepEqual(await run('applied', undefined, false), { cleared: 1, said: [], opened: 1, asked: 1, sent: 1, waits: 1 })
   for (const [answer, words] of [['blocked', /话还在这里/], ['missing', /话还在这里/], ['preserved', /还有没发的话/]]) {
     const r = await run(answer)
-    assert.equal(r.cleared, 0); assert.equal(r.opened, 1); assert.match(r.said[0], words)
+    assert.equal(r.cleared, 0); assert.equal(r.sent, 0); assert.equal(r.opened, 1); assert.match(r.said[0], words)
   }
   const waiting = await run('applied', { draft: '还没发', occurrences: [] })
-  assert.equal(waiting.asked, 0); assert.equal(waiting.cleared, 0)
+  assert.equal(waiting.asked, 0); assert.equal(waiting.sent, 0); assert.equal(waiting.cleared, 0)
 })
 
 test('the reference page: a film without a start box can get to combining takes from here; from the start box it is not said twice', () => {
@@ -119,4 +122,10 @@ test('the reference page: a film without a start box can get to combining takes 
   assert.equal(labels({ study: { frames: [] } }).said, false)
   assert.equal(labels({ link: 'https://v.douyin.com/abc/' }).said, false)
   assert.match(src, /open\(k,\{text:text\.trim\(\)\}\)/)
+})
+
+test('the name over the box keeps its width inside a stage button, and its own colours on the dark stage', () => {
+  const rule = src.match(/\.cb-view \.cb-start-list \.cb-mark-btn,[^}]*\}/)?.[0] || ''
+  assert.match(rule, /justify-content:stretch/)
+  assert.match(src, /\.cb-start-list>\.cb-mark-stage\{--cb-mark-ink:var\(--ink\)/)
 })

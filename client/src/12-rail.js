@@ -26,6 +26,7 @@
     const RAIL_COPY='M10.5 8h7A2.5 2.5 0 0 1 20 10.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 8 17.5v-7A2.5 2.5 0 0 1 10.5 8ZM16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8'
     const RAIL_BIN='M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.8 11.3c.1 1 .9 1.7 1.9 1.7h5.6c1 0 1.8-.7 1.9-1.7L17.5 7'
     const RAIL_MODELS='M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4'
+    const RAIL_TASTE='M12 19.6S4.6 15.3 4.6 10a3.9 3.9 0 0 1 7.4-1.8A3.9 3.9 0 0 1 19.4 10c0 5.3-7.4 9.6-7.4 9.6Z'
     const RAIL_HELP='M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.1'
     const railDots=()=>h('svg',{width:18,height:18,viewBox:'0 0 24 24','aria-hidden':true,fill:'currentColor'},
       h('circle',{cx:6,cy:12,r:1.7}),h('circle',{cx:12,cy:12,r:1.7}),h('circle',{cx:18,cy:12,r:1.7}))
@@ -241,10 +242,11 @@
             bin&&deleted.map(f=>h(RailGone,{key:f.id,film:f,undo:()=>restore(f)}))),
           h(Shelf,{film,lib}),
           failure(error||listError,refreshList),
-          // The foot: 模型 and 怎么用, always there and in words.
+          // The foot: 模型, 口味 and 怎么用, always there and in words.
           div('cb-rail-foot',
             btn(group(railIcon(RAIL_MODELS,{className:'cb-rail-footicon'}),span('',t('模型')),lack>0&&h('i',{className:'cb-rail-dot'})),()=>firstRun.open('models'),'cb-rail-footbtn',
               {title:lack>0?modelsTitle(models):undefined}),
+            btn(group(railIcon(RAIL_TASTE,{className:'cb-rail-footicon'}),span('',t('口味'))),()=>firstRun.open('taste'),'cb-rail-footbtn'),
             btn(group(railIcon(RAIL_HELP,{className:'cb-rail-footicon'}),span('',t('怎么用'))),()=>firstRun.open('guide'),'cb-rail-footbtn'))),
         menuFilm&&div('cb-rail-menu',h('div',{style:{left:menu.left+'px',top:menu.top+'px',transformOrigin:menu.from},role:'menu'},
           btn(group(railIcon(RAIL_PEN),t('改名')),()=>{setMenu(null);edit(menuFilm.id)},'',{role:'menuitem'}),
@@ -340,7 +342,7 @@
  .cb-rail .cb-rail-footbtn{position:relative;flex:none;height:44px;padding:0 12px;gap:8px;border-radius:8px;color:var(--sub);font-size:13px;font-weight:600;white-space:nowrap}
  .cb-rail .cb-rail-footbtn:hover{background-color:var(--raise);color:var(--ink)}
  .cb-rail-dot{align-self:flex-start;flex:none;width:8px;height:8px;margin:11px -4px 0 -3px;border-radius:50%;background:var(--pink)}
- @container (width < 216px){.cb-rail-footicon{display:none}}
+ @container (width < 272px){.cb-rail-footicon{display:none}}
  /* naming a new film in the column: the whole row is the box, so its hint is read to the end */
  .cb-split-root:not(.cb-split-wall) .cb-rail-naming .cb-rail-thumb{display:none}
  .cb-split-root:not(.cb-split-wall) .cb-rail-naming .cb-rail-meta{padding-right:0}

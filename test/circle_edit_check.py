@@ -73,9 +73,6 @@ def spec(points):
 
 class Circle(unittest.TestCase):
     def setUp(self):
-        opened = mock.patch.object(ce, "OPEN", True)  # 这一版默认关着；算法照样测，免得关着关着坏了
-        opened.start()
-        self.addCleanup(opened.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
@@ -90,32 +87,41 @@ class Circle(unittest.TestCase):
         return self.run_("plan", "--src", src, "--start", 0, "--end", n - 1, "--key", 0, "--polygon", spec(ring(*LAMP[:2], 62) if poly is None else poly),
                          "--say", "make the lamp warm", "-o", self.dir / out, *more)
 
-    def edit(self, how="warm", out="w"):
-        """假装是图片模型：按 crop.png 的坐标把灯改掉。"""
+    def remake(self, change, out="w", keep=None, name="ed"):
+        """假装是改视频的模型：整个画面都重画一遍（偏一点色、糊一点），再照 change(第几帧, 画面) 改那一处。"""
         plan = json.loads((self.dir / out / "plan.json").read_text())
-        x, y, w, h = plan["crop"]
-        img = ce.read_rgb(self.dir / out / "crop.png").astype(np.float32)
-        k = img.shape[1] / w
-        c = int((LAMP[0] - x) * k), int((LAMP[1] - y) * k)
-        m = cv.circle(np.zeros(img.shape[:2], np.float32), c, int((LAMP[2] - 3) * k), 1, -1)[..., None]
-        if how == "warm":
-            img += m * np.float32([90, 50, -40])
-        elif how == "wide":                                    # 改到圈外去了
-            img += cv.circle(np.zeros(img.shape[:2], np.float32), c, int(80 * k), 1, -1)[..., None] * np.float32([70, 40, -30])
-        elif how == "hue":                                     # 只换颜色，明暗一点没变
-            img += m * np.float32([60, -20, -54.4])
-        elif how == "redraw":
-            img = np.random.default_rng(1).normal(128, 60, img.shape)
-        path = self.dir / f"{how}.png"
-        ce.write_rgb(path, img)
-        return path
+        w, h = plan["size"]
+        X, Y = plan["canvas"][2:]
+        film = []
+        for t, f in enumerate(decode(self.dir / out / "clip.mp4")):
+            f = cv.GaussianBlur(f, (0, 0), .6).astype(np.float32) * np.float32([.97, 1, .96]) + np.float32([6, 2, 5])
+            f[Y:Y + h, X:X + w] = change(min(t, plan["count"] - 1), f[Y:Y + h, X:X + w].copy())
+            film.append(np.clip(f, 0, 255).astype(np.uint8))
+        return save(self.dir / f"{name}.mp4", np.stack(film[:keep]))
+
+    def edit(self, how="warm", out="w", own=0):
+        """灯跟着镜头走（own 是它自己每帧多走的），模型把它改掉。"""
+        first = json.loads((self.dir / out / "plan.json").read_text())["start"]
+
+        def change(t, img):
+            t += first
+            c = LAMP[0] - 2 * t + own * t, LAMP[1] - t
+            m = cv.circle(np.zeros(img.shape[:2], np.float32), c, LAMP[2] - 3, 1, -1)[..., None]
+            if how == "warm":
+                return img + m * np.float32([90, 50, -40])
+            if how == "hue":                                   # 只换颜色，明暗一点没变
+                return img + m * np.float32([60, -20, -54.4])
+            return np.random.default_rng(t).normal(128, 60, img.shape) if how == "redraw" else img
+        return self.remake(change, out, name=how)
 
     def test_change_follows_the_shot_and_the_rest_is_untouched(self):
         src = save(self.dir / "src.mp4", shot())
         code, said = self.plan(src)
         self.assertEqual(code, 0, said)
         job = json.loads((self.dir / "w/job.json").read_text())["w"]
-        self.assertEqual((job["kind"], Path(job["refs"][0]).name), ("img.ref", "crop.png"))
+        self.assertEqual((job["kind"], Path(job["video"]).name), ("vid.edit", "clip.mp4"))
+        sent = len(list(decode(self.dir / "w/clip.mp4")))       # 不够 2 秒的补到 2 秒；个数是 4 的倍数加 1，模型才一帧不少地还回来
+        self.assertEqual((sent, sent % 4), (49, 1))
         out = self.dir / "new.mkv"
         code, said = self.run_("apply", self.dir / "w", "--edited", self.edit(), "-o", out)
         self.assertEqual(code, 0, said)
@@ -132,34 +138,80 @@ class Circle(unittest.TestCase):
             self.assertTrue((Y0[far] == Y1[far]).all(), f"第 {t} 帧圈外动了")
             self.assertTrue((U0[far[::2, ::2]] == U1[far[::2, ::2]]).all() and (V0[far[::2, ::2]] == V1[far[::2, ::2]]).all())
 
-    def test_a_thing_moving_by_itself_is_turned_down(self):
-        src = save(self.dir / "src.mp4", shot(own=5))
-        code, said = self.plan(src, ring(LAMP[0], LAMP[1], 62))
-        if code == 0:                                          # 圈里只有一部分在动时 plan 只提醒，apply 拦
-            code, said = self.run_("apply", self.dir / "w", "--edited", self.edit(), "-o", self.dir / "new.mkv")
-        self.assertEqual(code, 3, said)
-        self.assertIn("整镜重拍", said)
+    def test_a_thing_moving_by_itself_is_followed(self):
+        src, out = save(self.dir / "src.mp4", shot(own=5)), self.dir / "new.mkv"
+        self.assertEqual(self.plan(src)[0], 0)
+        code, said = self.run_("apply", self.dir / "w", "--edited", self.edit(own=5), "-o", out)
+        self.assertEqual(code, 0, said)
+        old, new = ce.Clip(src, 0, N), ce.Clip(out, 0, N)
+        for t in range(N):
+            x, y = LAMP[0] + 3 * t, LAMP[1] - t
+            self.assertGreater((new.rgb(t) - old.rgb(t))[y - 15:y + 15, x - 15:x + 15, 0].mean(), 60, f"第 {t} 帧没跟住")
 
-    def test_small_circle_is_caught_and_grow_fixes_it(self):
+    def test_a_circle_that_misses_the_thing_says_so_and_grow_fixes_it(self):
         src = save(self.dir / "src.mp4", shot())
-        self.assertEqual(self.plan(src, ring(*LAMP[:2], 62))[0], 0)
-        edited = self.edit("wide")
+        self.assertEqual(self.plan(src, ring(*LAMP[:2], 24))[0], 0)
+        edited = self.edit()
         code, said = self.run_("apply", self.dir / "w", "--edited", edited, "-o", self.dir / "a.mkv")
         self.assertEqual(code, 3, said)
-        grow = re.search(r"--grow ([\d.]+)", said)[1]           # 照它说的倍数再跑一次就该好
-        code, said = self.run_("apply", self.dir / "w", "--edited", edited, "--grow", grow, "-o", self.dir / "b.mkv")
+        self.assertIn("圈没有包住", said)
+        grow = re.search(r"--grow ([\d.]+)", said)[1]           # 照它说的倍数再跑一次就该好，不用重新出视频
+        code, said = self.run_("apply", self.dir / "w", "--edited", edited, "--grow", grow, "-o", self.dir / "a.mkv")
         self.assertEqual(code, 0, said)
-        self.assertEqual(self.plan(src, ring(*LAMP[:2], 6))[0], 3)
+        self.assertEqual(self.plan(src, ring(*LAMP[:2], 3))[0], 3)
+
+    def test_what_the_model_nudged_is_not_taken_for_the_change(self):
+        """灯旁边一根杆子：模型把它挪了几像素、又早走了一帧。这不是改动：不拦，也不贴。"""
+        def pole(img, x):
+            return cv.line(img, (x, 60), (x, 330), (20, 20, 20), 7)
+        film = np.stack([pole(np.ascontiguousarray(f), 380 + 6 * (t // 2)) for t, f in enumerate(shot())])
+        src, out = save(self.dir / "src.mp4", film), self.dir / "new.mkv"
+        self.assertEqual(self.plan(src)[0], 0)
+        clean = shot()
+
+        def change(t, img):
+            img = pole(np.ascontiguousarray(clean[t]).astype(np.float32), 383 + 6 * (min(t + 1, N - 1) // 2))
+            return img + cv.circle(np.zeros(img.shape[:2], np.float32), (LAMP[0] - 2 * t, LAMP[1] - t), 37, 1, -1)[..., None] * np.float32([90, 50, -40])
+        code, said = self.run_("apply", self.dir / "w", "--edited", self.remake(change), "-o", out)
+        self.assertEqual(code, 0, said)
+        old, new = ce.Clip(src, 0, N), ce.Clip(out, 0, N)
+        for t in range(N):
+            self.assertTrue((old.raw[t][:H, 372:] == new.raw[t][:H, 372:]).all(), f"第 {t} 帧把杆子也换了")
+
+    def test_a_video_that_came_back_short_or_in_another_shape_is_not_used(self):
+        src = save(self.dir / "src.mp4", shot())
+        self.assertEqual(self.plan(src)[0], 0)
+        short = self.remake(lambda t, img: img, keep=45)
+        tall = save(self.dir / "tall.mp4", np.zeros((49, 360, 360, 3), np.uint8))
+        for path, words in ((short, "回来 45 帧"), (tall, "画幅不同"), (self.dir / "w/look.jpg", "对不")):
+            with self.subTest(path.name), self.assertRaises(CtvError) as e:
+                self.run_("apply", self.dir / "w", "--edited", path, "-o", self.dir / "a.mkv")
+            self.assertIn(words, str(e.exception))
+        with mock.patch.object(ce, "EDIT_MAX", 12):
+            code, said = self.plan(src, out="long")
+        self.assertEqual(code, 3, said)
+        self.assertIn("切成两镜", said)
+
+    def test_an_odd_shape_is_sent_with_bars_and_comes_back_without(self):
+        src = save(self.dir / "src.mp4", shot()[:, 40:310])      # 640x270，模型没有这种画幅
+        self.assertEqual(self.plan(src, ring(LAMP[0], LAMP[1] - 40, 62))[0], 0)
+        W2, H2, x, y = json.loads((self.dir / "w/plan.json").read_text())["canvas"]
+        self.assertLess(abs(W2 / H2 / (21 / 9) - 1), .02)
+        self.assertEqual((W2, x, y), (640, 0, (H2 - 270) // 2))
+        code, said = self.run_("apply", self.dir / "w", "--edited", self.remake(lambda t, img: img + cv.circle(np.zeros(img.shape[:2], np.float32), (LAMP[0] - 2 * t, LAMP[1] - 40 - t), 37, 1, -1)[..., None] * np.float32([90, 50, -40])), "-o", self.dir / "a.mkv")
+        self.assertEqual(code, 0, said)
+        new = ce.Clip(self.dir / "a.mkv", 0, N)
+        self.assertEqual((new.w, new.h), (640, 270))
 
     def test_a_taken_name_is_left_alone_and_a_refusal_leaves_no_file(self):
         """同一镜改第二次：名字撞上旧素材或原片就停，一个字节都不碰；没通过的不留文件，照提示重跑还能用原来的名字。"""
         src = save(self.dir / "src.mkv", shot())
         self.assertEqual(self.plan(src)[0], 0)
-        good, wide = self.edit(), self.edit("wide")
+        good, bad = self.edit(), self.edit("none")
         first, again = self.dir / "shots/s1_v2.mkv", self.dir / "shots/s1_v3.mkv"
         self.assertEqual(self.run_("apply", self.dir / "w", "--edited", good, "-o", first)[0], 0)
         for path in (first, src):
-            for edited in (good, wide):                         # 能用的、会被拒的，都不许碰
+            for edited in (good, bad):                         # 能用的、会被拒的，都不许碰
                 was = path.read_bytes()
                 try:
                     code, said = self.run_("apply", self.dir / "w", "--edited", edited, "-o", path)
@@ -168,10 +220,10 @@ class Circle(unittest.TestCase):
                 self.assertTrue(path.read_bytes() == was, f"{path.name} 被换掉了")
                 self.assertEqual(code, 1, said)
                 self.assertIn("已经在了", said)
-        code, said = self.run_("apply", self.dir / "w", "--edited", wide, "-o", again)
+        code, said = self.run_("apply", self.dir / "w", "--edited", bad, "-o", again)
         self.assertEqual(code, 3, said)
         self.assertEqual([f.name for f in again.parent.iterdir()], [first.name])
-        code, said = self.run_("apply", self.dir / "w", "--edited", wide, "--grow", re.search(r"--grow ([\d.]+)", said)[1], "-o", again)
+        code, said = self.run_("apply", self.dir / "w", "--edited", good, "-o", again)
         self.assertEqual(code, 0, said)
         self.assertTrue(again.exists())
 
@@ -204,8 +256,8 @@ class Circle(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertLess(abs(ratio(vstream(probe(self.dir / "new.mkv"))["r_frame_rate"]) - ratio(vs["avg_frame_rate"])), .02)
 
-    def test_only_a_new_colour_on_the_same_pattern_goes_through(self):
-        """条纹灯整块换颜色能过；换花纹、加东西、擦掉都要拦，并给出能直接对他说的原因。"""
+    def test_new_pattern_added_and_removed_things_go_through(self):
+        """换花纹、加一样东西、擦掉一样东西：改过的和要的一样，每一帧都是。"""
         base = world()
         x, y, r = LAMP
         X, Y = np.meshgrid(np.arange(base.shape[1]), np.arange(base.shape[0]))
@@ -213,30 +265,20 @@ class Circle(unittest.TestCase):
         stripes = lambda on, a, b: np.where(on[..., None], np.float32(a), np.float32(b))  # noqa: E731
         old = np.where(disc, stripes((X - x) // 10 % 2 == 0, [220, 180, 60], [235, 230, 215]), base).astype(np.uint8)
         src = save(self.dir / "src.mp4", np.stack([old[t:t + H, 2 * t:2 * t + W] for t in range(N)]))
-        code, said = self.plan(src)
-        self.assertEqual(code, 0, said)
-        self.assertIn("下巴", said)
-        px, py, w, h = json.loads((self.dir / "w/plan.json").read_text())["crop"]
-        bare = cv.inpaint(old, (cv.circle(np.zeros(old.shape[:2], np.uint8), (x, y), r + 3, 1, -1)), 5, cv.INPAINT_TELEA)
-        thing = cv.circle(old.copy(), (x + 4, y + 4), 13, (40, 120, 50), -1)
-        for name, new, want in (("colour", np.where(disc, stripes((X - x) // 10 % 2 == 0, [200, 40, 40], [235, 230, 215]), old), 0),
-                                ("pattern", np.where(disc, stripes((X + Y - x) // 14 % 2 == 0, [200, 40, 40], [235, 230, 215]), old), 3),
-                                ("add", thing, 3), ("erase", bare, 3)):
-            with self.subTest(name):
-                ce.write_rgb(self.dir / f"{name}.png", cv.resize(new.astype(np.float32)[py:py + h, px:px + w], (1024, round(1024 * h / w)), interpolation=cv.INTER_CUBIC))
-                code, said = self.run_("apply", self.dir / "w", "--edited", self.dir / f"{name}.png", "-o", self.dir / f"{name}.mkv")
-                self.assertEqual(code, want, said)
-                self.assertEqual((self.dir / f"{name}.mkv").exists(), want == 0)
-                self.assertEqual("对他说：这处要整镜重拍，因为" in said, want == 3, said)
-
-    def test_switched_off_it_says_reshoot_and_does_nothing(self):
-        src = save(self.dir / "src.mp4", shot())
         self.assertEqual(self.plan(src)[0], 0)
-        with mock.patch.object(ce, "OPEN", False):
-            for code, said in (self.plan(src, out="off"), self.run_("apply", self.dir / "w", "--edited", self.edit(), "-o", self.dir / "new.mkv")):
-                self.assertEqual(code, 3, said)
-                self.assertIn("对他说：这处要整镜重拍，因为", said)
-        self.assertFalse((self.dir / "off").exists() or (self.dir / "new.mkv").exists())
+        bare = cv.inpaint(old, (cv.circle(np.zeros(old.shape[:2], np.uint8), (x, y), r + 3, 1, -1)), 5, cv.INPAINT_TELEA)
+        for name, new in (("pattern", np.where(disc, stripes((X + Y - x) // 14 % 2 == 0, [200, 40, 40], [235, 230, 215]), old)),
+                          ("add", cv.circle(old.copy(), (x + 4, y + 4), 13, (40, 120, 50), -1)), ("erase", bare)):
+            with self.subTest(name):
+                want = new.astype(np.float32)
+                edited = self.remake(lambda t, img: want[t:t + H, 2 * t:2 * t + W] * .97 + 4, name=name)  # noqa: B023
+                code, said = self.run_("apply", self.dir / "w", "--edited", edited, "-o", self.dir / f"{name}.mkv")
+                self.assertEqual(code, 0, said)
+                got = ce.Clip(self.dir / f"{name}.mkv", 0, N)
+                for t in range(N):
+                    box = np.s_[y - t - 45:y - t + 45, x - 2 * t - 45:x - 2 * t + 45]
+                    off = np.abs(ce.blur(got.rgb(t), 1.5) - ce.blur(want[t:t + H, 2 * t:2 * t + W].copy(), 1.5))[box]
+                    self.assertLess((off.max(2) > 45).mean(), .03, f"第 {t} 帧")
 
     def test_grain_is_not_a_change_but_a_small_real_one_is(self):
         """带颗粒的成片重新编码，颗粒每次都不同：不算别的镜头变了；别的镜头里真换了一小块要说。"""
@@ -278,12 +320,8 @@ class Circle(unittest.TestCase):
         self.assertEqual(code, 0, said)
         plan = json.loads((self.dir / "w/plan.json").read_text())
         self.assertEqual([plan[k] for k in ("head", "tail", "k", "start", "count")], [1, 2, 1, N, N])
-        x, y, w, h = plan["crop"]
-        img = ce.read_rgb(self.dir / "w/crop.png").astype(np.float32)
-        k = img.shape[1] / w
-        img += cv.circle(np.zeros(img.shape[:2], np.float32), (int((LAMP[0] - 2 - x) * k), int((LAMP[1] - 1 - y) * k)), int(37 * k), 1, -1)[..., None] * np.float32([90, 50, -40])
-        ce.write_rgb(self.dir / "ed.png", img)
-        code, said = self.run_("apply", self.dir / "w", "--edited", self.dir / "ed.png", "-o", self.dir / "new.mkv", "--cut-out", self.dir / "cut_v2.json")
+        edited = self.remake(lambda t, img: img + cv.circle(np.zeros(img.shape[:2], np.float32), (LAMP[0] - 2 * t, LAMP[1] - t), 37, 1, -1)[..., None] * np.float32([90, 50, -40]))
+        code, said = self.run_("apply", self.dir / "w", "--edited", edited, "-o", self.dir / "new.mkv", "--cut-out", self.dir / "cut_v2.json")
         self.assertEqual(code, 0, said)
         before, after = (json.loads((self.dir / f"cut_{v}.json").read_text())["shots"] for v in ("v1", "v2"))
         self.assertEqual([(s["id"], s["frames"]) for s in before], [(s["id"], s["frames"]) for s in after])
@@ -330,46 +368,6 @@ class Circle(unittest.TestCase):
         self.assertEqual(code, 3, said)
         self.assertIn("没切开", said)
 
-    def test_a_coat_cut_by_the_picture_edge_is_changed_down_to_the_edge(self):
-        """衣服伸到画面外，镜头往下移：新露出来的那几行也要改；露得多了就说做不到。"""
-        base = world()
-        base[260:, 200:400] = base[260:, 200:400] // 3 + 70
-        spot = [(185, 245), (400, 245), (400, 359), (185, 359)]
-        for n, want in ((7, 0), (N, 3)):
-            film = np.stack([base[t:t + H, t:t + W] for t in range(n)])
-            src = save(self.dir / f"{n}.mp4", film)
-            code, said = self.plan(src, spot, n=n, out=f"w{n}")
-            self.assertEqual(code, 0, said)
-            x, y, w, h = json.loads((self.dir / f"w{n}/plan.json").read_text())["crop"]
-            img = ce.read_rgb(self.dir / f"w{n}/crop.png").astype(np.float32)
-            k = img.shape[1] / w
-            img[int((262 - y) * k):, int((203 - x) * k):int((397 - x) * k)] += np.float32([70, 0, -30])
-            ce.write_rgb(self.dir / f"{n}.png", img)
-            code, said = self.run_("apply", self.dir / f"w{n}", "--edited", self.dir / f"{n}.png", "-o", self.dir / f"{n}.mkv")
-            self.assertEqual(code, want, said)
-            if want:
-                self.assertIn("被画面边切掉", said)
-                continue
-            old, new = ce.Clip(src, 0, n), ce.Clip(self.dir / f"{n}.mkv", 0, n)
-            for t in range(n):
-                gain = (new.rgb(t) - old.rgb(t))[-2:, 230:360, 0].mean()
-                self.assertGreater(gain, 45, f"第 {t} 帧最下面两行没改到")
-
-    def test_what_was_drawn_in_keeps_its_shape(self):
-        """改图整张挪了一点要对回来，但改上去的条纹、酥皮不能跟着原来的花纹被揉歪。"""
-        K = world()[60:360, 100:500].astype(np.float32)
-        Y, X = np.mgrid[:300, :400]
-        old, new = ((X + Y // 2) // 14 % 2)[..., None], ((X - Y // 3) // 18 % 2)[..., None]
-        spot = ((abs(X - 200) < 90) & (abs(Y - 150) < 60))[..., None]
-        K = np.where(spot, np.where(old, np.float32([230, 190, 70]), np.float32([245, 240, 225])), K)
-        want = np.where(spot, np.where(new, np.float32([200, 30, 30]), np.float32([245, 240, 235])), K).astype(np.float32)
-        sent = ce.warp(want, X - 2 - 2 * np.sin(Y / 60), Y + 1.5, cv.INTER_CUBIC, cv.BORDER_REPLICATE)
-        got, _ = ce.align_edit(sent, K, ce.Scale(1280, 720))
-        inside = (abs(X - 200) < 80) & (abs(Y - 150) < 50)
-        off = np.abs(ce.blur(got - want, 1.5)).max(2)
-        self.assertLess((off[inside] > 60).mean(), .05)
-        self.assertLess(np.abs(got - want)[~cv.dilate(spot.astype(np.uint8), np.ones((25, 25))).astype(bool)].mean(), 4)
-
     def test_neighbour_frames_at_the_end_of_the_shot_are_named(self):
         """剪辑表的切点晚了一帧、早了两帧：说清往哪挪几帧，不能说成「没切开、两镜一起改」。"""
         other = 255 - shot()[:, ::-1]
@@ -386,24 +384,27 @@ class Circle(unittest.TestCase):
             self.run_("plan", "--src", self.dir / "src.mp4", "--start", N, "--end", 2 * N, "--polygon", spec(ring(*LAMP[:2], 62)), "--say", "x", "-o", self.dir / "w")
         self.assertIn(f"--end 改成 {2 * N - 1} ", str(e.exception))
 
-    def test_a_change_with_holes_in_it_is_turned_down(self):
-        """灯没动，但光暗下去了，或者有东西从前面经过：对不上的地方留了原片，改动就破了；只压着一道细线的不算破。"""
+    def test_light_that_fades_and_someone_walking_past_are_fine(self):
+        """光暗下去，或者有东西从前面经过：改好的视频里本来就有，跟着走。"""
         def dim(frames):
             return np.stack([np.clip(f * (1 - .4 * t / (N - 1)), 0, 255).astype(np.uint8) for t, f in enumerate(frames)])
-        def passing(frames, wide):
-            out = frames.copy()
-            for t, f in enumerate(out):
-                x = LAMP[0] - 2 * t - 60 + 8 * t
-                cv.line(f, (x, 90), (x + 6, 250), (30, 200, 230), wide)
-            return out
-        for name, frames, want in (("dim", dim(shot()), 3), ("person", passing(shot(), 24), 3), ("line", passing(shot(), 1), 0)):
+
+        def passing(t, f):
+            x = LAMP[0] - 2 * t - 90 + 12 * t
+            return cv.line(np.ascontiguousarray(f), (x, 90), (x + 6, 250), (30, 200, 230), 24)
+        for name, frames in (("dim", dim(shot())), ("person", np.stack([passing(t, f) for t, f in enumerate(shot())]))):
             with self.subTest(name):
                 src = save(self.dir / f"{name}.mp4", frames)
-                code, said = self.plan(src, out=name)
+                self.assertEqual(self.plan(src, out=name)[0], 0)
+                clean = shot()
+
+                def change(t, img):
+                    light = 1 - .4 * t / (N - 1) if name == "dim" else 1  # noqa: B023
+                    img = clean[t] * light  # noqa: B023
+                    img = img + cv.circle(np.zeros(img.shape[:2], np.float32), (LAMP[0] - 2 * t, LAMP[1] - t), 37, 1, -1)[..., None] * np.float32([90, 50, -40]) * light
+                    return img if name == "dim" else passing(t, np.clip(img, 0, 255).astype(np.uint8)).astype(np.float32)  # noqa: B023
+                code, said = self.run_("apply", self.dir / name, "--edited", self.remake(change, name, name=name + "-ed"), "-o", self.dir / f"{name}.mkv")
                 self.assertEqual(code, 0, said)
-                code, said = self.run_("apply", self.dir / name, "--edited", self.edit(out=name), "-o", self.dir / f"{name}.mkv")
-                self.assertEqual(code, want, said)
-                self.assertEqual("破了洞" in said, want == 3, said)
 
     def test_png_sequence_and_ten_bit(self):
         frames = shot(8)

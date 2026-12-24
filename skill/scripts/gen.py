@@ -12,6 +12,7 @@
 
 jobs.json：{"<任务名>": {"kind": "<能力>", "prompt": "...", "provider": "可选，覆盖路由", ...}}（模板见 ../templates/jobs.json）
   能力：img.gen 文生图 · img.ref 参考图改图（refs[]）· vid.i2v 图生视频（first_frame）· vid.flf 首尾帧（first_frame+last_frame）
+        vid.edit 改一段现成的视频（video 本地 mp4；只改圈里一处走 circle_edit.py，它会写好任务）
         vid.t2v 文生视频（mopass:seedance 可加 refs[] = reference_image 全模态参考，≤9 张，提示词用 @图片N；和首尾帧互斥）
         · aud.music 配乐 · aud.sfx 音效
   Seedance 2.5（mopass:seedance / ark:seedance 同一入口）还可写：reference_videos[{path|url,role?}]
@@ -66,7 +67,7 @@ from providers.common import (RUNNABLE, Ctx, GenError, alternatives, append_veri
                               sanitize_record_value, summarize_references, route_entries, verified_path,
                               valid_task_id, verified_record)
 
-GEN_CAPS = ("img.gen", "img.ref", "vid.i2v", "vid.flf", "vid.t2v", "aud.music", "aud.sfx", "aud.tts")
+GEN_CAPS = ("img.gen", "img.ref", "vid.i2v", "vid.flf", "vid.t2v", "vid.edit", "aud.music", "aud.sfx", "aud.tts")
 EXT = {"img": "png", "vid": "mp4", "aud": "mp3"}
 MOPASS_IMAGE_NOTE = "mopass:image 路由一次只发一条（跨进程串行排队），别的路由并发不受影响。"
 
@@ -155,9 +156,11 @@ def validate(name: str, job: dict, cap: str, proj: Path, dry: bool) -> list[str]
         raise GenError(f"{name}: vid.i2v 要 first_frame（没有首帧用 vid.t2v）。")
     if cap == "vid.flf" and not (job.get("first_frame") and job.get("last_frame")):
         raise GenError(f"{name}: vid.flf 要 first_frame 和 last_frame。")
+    if cap == "vid.edit" and not job.get("video"):
+        raise GenError(f"{name}: vid.edit 要 video（要改的那一镜，本地 mp4）。")
     if cap == "img.ref" and not (job.get("refs") or job.get("image")):
         raise GenError(f"{name}: img.ref 要 refs[]（参考图）。没有参考图用 img.gen。")
-    for key in ("first_frame", "last_frame"):
+    for key in ("first_frame", "last_frame", "video"):
         if job.get(key) and not local_path(proj, job[key]).exists():
             warns.append(f"{name}: {key} 不存在 {local_path(proj, job[key])}")
     for r in (job.get("refs") or []) + ([job["image"]] if job.get("image") else []):

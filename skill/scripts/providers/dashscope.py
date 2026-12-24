@@ -4,17 +4,18 @@
 - 创建：POST {BASE}/api/v1/services/aigc/video-generation/video-synthesis，头 X-DashScope-Async: enable。
   body = {model, input:{prompt, media:[{type,url}]}, parameters:{reference_task_type, resolution, ratio, duration, audio, watermark}}
 - 查询：GET {BASE}/api/v1/tasks/{task_id}；task_status PENDING→RUNNING→SUCCEEDED/FAILED，成功后 output.video_url。
-- media.type：first_frame / last_frame（和参考互斥）；reference_image（≤50）/ reference_video（≤10，总 ≤45s，只收 URL）/ reference_audio。
+- media.type：first_frame / last_frame（和参考互斥）；reference_image（≤50）/ reference_video（≤10，总 ≤45s；文档写只收 URL，实测 data URL 也收）/ reference_audio。
   提示词里用「图1」「视频1」按各类各自的顺序指代。
 - 时长 2–45 秒，24fps；分辨率 1080P/720P/480P；比例 adaptive/21:9/16:9/4:3/1:1/3:4/9:16。
 
 job 字段（和 Seedance 那套对齐，gen.py 不用分支）：
-  prompt, refs[图片], ref_videos[URL], first_frame, last_frame, duration, ratio, resolution, generate_audio(→audio), model
+  video（kind=vid.edit：要改的本地 mp4，直接装进请求里送，实测 14 MB 收）, prompt, refs[图片], ref_videos[URL 或本地 mp4], first_frame, last_frame, duration, ratio, resolution, generate_audio(→audio), model
   return_last_frame（默认 true）：成功后把无水印尾帧存成 <产物>.last.jpg，给下一镜当首帧接力。
 超时了用 gen.py … <任务名> --resume <task_id> 接着等，别重发。
 """
 from __future__ import annotations
 
+import base64
 import json
 import time
 
@@ -29,6 +30,9 @@ def payload(job, proj) -> dict:
     media = []
     ff, lf = job.get("first_frame"), job.get("last_frame")
     refs, rvids = job.get("refs") or [], job.get("ref_videos") or []
+    edit = job.get("kind") == "vid.edit"
+    if edit:
+        rvids = [job["video"]]
     if (ff or lf) and (refs or rvids):
         raise GenError("首帧/尾帧和参考图/参考视频互斥（HappyWan 素材组合规则），二选一。")
     for p, t in ((ff, "first_frame"), (lf, "last_frame")):
@@ -41,7 +45,10 @@ def payload(job, proj) -> dict:
                       "url": data_url(lp) if lp.exists() else f"data:image/png;base64,<{lp.name} 不存在>"})
     for u in rvids:
         if not str(u).startswith(("http://", "https://", "oss://")):
-            raise GenError(f"参考视频只收公网/OSS URL，不收本地文件：{u}")
+            lp = local_path(proj, u)
+            if not lp.is_file():
+                raise GenError(f"找不到参考视频 {lp}。")
+            u = "data:video/mp4;base64," + base64.b64encode(lp.read_bytes()).decode()
         media.append({"type": "reference_video", "url": u})
     inp = {"prompt": job["prompt"].strip()}
     if media:
@@ -53,6 +60,8 @@ def payload(job, proj) -> dict:
            "audio": bool(job.get("generate_audio", True)),
            "watermark": False,
            "return_last_frame": bool(job.get("return_last_frame", True))}
+    if edit:                                             # 文档：改视频时画幅和时长只能跟着原片；24 帧、帧数 4 的倍数加 1 的才一帧不少地回来
+        par.update(reference_task_type="edit", ratio="adaptive", duration=-1, audio=False, return_last_frame=False)
     return {"model": job.get("model", "HappyWan"), "input": inp, "parameters": par}
 
 

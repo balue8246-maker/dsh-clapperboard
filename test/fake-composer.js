@@ -10,7 +10,7 @@ const port = await read('31-composer-port.js').catch(() => '')
 
 export function fakeComposer({ films = 's:f', storage = new Map(), answers = {}, dom = null, names = [], bound = true } = {}) {
   const calls = [], said = [], shown = []
-  const s = { phase: 'plain', draft: '', draftRev: 1, occurrences: [], queue: [], can: true, takes: true, consumes: true, inits: 'applied' }
+  const s = { phase: 'plain', draft: '', draftRev: 1, occurrences: [], queue: [], can: true, takes: true, consumes: true, inits: 'applied', sends: true, sent: [], blank: true }
   const subs = new Set(), tell = () => subs.forEach(f => f())
   const snapshot = () => ({ phase: s.phase, draft: s.draft, draftRev: s.draftRev, occurrences: s.occurrences.map(o => ({ ...o })), queue: s.queue })
   function append(refs) {
@@ -37,6 +37,12 @@ export function fakeComposer({ films = 's:f', storage = new Map(), answers = {},
     canInsertReferences: () => s.can,
     addReferences(refs) { calls.push(['addReferences', refs.map(r => r.source)]); if (!s.takes) return false; append(refs); return true },
     focus() { calls.push(['focus']) },
+    // DSH takes the draft away once it has it; a send it refuses leaves everything where it was.
+    submit(...how) {
+      calls.push(['submit', ...how])
+      if (!s.sends || !s.draft.trim()) return
+      s.sent.push(s.draft); s.draft = ''; s.occurrences = []; s.blank = false; s.draftRev++; tell()
+    },
   }
   const ctx = {
     bail(self, event, request) {
@@ -51,7 +57,7 @@ export function fakeComposer({ films = 's:f', storage = new Map(), answers = {},
   const binding = { ctx }
   const host = {
     effect() {}, inputTriggers: {}, layout: { selectPanel: id => calls.push(['selectPanel', id]) },
-    sessions: { binding: () => bound ? binding : undefined },
+    sessions: { binding: () => bound ? binding : undefined, list: { getSnapshot: () => ({ byId: { [films.split(':')[0]]: { blank: s.blank } } }), subscribe: f => { subs.add(f); return () => subs.delete(f) } } },
     conversation: { input: {
       for: c => { if (c !== ctx) throw Error('not retained'); return input },
       requestDraftInitialization(b, options) {

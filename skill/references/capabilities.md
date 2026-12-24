@@ -18,6 +18,7 @@
 | `vid.i2v` 图生视频 | 生成镜头：人、手、环境、有视差的运镜（锁首帧，形式才守得住） | **草稿档**（Seedance 2.5 的 `draft: true` 480p 样片，用 `from_draft` 升正片） | 没有草稿档就直接出正片档 |
 | `vid.flf` 首尾帧 | 生成镜头和代码镜头的接力（见 blend.md 第 2 节第 4 条；首尾帧只用贴真内容之前的干净底图，录屏帧不发） | — | 只锁首帧，尾帧取生成视频的最后一帧给代码镜头接 |
 | `vid.t2v` 文生视频 | 少用：没锁首帧，形式容易漂；也接参考视频 / 编辑 / 延长 / 样片转正 | — | 先图后视频 |
+| `vid.edit` 改视频 | 他圈了一处，只改那一处（circle.md）；`circle_edit.py plan` 会写好任务 | 直接收本地视频（现在只有 `mopass:happywan` 接好） | 整镜重拍 |
 | `aud.music` 配乐 | 见 music.md | **可控来源**（独奏、单击、分轨）vs **整轨**（一整段，配器不可控） | 只有整轨时走 music.md 的 A 法式，但只能在配器上碰运气 |
 | `aud.sfx` 音效 | 打击、环境声 | — | 手动下 Freesound CC0 实录 |
 | `aud.tts` 配音 | 口播片 | — | 口播片必配 |
@@ -32,7 +33,7 @@
 
 | 片型 | 必配 | 建议 |
 |---|---|---|
-| `promo`（生成素材为主的宣传片） | img.gen、vid.i2v、local 基础 | img.ref、vid.flf、aud.music（可控来源） |
+| `promo`（生成素材为主的宣传片） | img.gen、vid.i2v、local 基础 | img.ref、vid.flf、vid.edit、aud.music（可控来源） |
 | `code`（纯代码片） | local 基础 | aud.music |
 | `3d` | 加 local.blender | — |
 | `voice`（口播） | 加 aud.tts、asr | — |
@@ -109,6 +110,7 @@
 - 线条比底图更硬，和别家的镜头混剪，剪点会跳一下质感。一部片尽量只用一家。（实测）
 - 一次提交十几条，有的会排半小时以上。分批提交，超时用 `--resume`。（实测）
 - 偶尔创建成功却一直查成 `UNKNOWN`（实测 12 条里 1 条）；任务号超过 24 小时也会这样（[文档](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)）。先 `--resume` 再查一次，仍没有就问用户要不要重新生成，上次可能已计费。
+- 改现成的视频（`vid.edit`）：动作、构图、人物守得住，换颜色、加东西、去东西都照做；整个画面会偏一点色、颗粒被抹掉，所以只取改的那一块，由 `circle_edit.py` 贴回原片。收 2–45 秒、24–60 帧，画幅和时长只能跟原片（[文档](https://www.alibabacloud.com/help/zh/model-studio/happywan-video-generation-api-reference)）。帧数不是 4 的倍数加 1 会少回来几帧（实测 100 帧回来 97，补到 101 就是 101）。文档说视频只收网址，经 Mopass 直接装进请求里也收（实测到 14 MB）。
 - 别拿它配乐：要 100 BPM，20 条量出来是 90–191。（实测）
 
 **MiniMax H3**

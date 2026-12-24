@@ -33,7 +33,7 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
    - `assemble.py` 出粗剪 → **他还没看过任何一版时，合成好就先交到板上、再接着检查：照 `references/first-cut.md`**（发出后 20 分钟内板上要有东西、超时先交什么、`deliver.py --checking`、试看的人数和轮数上限）。其余情况 → **先做第一次盲看**：`bridges.py pack` + `score`（观众用 `templates/bridges_workflow.js` 起，pack 跑完再起观众；同一刀 2 位以上判接不上 = FAIL，观众写的「缺了什么」提炼为修改要点）+ 整片复述 `audience.py pack` + `score`（`templates/audience_workflow.js`；必须的事 <2/3 读到、或 ≥2 人在同一镜愣住 = FAIL。逐刀接得上不等于故事读得懂，两个都要过；输入格式和最简例子见 `references/blend.md` 第 7 节）。动作来路、故事读不懂，越早改越便宜，别等技术检查全过 → 检查门全跑（技术门全过后再跑一轮盲看留交付记录；30 秒以内的片只做一轮，他点名改一处的版本不做，见 `first-cut.md` 第 4 节）→ 混音前 `voice.py scan` → 新改的镜头逐帧看全分辨率 → 交片（见「交片和收意见」）。
    - 意见逐条判断成不成立，附证据；能写成检查的先写成检查、拿这次的旧错证明拦得住，再改片。剪辑表另存新版本，`LOG.md` 记一行。
 5. 配乐和画面同时走（`references/music.md`、`score.py`）。拍板：听。
-6. 定稿：全片再过一遍检查门，母版拷到不会被清理的地方，经用户同意后将可复用偏好留在项目本地，见 `taste/README.md`。拍板：定。
+6. 定稿：全片再过一遍检查门，母版拷到不会被清理的地方，他说「以后都这样」的，问过他再写进他的口味清单，见 `taste/README.md`。拍板：定。
 
 一个会话装不下时，靠剪辑表 + LOG + calls.jsonl 交接。批量生成、渲染、量表、逐格查穿帮可以派出去；形式、分镜、首版视觉、结合方案、剪点判断由导演自己做。
 
@@ -110,7 +110,7 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
      照板子拼接单合成的新版另带 `--base <拼接单里 base.version>` 和 `--cut-id <拼接单 id>`，见 `references/splice.md`。
      `--gates` 只放本版最终检查原文，一个门一个 txt（贴片一镜一个，seams 报告存 md）。脚本报错先修再跑，仍没读到结果或保留 FAIL 要加 `--gates-note '一句白话'`（明确不适用、跳过除外）；整版没验才改用 `--gates-skipped '原因'`；先给他看、检查接着做的第一版用 `--checking`（`references/first-cut.md`）。说明都会进 `open`，整份检查在他眼前只占一句。
   3. `clapperboard_publish` 交片。版本号最多 64 字符，不重用，只改大小写或同号换文件会被拒。交的是压缩过的 mp4，母版留在项目目录。已绑定这部片的会话不用传 `film`，交片文件里也可以省。
-- **收意见**：他的意见随消息进本会话，每条带那一镜的说法、分秒、位置、原话、镜头号和版本、带圈图的本机路径。先 `read_image` 看带圈图再改（模型看不了图时照位置那句和原话做，并说一句你没看到图）。**圈了一处、只想改那一处的**：照 `references/circle.md` 第 4 节整镜重拍，并告诉他原因和可能会跟着变的地方。也可以随时用 `clapperboard_notes`（action=list）拉。
+- **收意见**：他的意见随消息进本会话，每条带那一镜的说法、分秒、位置、原话、镜头号和版本、带圈图的本机路径。先 `read_image` 看带圈图再改（模型看不了图时照位置那句和原话做，并说一句你没看到图）。**圈了一处、只想改那一处的**：照 `references/circle.md` 只改圈里，别处不动；没配能改视频的模型或脚本说走不通，才整镜重拍，并告诉他原因和可能会跟着变的地方。也可以随时用 `clapperboard_notes`（action=list）拉。
 - **每条意见都要回**：随下一版的 `delivery_note.json` 一起交，或单独用 `clapperboard_notes`（action=answer）。只有三种回法：改了（哪版哪几镜）、没改（为什么）、这一镜删了。没回的一直挂在「待改」。
 - **口头意见也进账**：人在会话里说的意见，用 `clapperboard_notes`（action=spoken）照原话记进去，带上你认出的镜头。意见只有一本账。
 - **小样墙**：负责人要看同一镜的几种样子（画风、色调、时间、配乐、配音等）时，用 `clapperboard_samples` 交小样（2–6 项，每项给一句 label 和一条本机图片/视频/音频路径，文件会拷进面板存储），不要用文字描述。`shot` 写镜头号，`version` 省略就是最新一版；负责人点一张或点两张「介于之间」后，板子会把选择变成一条批注进账。
@@ -132,4 +132,4 @@ description: CodeToVideo：在 Clapperboard 中分析参考、制作宣传短片
 
 ## 其他文件
 
-`references/capabilities.md`（能力类型、各家的坑）· `references/recam.md`（换个角度：`depth.py` 出深度、`recam.py` 把画面转到新机位并出补全用的提示词，含建议范围）· `references/circle.md`（他圈了一处：哪些能只改圈里、哪些要整镜重拍，各怎么做）· `references/probing.md`（拿东西出来让他指）· `references/speak.md`（对他说话：白话、只说要他管的、要他定的给能点的）· `references/first-cut.md`（第一版先上板再检查、时间预算、试看上限）· `taste/README.md`（本地项目偏好）· 其余脚本：`deliver.py` 交片文件、`print.py` 底片、`sheet.py` 接触表、`score.py` 配乐、`refscan.py` 参考片、`asr.py` 转写，`--help` 看用法。
+`references/capabilities.md`（能力类型、各家的坑）· `references/recam.md`（换个角度：`depth.py` 出深度、`recam.py` 把画面转到新机位并出补全用的提示词，含建议范围）· `references/circle.md`（他圈了一处：只改圈里怎么做，什么时候要整镜重拍）· `references/probing.md`（拿东西出来让他指）· `references/speak.md`（对他说话：白话、只说要他管的、要他定的给能点的）· `references/first-cut.md`（第一版先上板再检查、时间预算、试看上限）· `taste/README.md`（本地项目偏好）· 其余脚本：`deliver.py` 交片文件、`print.py` 底片、`sheet.py` 接触表、`score.py` 配乐、`refscan.py` 参考片、`asr.py` 转写，`--help` 看用法。

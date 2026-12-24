@@ -3,35 +3,34 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "opencv-python-headless", "pillow"]
 # ///
-"""circle_edit.py — 他圈了一处、说了一句：只改圈里，把一张改好的关键帧传到整镜（references/circle.md）。
+"""circle_edit.py — 他圈了一处、说了一句：改视频的模型改这一镜，只把圈里变了的那块贴回原片（references/circle.md）。
 
 三步：
   circle_edit.py plan  --circle <带圈图.jpg> --cut cuts/cut_v2.json --say "<改什么>" -o study/circle/<名>
-  （出图：gen.py . study/circle/<名>/job.json <名>，走本机配好的路由；只是调亮、换色也可以自己用程序改 crop.png）
-  circle_edit.py apply study/circle/<名> --edited <改好的图> -o shots/<镜>_<名>_v3.mkv [--cut-out cuts/cut_v3.json]
+  （改视频：gen.py . study/circle/<名>/job.json <名>，走 vid.edit 的路由）
+  circle_edit.py apply study/circle/<名> --edited gen/<供应商>/<名>-1.mp4 -o shots/<镜>_<名>_v3.mkv [--cut-out cuts/cut_v3.json]
   （合成新一版）
   circle_edit.py check study/circle/<名> --old out/v2.mp4 --new out/v3.mp4 --timeline out/timeline.json
 
-plan   从带圈图旁边的意见账里取他画的那一圈（不用抄坐标），对着这一镜的原片核对画面、换算成原片像素，
-       再看圈里的东西自己动不动、跟不跟得住。写出 crop.png（给图片模型的裁块）、prompt.txt、job.json、look.jpg、plan.json。
+plan   从带圈图旁边的意见账里取他画的那一圈（不用抄坐标），对着这一镜的原片核对画面、换算成原片像素。
+       写出 clip.mp4（送去改的这一镜）、job.json、look.jpg、plan.json。
        没有剪辑表：--src F --start A --end B（起止帧，含）[--key K]，K 是圈画在原片的哪一帧。
        没有带圈图：--polygon "x,y x,y x,y"（原片像素）。画了几个圈：--stroke N 挑一个。圈小了：--grow 1.2。
-apply  把改好的裁块对齐回关键帧，算出真的变了哪里，按光流传到整镜。圈外的像素不参与计算。
-       只收「整块换颜色、花纹不变」的改图；花纹、形状变了，加了或擦了东西，都会拦下。
-       切镜的地方和剪辑表差几帧时，邻镜里那几帧也一起改。改过的每一帧在 frames/，交片前逐帧看。
+apply  模型会把整个画面带得偏一点色、抹掉颗粒，所以不整镜换：逐帧对好颜色，从圈里那块改动出发前后跟着走，
+       只贴这一块，补上原片的颗粒。别处的像素不参与计算。改过的每一帧在 frames/，交片前逐帧看。
+       切镜的地方和剪辑表差几帧时，邻镜里那几帧也一起改。
        yuv420p 的视频出无损 .mkv（或 .mp4）；图片序列、别的格式、帧率和剪辑表不同的，出 PNG 序列目录。
        没通过就不写新素材；-o 的名字已经在了会停下，不替换。
        --cut-out 另存一份剪辑表，换成新素材，每一镜的长度、推拉、叠层、字幕、声音都不动。
 check  新旧两版逐帧比：圈里改上了没有，帧数、声音、别的镜头、圈外有没有被带着变，切镜前后有没有漏改的帧。最后一行「结果：PASS / FAIL」。
 
-退出码：0 可以用；3 这条路走不通（圈里自己在动、跟丢、改动破了洞、圈画小了、改过头），打印原因和下一步；
+退出码：0 可以用；3 这条路走不通（模型没照做、把别处也改了、有几帧没改到、圈住大半个画面），打印原因和下一步；
         1 参数、文件或环境错误；check 没过也是 1。
 依赖 ffmpeg；圈外「不参与计算」说的是这一步的输出，整片重新编码成 mp4 后不会逐像素相同，别对人这么说。
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -45,21 +44,21 @@ import cv2 as cv
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _media import (FFMPEG, CtvError, Source, astream, decode, fit, probe, push_about_center, ratio,  # noqa: E402
+from _media import (FFMPEG, CtvError, Source, astream, decode, probe, ratio,  # noqa: E402
                     run_main, src_kind, vstream)
 
-OPEN = False           # 只改圈里这条路的总开关，0.5 关着：新片实测仍有一处改糊了却放行。关着时 plan 和 apply 一律答「整镜重拍」，不出图、不花钱
-ALGO = "circle-2"      # 换算法就改它，旧的跟踪缓存自动作废
+ALGO = "circle-3"      # 换算法就改它，旧计划作废
 INK_W = 6              # 板子上圈的笔宽（client/src/00-head.js）
-MOVE_MAX = 3.0         # 圈里自己动了多少像素（按短边 720 算）以上，一张关键帧传不准；实测 3.4 的领口、4.3 的袖口都漏改了
-CUT_MAX = 0.003        # 改动伸到圈外被切断的比例；0.4% 就看得见（衣角没换色），加 --grow 不用重新出图，所以收紧
-HOLE_MAX = 20          # 该贴却没贴上的一块有多大（按短边 720 算的像素）；实测好片全是 0，坏片 40 起
-REPAINT_MAX = 0.05     # 新颜色不能只由旧颜色算出来的占多少，算换了花纹、形状；实测只换颜色的 4% 以下，换条纹、加东西 15% 起
-EDGES_MAX = 0.08       # 凭空多出来、或者不见了的边线占多少；实测只换颜色的 1% 上下，换尾巴尖、加眼镜、擦挂画 12% 起
-HOLE_SHARE = 0.02      # 没贴上的加起来占改动的多少
-RIM_MAX = 16           # 圈碰到画面边、镜头又移开：新露出来的那一条最多照着边上接多宽（按短边 720 算），再宽就是关键帧里没有的东西。定的数，没有样本卡在附近
+EDIT_MIN, EDIT_MAX = 49, 1081                            # 送去改的帧数：2–45 秒，按 24 帧算；个数要是 4 的倍数加 1，不然少回来几帧（实测 100 帧回来 97 帧）
+EDIT_MB = 15           # clip.mp4 最大多少 MB；直接装进请求里送，实测 14 MB 收
+EDIT_RATIOS = (21 / 9, 16 / 9, 4 / 3, 1, 3 / 4, 9 / 16)  # 模型只出这几种画幅，别的先补黑边再裁回来
+CHANGED = 16           # 对好颜色以后，差多少算变了（0–255）
+STRONG = .4            # 一块改动至少要有圈里那块的几成强，才算同一处；小走样都在它以下
+DRIFT = 12             # 模型重画时线条会挪开几个像素（眼神、发梢、影子边）；挪这么远以内就对得上的不算改动（按短边 720 算的像素）
+STEP = 20              # 要改的东西两帧之间最多挪多远（按短边 720 算的像素）
+MISSED_MAX = 120       # 挨着的、一样强的改动没贴上的有多大（按短边 720 算的像素），就会看到原来的样子闪出来
+REDRAWN_MAX = .25      # 圈外也变了这么大一片：模型把整镜重画了，对不上原片
 LANDED_MIN = 0.3       # 圈里该有的改动，成片里看得到多少才算改上了；改上了接近 1，拿错剪辑表是 0
-REDRAWN_MAX = 0.5      # 圈外也变了这么大一片：模型把整张重画了
 EDGE = 12              # 剪辑表的切点和画面真正切镜的地方差多少帧以内，算切点没对准；再多就是没切开的同一个镜头
 SAME = 0.65            # 相邻两帧缩小后的相关度：同一镜里实测 0.65 以上，真切镜 0.56 以下
 T0 = time.time()
@@ -93,15 +92,6 @@ class Scale:
 
 def blur(x, s):
     return cv.GaussianBlur(x, (0, 0), s)
-
-
-def smooth(x, a, b):
-    x = np.clip((x - a) / (b - a), 0, 1)
-    return x * x * (3 - 2 * x)
-
-
-def warp(img, mx, my, interp=cv.INTER_LINEAR, border=cv.BORDER_CONSTANT):
-    return cv.remap(img, mx.astype(np.float32), my.astype(np.float32), interp, borderMode=border)
 
 
 def move(M, pts):
@@ -475,123 +465,47 @@ def film_to_source(spec, w, h) -> np.ndarray:
     return np.linalg.inv(shift(W / 2, H / 2) @ np.diag([z, z, 1.]) @ shift(-W / 2, -H / 2) @ lay)
 
 
-# ---------------------------------------------------------------- 跟踪和光流
-def track(clip: Clip, k: int, poly, sc: Scale):
-    """圈附近的特征求每帧相对关键帧的平移、旋转、缩放。跟丢了抛 Unfit。"""
-    c = poly.mean(0)
-    roi = ((poly - c) * 1.35 + c).astype(np.float32)
-
-    def feats(t, area):
-        x, y = np.maximum(np.floor(area.min(0)) - 24 * sc.u, 0).astype(int)
-        x2, y2 = np.minimum(np.ceil(area.max(0)) + 24 * sc.u, [clip.w, clip.h]).astype(int)
-        if x2 - x < 24 or y2 - y < 24:
-            return np.zeros((0, 2), np.float32), None
-        p, d = sift(clip.gray(t)[y:y2, x:x2])
-        if not len(p):
-            return p, None
-        p = p + np.float32([x, y])
-        ok = np.array([cv.pointPolygonTest(area, (float(a), float(b)), False) > 0 for a, b in p], bool)
-        return p[ok], d[ok]
-
-    A, D = feats(k, roi)
-    if len(A) < 20:
-        raise Unfit("圈附近太干净，没有能跟住的纹理。退回整镜重拍。", "那一块太干净，镜头一动就对不准位置")
-    S, info = [np.eye(3) for _ in range(clip.n)], [(len(A), 0.)] * clip.n
-    for order in (range(k + 1, clip.n), range(k - 1, -1, -1)):
-        prev, vel = np.eye(3), np.eye(3)
-        for t in order:
-            g = vel @ prev
-            r = move(g, roi)
-            p, d = feats(t, ((r - r.mean(0)) * 1.15 + r.mean(0)).astype(np.float32))
-            q = pairs(D, d)
-            a, b = A[q[:, 0]], p[q[:, 1]]
-            if len(q):
-                ok = np.linalg.norm(move(g, a) - b, axis=1) < 14 * sc.u
-                a, b = a[ok], b[ok]
-            M = ok = None
-            if len(a) >= 12:
-                M, ok = cv.estimateAffinePartial2D(a, b, method=cv.RANSAC, ransacReprojThreshold=1.5 * sc.u, maxIters=5000, confidence=.999)
-            if M is None or ok.sum() < 8:
-                raise Unfit(f"从圈的那一帧往{'后' if t > k else '前'}跟到第 {abs(t - k)} 帧就跟丢了（出画、被挡住，或者动得太快）。退回整镜重拍。", "圈的地方中途被挡住、出了画面，或者动得太快")
-            ok = ok.ravel() > 0
-            S[t] = np.vstack([M, [0, 0, 1]])
-            info[t] = int(ok.sum()), float(np.median(np.linalg.norm(move(S[t], a) - b, axis=1)[ok]))
-            vel, prev = S[t] @ np.linalg.inv(prev), S[t]
-    return np.stack(S), info
+# ---------------------------------------------------------------- 送去改的那一段
+PROMPT = "严格编辑视频1：只改这一处：{say}。改好的样子从第一帧到最后一帧都一样。人物、脸、衣服、其他东西、背景、光、镜头和所有动作都保持原样。"
 
 
-def flow(clip: Clip, k: int, S, roi, sc: Scale):
-    """去掉镜头运动后圈附近剩下的小位移，存在关键帧坐标里（roi 窗口），按时间磨平。"""
-    x, y, w, h = roi
-    dis = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    K = clip.rgb(k)[y:y + h, x:x + w]
-    gK, bK = blur(gray8(K), sc.u), blur(K, 1.5 * sc.u)
-    F = np.zeros((clip.n, h, w, 2), np.float16)
-    for t in range(clip.n):
-        if t == k:
-            continue
-        I = cv.warpPerspective(clip.rgb(t), S[t] @ shift(x, y), (w, h), flags=cv.INTER_LINEAR | cv.WARP_INVERSE_MAP, borderMode=cv.BORDER_REPLICATE)
-        f = dis.calc(gK, blur(gray8(I), sc.u), None)                 # 关键帧 p ↔ 稳定后的 t 帧 p+f
-        bad = (np.abs(blur(I, 1.5 * sc.u) - bK).max(2) > 28) | (np.linalg.norm(f, axis=2) > 6 * sc.u)
-        wt = np.clip(1 - blur(bad.astype(np.float32), 2 * sc.u), 1e-3, 1)
-        F[t] = blur(f * wt[..., None], 7 * sc.u) / blur(wt, 7 * sc.u)[..., None]
-    ker, G = np.exp(-.5 * (np.arange(-3, 4) / 1.3) ** 2), np.zeros_like(F)
-    for t in range(clip.n):
-        if t != k:
-            j = np.array([i for i in range(max(0, t - 3), min(clip.n, t + 4)) if i != k])
-            c = ker[j - t + 3]
-            G[t] = np.tensordot((c / c.sum()).astype(np.float32), F[j].astype(np.float32), 1)
-    return G
+def canvas_for(w, h):
+    """模型只出几种画幅：差得多的补黑边凑到最近的一种。返回画布宽高和画面在里面的位置。"""
+    r = w / h
+    near = min(EDIT_RATIOS, key=lambda x: abs(math.log(x / r)))
+    if abs(near / r - 1) < .015:
+        return w, h, 0, 0
+    W, H = (w, round(w / near)) if near < r else (round(h * near), h)
+    W, H = W + W % 2, H + H % 2
+    return W, H, (W - w) // 2, (H - h) // 2
 
 
-def followed(clip, plan, poly, work: Path, sc):
-    """跟踪 + 光流，按原片指纹和圈缓存在工作目录里：同一个圈换一张改图不用重算。"""
-    st = clip.src.stat()
-    stamp = [st.st_size, st.st_mtime_ns] if clip.src.is_file() else [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(clip.src.iterdir())]
-    roi = plan["roi"]
-    key = hashlib.sha256(json.dumps([ALGO, cv.__version__, str(clip.src), stamp, clip.start, clip.n, clip.fps, plan["k"], roi,
-                                     np.round(poly, 2).tolist()]).encode()).hexdigest()
-    path = work / "track.npz"
-    try:
-        z = np.load(path)
-        if str(z["key"]) == key:
-            log("这个圈跟过了，沿用")
-            return z["S"], z["info"].tolist(), z["F"]
-    except (OSError, ValueError, KeyError):
-        pass
-    S, info = track(clip, plan["k"], poly, sc)
-    F = flow(clip, plan["k"], S, roi, sc)
-    tmp = path.with_name(f".track.{os.getpid()}.npz")
-    np.savez(tmp, key=key, S=S, info=np.float64(info), F=F)
-    tmp.replace(path)
-    return S, info, F
-
-
-# ---------------------------------------------------------------- plan
-SHAPES = ((1, 1, "1024x1024"), (3, 2, "1536x1024"), (2, 3, "1024x1536"), (16, 9, "1920x1080"), (9, 16, "1080x1920"))
-
-
-def crop_for(poly, w, h, sc):
-    """给图片模型看的裁块：圈外留一圈余量，比例挑出图常用的几种，尽量小。返回 (x, y, w, h, 出图尺寸)。"""
-    lo, hi = poly.min(0), poly.max(0)
-    bw, bh = hi - lo
-    best = None
-    for rw, rh, size in SHAPES:
-        top = min(w / rw, h / rh)
-        s = min(max(bw * 1.25 / rw, bh * 1.25 / rh, 384 * sc.u / min(rw, rh)), top)
-        if s * rw >= min(bw * 1.04, w) and s * rh >= min(bh * 1.04, h) and (best is None or s * s * rw * rh < best[0] * .9):
-            best = s * s * rw * rh, s * rw, s * rh, size
-    if best is None or cv.contourArea(np.float32(poly)) > .6 * w * h:
-        raise Unfit("圈住了大半个画面，不算局部改。退回整镜重拍。", "要改的地方占了大半个画面")
-    cw, ch = int(best[1]), int(best[2])
-    x, y = (int(np.clip(round(c - n / 2), 0, m - n)) for c, n, m in zip((lo + hi) / 2, (cw, ch), (w, h)))
-    return x, y, cw, ch, best[3]
-
-
-PROMPT = ("Edit this picture. Change ONLY this: {say}\n"
-          "Everything else must stay exactly the same, pixel for pixel: same people, faces, poses, clothes and colors, same objects, "
-          "same background and texture, same lines, same shadows, same drawing or photo style, same framing and scale. "
-          "Do not move, crop, zoom or redraw anything else.")
+def write_clip(clip, out: Path) -> dict:
+    """这一镜一帧不差地写成 24 帧的 mp4；不够 2 秒、个数不对的，尾巴停在最后一帧补齐。"""
+    if clip.n > EDIT_MAX:
+        raise Unfit("这一镜超过 45 秒，送不进去。先在剪辑表里把它切成两镜，各改各的；或者整镜重拍。", "这一镜太长")
+    W, H, x, y = canvas_for(clip.w, clip.h)
+    n = max(EDIT_MIN, clip.n + (1 - clip.n) % 4)
+    small = min(1., 1080 / min(W, H))
+    vf = f"scale={round(W * small / 2) * 2}:{round(H * small / 2) * 2}:flags=lanczos:out_color_matrix=bt709,setsar=1"
+    for crf in ("14", "18", "22", "26"):
+        p = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-framerate", "24", "-i", "pipe:0",
+                              "-vf", vf, "-c:v", "libx264", "-crf", crf, "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                              "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            for t in range(n):
+                if t < clip.n:
+                    f = np.zeros((H, W, 3), np.uint8)
+                    f[y:y + clip.h, x:x + clip.w] = np.rint(clip.rgb(t))
+                p.stdin.write(f.tobytes())
+        except BrokenPipeError:
+            pass
+        err = p.communicate()[1]
+        if p.returncode:
+            raise CtvError(f"写不出 {out}：{err.decode(errors='replace').strip()[:300]}")
+        if out.stat().st_size <= EDIT_MB * 1e6:
+            return {"canvas": [W, H, x, y], "sent": n}
+    raise Unfit(f"这一镜压到最小还有 {out.stat().st_size / 1e6:.0f} MB，送不进去。切成两镜各改各的，或者整镜重拍。", "这一镜太长")
 
 
 def cmd_plan(a):
@@ -643,44 +557,26 @@ def cmd_plan(a):
             raise CtvError("--polygon 至少三个点。")
     raw = np.clip(poly, 0, [clip.w - 1, clip.h - 1]).astype(np.float32)
     poly = grown(raw, a.grow, clip)
-    if cv.contourArea(poly) < (24 * sc.u) ** 2:
+    if cv.contourArea(poly) < (12 * sc.u) ** 2:
         raise Unfit("圈太小了，里面看不出要改什么。用 --polygon 把整个要改的东西包进来，或者整镜重拍。")
-
-    x, y, cw, ch, size = crop_for(poly, clip.w, clip.h, sc)
-    m = int(64 * sc.u)
-    rx, ry = max(0, x - m), max(0, y - m)
-    roi = [rx, ry, min(clip.w, x + cw + m) - rx, min(clip.h, y + ch + m) - ry]
+    if cv.contourArea(poly) > .6 * clip.w * clip.h:
+        raise Unfit("圈住了大半个画面，不算局部改。退回整镜重拍。", "要改的地方占了大半个画面")
     work.mkdir(parents=True, exist_ok=True)
     name = a.name or re.sub(r"[^A-Za-z0-9_-]+", "-", work.name).strip("-") or "circle"
+    sent = write_clip(clip, work / "clip.mp4")
     plan = {"algo": ALGO, "name": name, "say": a.say, "circle": {**circle, "strokes": len(circle["strokes"])} if circle else None,
             **{n: spec[n] for n in ("cut", "shot", "seq_fps") if n in spec}, "src": str(clip.src), "fps": clip.fps, "start": clip.start, "count": clip.n,
-            "k": k, **ends, "size": [clip.w, clip.h], "crop": [x, y, cw, ch], "roi": roi, "polygon": raw.tolist(), "grow": a.grow,
-            "film_to_source": back.tolist()}
-    W, H = map(int, size.split("x"))
-    write_rgb(work / "crop.png", cv.resize(key[y:y + ch, x:x + cw], (W, H), interpolation=cv.INTER_CUBIC if W > cw else cv.INTER_AREA))
+            "k": k, **ends, **sent, "size": [clip.w, clip.h], "polygon": raw.tolist(), "grow": a.grow, "film_to_source": back.tolist()}
     look = np.clip(key, 0, 255).astype(np.uint8).copy()
     cv.polylines(look, [np.round(poly).astype(np.int32)], True, (255, 79, 58), max(2, round(3 * sc.u)), cv.LINE_AA)
-    cv.rectangle(look, (x, y), (x + cw - 1, y + ch - 1), (255, 255, 255), max(1, round(sc.u)))
     write_rgb(work / "look.jpg", look, cv.IMWRITE_JPEG_QUALITY, 90)
-    prompt = PROMPT.format(say=a.say.strip())
-    (work / "prompt.txt").write_text(prompt + "\n", "utf-8")
-    job = {name: {"kind": "img.ref", "refs": [str((work / "crop.png").resolve())], "prompt": prompt, "size": size, "quality": "high"}}
+    short = min(sent["canvas"][:2])
+    job = {name: {"kind": "vid.edit", "video": str((work / "clip.mp4").resolve()), "prompt": PROMPT.format(say=a.say.strip().rstrip("。.")),
+                  "resolution": "1080p" if short > 800 else "720p" if short > 560 else "480p"}}
     (work / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1) + "\n", "utf-8")
     (work / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1) + "\n", "utf-8")
-
-    S, info, F = followed(clip, plan, poly, work, sc)
-    inside = fill(poly, roi[2], roi[3], rx, ry) > 0
-    far = np.linalg.norm(F.astype(np.float32), axis=3)[:, inside] / sc.u
-    half, most = float(np.percentile(far, 50, axis=1).max()), float(np.percentile(far, 95, axis=1).max())
-    log(f"跟住了：最少 {min(i[0] for i in info)} 个对应点；圈里自己动了 中位 {half:.1f} / 最多 {most:.1f} 像素")
-    if half > MOVE_MAX:
-        raise Unfit(f"圈里的东西自己在动（{half:.0f} 像素），一张关键帧传不准。退回整镜重拍。", "圈里的东西自己在动")
-    if most > MOVE_MAX:
-        print(f"注意：圈里有一部分在动（{most:.0f} 像素）。要改的是不动的那部分就继续；要改的正是在动的那部分，直接整镜重拍。")
-    print("先自己看一遍这一镜，下面有一样就停下，整镜重拍：圈里或圈边有脸（只露出下巴也算）；要改的穿在人身上；有人、有手经过；光在变；"
-          "要的不是整块换颜色，而是换花纹、改形状、加东西、擦东西。脚本认不出脸。")
-    print(f"都没有才往下做。看 {work / 'look.jpg'}：红线要把要改的东西整个包住（没包住就加 --grow 1.2 重跑），白框是发给图片模型的那一块。\n"
-          f"出图：gen.py <项目目录> {work / 'job.json'} {name}   改好后：circle_edit.py apply {work} --edited <图> -o …")
+    print(f"看 {work / 'look.jpg'}：红线要把要改的东西整个包住（没包住就加 --grow 1.2 重跑）。包进来一点别的没关系，没变的不会贴。\n"
+          f"改视频：gen.py <项目目录> {work / 'job.json'} {name}   改好后：circle_edit.py apply {work} --edited <视频> -o …")
     return 0
 
 
@@ -689,99 +585,95 @@ def grown(poly, g, clip):
     return np.clip((poly - c) * g + c, 0, [clip.w - 1, clip.h - 1]).astype(np.float32)
 
 
-def past_edge(poly, clip, sc):
-    """圈碰到画面边的那几点往画外推。画面外还是同一件东西（衣服被画面切掉），镜头一移就露出来，也得改。"""
-    out, far = poly.copy(), max(clip.w, clip.h) / 2
-    for i, end in enumerate((clip.w - 1, clip.h - 1)):
-        out[:, i] = np.where(poly[:, i] <= 3 * sc.u, -far, np.where(poly[:, i] >= end - 3 * sc.u, end + far, poly[:, i]))
-    return out
-
-
 # ---------------------------------------------------------------- apply
-def guided(I, p, r, eps):
-    """彩色导向滤波：把改动量 p 里的颗粒磨掉，但颜色换了的地方（手和袖子之间）不串色。I 为 RGB 0..1。"""
-    k = (2 * r + 1, 2 * r + 1)
-    b = lambda x: cv.blur(x, k)  # noqa: E731
-    I, p = I.astype(np.float64), p.astype(np.float64)
-    mI = b(I)
-    C = np.stack([np.stack([b(I[..., i] * I[..., j]) - mI[..., i] * mI[..., j] for j in range(3)], -1) for i in range(3)], -2)
-    C, out = np.linalg.inv(C + eps * np.eye(3)), np.empty_like(p)
-    for c in range(3):
-        mp = b(p[..., c])
-        cov = np.stack([b(I[..., i] * p[..., c]) - mI[..., i] * mp for i in range(3)], -1)
-        a = np.einsum("...ij,...j->...i", C, cov)
-        out[..., c] = (b(a) * I).sum(-1) + b(mp - (a * mI).sum(-1))
-    return out.astype(np.float32)
+def disc(r):
+    return cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * max(1, round(r)) + 1,) * 2)
 
 
-def align_edit(E, K, sc):
-    """改好的裁块 E 对齐到原关键帧裁块 K：仿射 → 平滑的小位移 → 去整体色偏。返回 (E, 说明)。"""
-    g = lambda x: blur(gray8(x), 1.2 * sc.u)  # noqa: E731
-    h, w = K.shape[:2]
-    M = np.eye(2, 3, dtype=np.float32)
-    try:
-        _, M = cv.findTransformECC(g(K), g(E), M, cv.MOTION_AFFINE, (3, 200, 1e-6), None, 5)
-    except cv.error:
-        log("改图和原图没法自动对齐，按没有位移处理")
-    E = cv.warpAffine(E, M, (w, h), flags=cv.INTER_CUBIC | cv.WARP_INVERSE_MAP, borderMode=cv.BORDER_REPLICATE)
-    f = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(g(K), g(E), None)
-    d = np.abs(blur(E - K, 2 * sc.u)).max(2)
-    # 变了的地方一点都不信：新画的条纹、酥皮会被硬拽到原来的花纹上。只用没变的地方，由近到远往里推
-    ok, s = cv.erode((d < 14).astype(np.uint8), sc.box(9)).astype(np.float32), w / 384 * 9
-    got, full = np.zeros_like(f), np.zeros((h, w), np.float32)
-    for i in range(6):
-        q = blur(ok, s * 2 ** i)
-        take = np.clip(q / .1, 0, 1) * (1 - full)
-        got += blur(f * ok[..., None], s * 2 ** i) * (take / np.maximum(q, 1e-6))[..., None]
-        full += take
-    f = got / np.maximum(full, 1e-3)[..., None]
-    X, Y = np.meshgrid(np.arange(w), np.arange(h))
-    E = warp(E, X + f[..., 0], Y + f[..., 1], cv.INTER_CUBIC, cv.BORDER_REPLICATE)
-    ok = np.abs(blur(E - K, 2 * sc.u)).max(2) < 25
-    for _ in range(4):
-        if ok.mean() < .2:
-            raise Unfit("改回来的图和原图几乎处处不同（模型把整张重画了，或者拿错了图）。重新出一张；再不行就整镜重拍。")
-        F = np.dstack([np.polyval(np.polyfit(E[..., c][ok].astype(np.float64), K[..., c][ok].astype(np.float64), 1), E[..., c]) for c in range(3)])
-        ok = np.abs(blur(F - K, 2 * sc.u)).max(2) < 10
-    return F.astype(np.float32), {"affine": M.tolist(), "shift": float(np.abs(f).max()), "same": float(ok.mean())}
+def edited_frames(path, plan):
+    """改好的视频 → 和原片同样大小的 RGB 帧，补上去的尾巴和黑边都裁掉。"""
+    W, H, x, y = plan["canvas"]
+    w, h = plan["size"]
+    vs = vstream(probe(path)) if Path(path).is_file() else None
+    if vs is None:
+        raise CtvError(f"{path} 不是视频。--edited 写 gen.py 出的那个 mp4。")
+    if abs(int(vs["width"]) / int(vs["height"]) / (W / H) - 1) > .03:
+        raise CtvError(f"改好的视频是 {vs['width']}x{vs['height']}，和送去的 {W}x{H} 画幅不同，对不回去。是不是拿错了文件。")
+    n = 0
+    for f in decode(path, pix="rgb24"):
+        if n < plan["count"]:
+            yield cv.resize(f, (W, H), interpolation=cv.INTER_AREA if f.shape[1] > W else cv.INTER_CUBIC)[y:y + h, x:x + w].astype(np.float32)
+        n += 1
+    if n != plan["sent"]:
+        raise CtvError(f"送去 {plan['sent']} 帧，回来 {n} 帧，对不上原片的动作。重新跑一次 gen.py；还这样就整镜重拍。")
 
 
-def recolour(a, b, on):
-    """b 能不能只由 a 的颜色算出来：整块一条颜色换算（二次，抗离群），返回每个像素差多少。"""
-    x = a.reshape(-1, 3).astype(np.float64) / 255
-    x = np.column_stack([np.ones(len(x)), x, x * x, x[:, 0] * x[:, 1], x[:, 1] * x[:, 2], x[:, 0] * x[:, 2]])
-    y, on = b.reshape(-1, 3).astype(np.float64), on.reshape(-1)
-    use = on
+def tone(o, e, u):
+    """模型会把整个画面带偏一点。照没改的地方把 e 的颜色拉回 o：先一个整体的颜色变换，再一层慢慢变的底。"""
+    f = max(1, round(4 * u / 1.5))
+    so, se = (cv.resize(x, None, fx=1 / f, fy=1 / f, interpolation=cv.INTER_AREA) for x in (o, e))
+    X = np.concatenate([se.reshape(-1, 3), np.full((se.shape[0] * se.shape[1], 1), 255.)], 1)
+    Y, keep, one = so.reshape(-1, 3).astype(float), np.ones(len(X), bool), np.eye(4, 3)
     for _ in range(6):
-        c = np.linalg.solve(x[use].T @ x[use] + 1e-3 * np.eye(10), x[use].T @ y[use])
-        r = np.abs(x @ c - y).max(1)
-        use = on & (r < max(12, np.percentile(r[on], 70)))
-    return r.reshape(a.shape[:2])
+        R = np.diag([30. * keep.sum()] * 3 + [1e-3])     # 往「不变」拉一点：画面里没有的颜色不乱猜
+        A = np.linalg.solve(X[keep].T @ X[keep] + R, X[keep].T @ Y[keep] + R @ one)
+        r = np.abs(X @ A - Y).max(1)
+        keep = r < max(6, 2.5 * np.median(r))
+    w, d = keep.reshape(so.shape[:2]).astype(np.float32), (Y - X @ A).reshape(so.shape).astype(np.float32)
+    base = blur(d * w[..., None], 40 * u / f) / (blur(w, 40 * u / f)[..., None] + .05)
+    return e @ A[:3].astype(np.float32) + (A[3] * 255).astype(np.float32) + cv.resize(base, (o.shape[1], o.shape[0]), interpolation=cv.INTER_LINEAR)
 
 
-def repainted(K, E, keep, pc, sc):
-    """整块换颜色时，同一种旧颜色到处都变成同一种新颜色，边线也还在原处。返回四个占比：
-    新颜色对不上旧的、旧颜色对不上新的（擦掉花纹时只有这个大）、多出来的边线、不见了的边线。"""
-    a, b = blur(K, 1.2 * sc.u), blur(E, 1.2 * sc.u)
-    solid = cv.morphologyEx(keep, cv.MORPH_CLOSE, sc.disc(13))
-    cv.drawContours(solid, cv.findContours(solid, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)[0], -1, 1, -1)
-    on = cv.erode(solid & pc, sc.disc(5)) > 0
-    if on.sum() < 50:
-        on = (solid & pc) > 0
-    odd = [float((cv.morphologyEx(((r > 25) & on).astype(np.uint8), cv.MORPH_OPEN, sc.disc(5)) > 0).sum() / on.sum()) for r in (recolour(a, b, on), recolour(b, a, on))]
-    ea, eb = (np.sqrt(sum(cv.Sobel(z, cv.CV_32F, *o, ksize=3, scale=.125) ** 2 for o in ((1, 0), (0, 1)))).max(2) for z in (a, b))
-    for had, has in ((ea, eb), (eb, ea)):
-        line = (has > 4) & on
-        odd.append(float((line & (cv.dilate(had, sc.box(9)) < .35 * has)).sum() / max(line.sum(), 1)))
-    return odd
+def grain(y, flat):
+    """平的地方颗粒有多重、有多粗。"""
+    hp = y - blur(y, 2.)
+    v = hp[flat]
+    if v.size < 500:
+        return 0., .5
+    a, b = hp[:, :-1][flat[:, :-1]], hp[:, 1:][flat[:, :-1]]
+    rho = float(np.clip((a * b).mean() / max(float((a * a).mean()), 1e-6), .02, .9))
+    return 1.4826 * float(np.median(np.abs(v - np.median(v)))), math.sqrt(-1 / (4 * math.log(rho)))
 
 
-def cut_share(changed, core, inside):
-    """真正的改动（和圈里那块连着的）有多少落在 inside 外面。"""
-    _, lab = cv.connectedComponents(changed)
-    ids = np.unique(lab[core > 0])
-    hit = np.isin(lab, ids[ids > 0])
-    return float((hit & (inside == 0)).sum() / max(hit.sum(), 1))
+def really(O, E, t, u, size):
+    """第 t 帧哪里是真改了：原来的颜色在新的附近找不到，或者新的颜色在原来的附近找不到，差多少（0–255）。
+    O、E 是缩小了的原片和改好的画面。前后一帧也算「附近」：模型会把动作早走或晚走一帧。"""
+    h, w = O[t].shape[:2]
+    R = max(1, round(DRIFT * u * h / size[1]))
+    near = [i for i in (t - 1, t, t + 1) if 0 <= i < len(O)]
+
+    def apart(x, others):
+        best = np.full((h, w), 255, np.float32)
+        for y in others:
+            y = cv.copyMakeBorder(y, R, R, R, R, cv.BORDER_REPLICATE)
+            for dy in range(-R, R + 1):
+                for dx in range(-R, R + 1):
+                    if dx * dx + dy * dy <= R * R:
+                        best = np.minimum(best, np.abs(x - y[R + dy:R + dy + h, R + dx:R + dx + w]).max(2))
+        return best
+    d = np.maximum(apart(O[t], [E[i] for i in near]), apart(E[t], [O[i] for i in near]))
+    return np.clip(cv.resize(d, size, interpolation=cv.INTER_LINEAR), 0, 255).astype(np.uint8)
+
+
+def blobs(m, d, near, strong, sc):
+    """m 里一块一块地认：够强、过半挨着 near 的整块要；一大半在外面的只要挨着的那部分。返回 (要的, 挨着又够强却没要的)。"""
+    n, lab, st, _ = cv.connectedComponentsWithStats(m)
+    take, left = np.zeros_like(m), np.zeros_like(m)
+    hit = np.bincount(lab[near > 0], minlength=n)
+    for i in range(1, n):
+        x, y, w, h, area = st[i]
+        if not hit[i] or area < 30 * sc.u ** 2:
+            continue
+        box = np.s_[y:y + h, x:x + w]
+        one = lab[box] == i
+        if np.percentile(d[box][one], 80) < strong:
+            continue
+        if hit[i] >= .5 * area:
+            take[box][one] = 1
+        else:
+            take[box][one & (near[box] > 0)] = 1
+            left[box][one & (near[box] == 0)] = 1
+    return take, left
 
 
 def cmd_apply(a):
@@ -795,125 +687,116 @@ def cmd_apply(a):
     clip = Clip(plan["src"], plan["start"], plan["count"], plan["fps"], plan["seq_fps"] if "seq_fps" in plan else None)
     n, w, h, k = clip.n, clip.w, clip.h, plan["k"]
     sc, grow = Scale(w, h), a.grow or plan["grow"]
+    u = sc.u
     if clip.yuv == (out.suffix == ""):
         raise CtvError("-o 写 .mkv（无损，建议）或 .mp4。" if clip.yuv else "这一镜要出图片序列：-o 写一个目录名，不带后缀。")
-    poly = grown(np.float32(plan["polygon"]), grow, clip)
-    S, info, F = followed(clip, plan, poly, work, sc)
+    ring = fill(grown(np.float32(plan["polygon"]), grow, clip), w, h)
 
-    cx, cy, cw, ch = plan["crop"]
-    rx, ry, rw, rh = plan["roi"]
-    E = read_rgb(a.edited)
-    if abs(E.shape[1] / E.shape[0] / (cw / ch) - 1) > .03:
-        raise CtvError(f"改好的图是 {E.shape[1]}x{E.shape[0]}，和发出去的 crop.png 比例不同，对不回去。按 job.json 里的尺寸重新出。")
-    key = clip.rgb(k)
-    K = key[cy:cy + ch, cx:cx + cw]
-    E = cv.resize(E, (cw, ch), interpolation=cv.INTER_AREA if E.shape[1] > cw else cv.INTER_CUBIC).astype(np.float32)
-    E, rep = align_edit(E, K, sc)
-    pc = fill(poly, cw, ch, cx, cy)
+    # 每一帧：对好颜色，再看哪里变了
+    E, M, so, se, f = [], [], [], [], max(1, round(4 * u))
+    for t, e in enumerate(edited_frames(a.edited, plan)):
+        o = clip.rgb(t)
+        e = tone(o, e, u)
+        d = np.abs(blur(o, 2 * u) - blur(e, 2 * u)).max(2)
+        E.append(np.clip(np.rint(e), 0, 255).astype(np.uint8))
+        for to, x in ((so, o), (se, e)):
+            to.append(cv.resize(x, None, fx=1 / f, fy=1 / f, interpolation=cv.INTER_AREA))
+        M.append(cv.morphologyEx((d > CHANGED).astype(np.uint8), cv.MORPH_OPEN, disc(2 * u)))
+    D = [really(so, se, t, u, (w, h)) for t in range(n)]
+    log(f"{n} 帧都对过颜色")
 
-    # 关键帧上真的变了哪里
-    lo, hi = 5, 13                                       # 改动量低于前者当没变，高于后者当变了
-    D = guided(blur(K, .6 * sc.u) / 255, E - K, max(1, round(2 * sc.u)), 3e-4)
-    m = np.abs(blur(D, 1.6 * sc.u)).max(2)
-    changed = cv.morphologyEx((m > hi).astype(np.uint8), cv.MORPH_OPEN, sc.box(3))
-    core = cv.morphologyEx(((m > hi) & (pc > 0)).astype(np.uint8), cv.MORPH_OPEN, sc.box(3))
-    cnt, lab, st, _ = cv.connectedComponentsWithStats(core)
-    keep = np.isin(lab, [i for i in range(1, cnt) if st[i, 4] >= 60 * sc.u ** 2]).astype(np.uint8)   # 小碎块是模型重画的杂点，不要
-    area = float(keep.sum() / max(pc.sum(), 1))
-    if area < .001:
-        raise Unfit("圈里几乎没变：图片模型没照做，或者拿错了图。看一眼改好的图，重新出一张。")
-    odd = repainted(K, E, keep, pc, sc)
-    log("新颜色对不上旧颜色 {:.1f}%，反过来 {:.1f}%；多出来的边线 {:.1f}%，不见了的 {:.1f}%".format(*(100 * v for v in odd)))
-    if max(odd[:2]) > REPAINT_MAX or max(odd[2:]) > EDGES_MAX:
-        raise Unfit("改好的图里，花纹或形状和原来不一样了，不只是换颜色。退回整镜重拍。", "这次要改的不只是颜色，花纹或形状也变了")
-    A = smooth(m, lo, hi) * blur(cv.dilate(keep, sc.disc(15)).astype(np.float32), 2 * sc.u)
-    cut = cut_share(changed, keep, pc)
-    stray = float(((changed > 0) & (pc == 0)).sum() / max((pc == 0).sum(), 1))
+    # 从圈的那一帧起，前后一帧一帧跟着改动走
+    inside = D[k][(ring > 0) & (M[k] > 0)]
+    if inside.size < 60 * u * u:
+        raise Unfit("圈里几乎没变：模型没照做，或者拿错了视频。看一眼改好的视频，把话写得更具体，重新出一条。")
+    strong = STRONG * float(np.percentile(inside, 80))
+    K, missed = [None] * n, [0.] * n
 
-    big = cv.copyMakeBorder(A, cy - ry, rh - (cy - ry) - ch, cx - rx, rw - (cx - rx) - cw, cv.BORDER_CONSTANT)
-    spot = big > .5
-    mv = [float(np.percentile(np.linalg.norm(f[spot].astype(np.float32), axis=1), 95)) / sc.u for f in F] if spot.any() else [0.]
-    log(f"真正变了的占圈内 {area * 100:.0f}%；伸到圈外 {cut * 100:.0f}%；改动处自己动了最多 {max(mv):.1f} 像素")
+    def loss(left):
+        return float(cv.morphologyEx(left, cv.MORPH_OPEN, disc(3 * u)).sum()) / u ** 2
+    K[k], left = blobs(M[k], D[k], ring, strong, sc)
+    missed[k] = loss(left)
+    if not K[k].any():
+        raise Unfit("圈里变的和圈外连成一大片，分不出要改的是哪一块。把圈画准一点，或者整镜重拍。", "改的时候连别处也一起变了")
+    for step in (1, -1):
+        was, t = [K[k]], k + step                        # 最近半秒它到过的地方：被人挡成两半，后露出来的那半也接得上
+        while 0 <= t < n:
+            K[t], left = blobs(M[t], D[t], cv.dilate(np.max(was, 0), disc(STEP * u)), strong, sc)
+            missed[t] = loss(left)
+            if K[t].any():                               # 整个被挡住、出画的那几帧，记着它最后在哪
+                was = [*was[-11:], K[t]]
+            t += step
+    loose = float(np.mean([((m > 0) & (cv.dilate(p, disc(6 * u)) == 0)).mean() for m, p in zip(M, K)]))
 
-    # 逐帧传播：只在圈的窗口里算
-    frames, holes, rim, pad = clip.raw.copy(), [(0., 0.)] * n, [0.] * n, 12 * sc.u + 4
-    wide = past_edge(poly, clip, sc)
+    # 只贴这一块
+    rng, frames, boxes = np.random.default_rng(1), clip.raw.copy(), []
     for t in range(n):
-        ring = move(S[t], wide)
-        x0, y0 = (np.maximum(np.floor(ring.min(0) - pad), 0) // 2 * 2).astype(int)
-        x1, y1 = (np.minimum(np.ceil((ring.max(0) + pad) / 2) * 2, [w // 2 * 2, h // 2 * 2])).astype(int)
-        if x1 - x0 < 2 or y1 - y0 < 2:
-            continue                                     # 圈整个出画了
-        bw, bh = x1 - x0, y1 - y0
-        X, Y = np.meshgrid(np.arange(x0, x1, dtype=np.float32), np.arange(y0, y1, dtype=np.float32))
-        Q = np.linalg.inv(S[t])
-        zx, zy = Q[0, 0] * X + Q[0, 1] * Y + Q[0, 2], Q[1, 0] * X + Q[1, 1] * Y + Q[1, 2]
-        f = F[t].astype(np.float32)
-        mx, my = (z - warp(f[..., i], zx - rx, zy - ry) for i, z in enumerate((zx, zy)))    # t 帧像素 → 关键帧位置
-        qx, qy = np.clip(mx, cx, cx + cw - 1) - cx, np.clip(my, cy, cy + ch - 1) - cy              # 裁块外面照着最边上那一行接
-        past = np.maximum(np.abs(mx - np.clip(mx, 0, w - 1)), np.abs(my - np.clip(my, 0, h - 1)))  # 关键帧里没有的：离画面边多远
-        pt = fill(ring, bw, bh, x0, y0)
-        edge = np.zeros((bh + 2, bw + 2), np.uint8)
-        edge[1:-1, 1:-1] = pt
-        for side, at_edge in (((0, slice(None)), y0 == 0), ((-1, slice(None)), y1 >= h - 1), ((slice(None), 0), x0 == 0), ((slice(None), -1), x1 >= w - 1)):
-            if at_edge:                                  # 圈贴着画面边：那一边不羽化
-                edge[side] = cv.copyMakeBorder(pt, 1, 1, 1, 1, cv.BORDER_REPLICATE)[side]
-        soft = np.clip(cv.distanceTransform(edge, cv.DIST_L2, 5)[1:-1, 1:-1] / (10 * sc.u), 0, 1)
-        al = np.clip(warp(A, qx, qy, cv.INTER_LINEAR, cv.BORDER_REPLICATE), 0, 1) * smooth(soft, 0, 1)
-        rim[t] = float(past[al > .5].max(initial=0)) / sc.u
-        I = clip.rgb(t)[y0:y1, x0:x1]
-        if t != k:                                       # 挡在前面的东西（走过的人、后加的线）留原片
-            Kt = warp(key, mx, my, cv.INTER_LINEAR, cv.BORDER_REPLICATE)
-            It = blur(I, .5 * sc.u)
-            e = np.maximum(It - cv.dilate(Kt, sc.box(3)), cv.erode(Kt, sc.box(3)) - It).max(2)   # 允许错开 1 像素
-            occ = smooth(e, 22, 48) * (past < 1)                  # 关键帧里没有的那一条没法比，当没挡
-            seed = cv.morphologyEx((occ > .5).astype(np.uint8), cv.MORPH_OPEN, np.ones((max(2, round(2 * sc.u)),) * 2, np.uint8))
-            on, al = al > .5, al * (1 - occ * (cv.dilate(seed, sc.box(5)) > 0))
-            holes[t] = hole(on, al, sc)
-        d = warp(D, qx, qy, cv.INTER_CUBIC, cv.BORDER_REPLICATE)
-        clip.paint(frames[t], (x0, y0, bw, bh), d * al[..., None], pt)
-        untouched(clip, frames[t], t, (x0, y0, bw, bh), pt)
+        m = cv.morphologyEx(K[t], cv.MORPH_CLOSE, disc(5 * u))
+        al = blur(cv.dilate(m, disc(3 * u)).astype(np.float32), 1.5 * u)
+        on = (al > .004).astype(np.uint8)
+        if not on.any():
+            boxes.append(None)
+            continue
+        x0, y0, bw, bh = cv.boundingRect(on)
+        x1, y1 = min(w // 2 * 2, (x0 + bw + 1) // 2 * 2), min(h // 2 * 2, (y0 + bh + 1) // 2 * 2)
+        x0, y0 = x0 // 2 * 2, y0 // 2 * 2
+        box = np.s_[y0:y1, x0:x1]
+        o, e = clip.rgb(t), E[t].astype(np.float32)
+        yo, ye = o.mean(2), e.mean(2)
+        flat = (blur(np.abs(cv.Laplacian(blur(yo, 2), cv.CV_32F)), 3) < 1.2) & (cv.dilate(M[t], disc(6 * u)) == 0)
+        (so, size), (se, _) = grain(yo, flat), grain(ye, flat)
+        z = blur(rng.standard_normal((y1 - y0, x1 - x0)).astype(np.float32), max(size, .3))
+        z *= math.sqrt(max(so * so - se * se, 0)) / max(float((z - blur(z, 2.)).std()), 1e-6)
+        clip.paint(frames[t], (x0, y0, x1 - x0, y1 - y0), (e[box] + z[..., None] - o[box]) * al[box][..., None], on[box])
+        untouched(clip, frames[t], t, (x0, y0, x1 - x0, y1 - y0), on[box])
+        boxes.append([x0, y0, x1, y1])
+    size_of = [int(m.sum()) for m in K]
+    worst = max(range(n), key=lambda t: missed[t])
+    log(f"贴了 {sum(b is not None for b in boxes)} 帧，圈的那一帧变了 {size_of[k]} 像素，最少 {min(size_of)}，最多 {max(size_of)}；别处零碎走样 {loose * 100:.1f}%（没贴）")
 
-    torn = max(range(n), key=lambda t: holes[t][1])
-    looks = every_frame(clip, frames, S, poly, work / "frames")
-    sheet(clip, frames, S, (0, k, n // 2, torn, n - 1), plan, work / "sheet.jpg")
-    full = clip.raw[k].copy()                            # 整镜重拍时可以当首帧或参考的那一张
-    frames_key = frames[k]
-    clip.raw = np.stack([frames_key])
+    looks = every_frame(clip, frames, boxes, work / "frames")
+    sheet(clip, frames, boxes, (0, k, n // 2, worst, n - 1), work / "sheet.jpg")
+    raw, clip.raw = clip.raw, frames[k:k + 1]
     write_rgb(work / "key_edited.png", clip.rgb(0))
-    clip.raw = np.stack([full])
+    clip.raw = raw
 
     why, tip, because = [], "", ""
-    if max(mv) > MOVE_MAX:
-        why.append(f"改动的地方自己在动（{max(mv):.0f} 像素），一张关键帧传不准，会漏改")
-        tip, because = "退回整镜重拍", "圈里的东西自己在动"
-    if holes[torn][1] > HOLE_MAX or max(h[0] for h in holes) > HOLE_SHARE:
-        why.append(f"改动上破了洞：最差是第 {torn} 帧，有 {holes[torn][0] * 100:.1f}% 没贴上，露出原来的样子（光变了、被挡住，或者那里自己变了形）")
-        tip, because = "退回整镜重拍", because or "有东西从前面经过，或者光在变"
-    if max(rim) > RIM_MAX:
-        why.append(f"要改的东西被画面边切掉了一截，镜头移开后又露出 {max(rim):.0f} 像素，那一截在圈的那一帧里没有")
-        tip, because = "退回整镜重拍", because or "要改的东西有一截在画面外，镜头一移才露出来"
-    if cut > CUT_MAX:
-        more = next((g for g in (1.1, 1.2, 1.3, 1.4, 1.5, 1.6) if g > grow and cut_share(changed, keep, fill(grown(np.float32(plan["polygon"]), g, clip), cw, ch, cx, cy)) <= CUT_MAX), None)
-        why.append(f"圈画小了：改动有 {cut * 100:.1f}% 伸到圈外被切断")
-        tip = tip or (f"加 --grow {more} 再跑一次 apply，不用重新出图" if more else "重跑 plan，用 --polygon 把要改的东西整个包进来")
-    if stray > REDRAWN_MAX:
-        why.append("改好的图连圈外也变了一大片，模型可能重画了整张")
-        tip = tip or "重新出一张"
+    if missed[k] > MISSED_MAX:
+        why.append("圈没有包住要改的东西，圈外还露着一截没换")
+        tip = "圈大一点（--grow 1.3）再跑一次 apply，不用重新出视频；还不够就重跑 plan，用 --polygon 把它整个包进来"
+    elif missed[worst] > MISSED_MAX:
+        why.append(f"第 {worst} 帧有一块改动没贴上，会闪出原来的样子")
+        tip, because = "圈大一点（--grow 1.3）再跑一次 apply，不用重新出视频；还这样就整镜重拍", "要改的东西动得太快，有几帧跟不住"
+    if loose > REDRAWN_MAX:
+        why.append(f"圈外也变了 {loose * 100:.0f}%，模型把整镜重画了")
+        tip, because = "重新出一条；还这样就整镜重拍", "改的时候连别处也一起变了"
     if not why:                                          # 全部通过才落成素材
         clip.write(np.concatenate([*beside_raw(plan, clip, "head"), frames, *beside_raw(plan, clip, "tail")]), out)
-    report = {"usable": not why, "why": why, "next": tip, "out": None if why else str(out.resolve()), "edited": str(Path(a.edited).resolve()), "repainted": [round(v, 4) for v in odd], "grow": grow,
-              "changed_in_circle": round(area, 4), "cut_off": round(cut, 4), "own_motion_px": round(max(mv), 2), "holes": holes, "rim_px": round(max(rim), 1),
-              "least_matches": int(min(i[0] for i in info)), "align": rep, "polygon": poly.tolist(), "track": S.tolist()}
+    report = {"usable": not why, "why": why, "next": tip, "out": None if why else str(out.resolve()), "edited": str(Path(a.edited).resolve()), "grow": grow,
+              "changed_px": size_of, "missed_px": [round(v, 1) for v in missed], "loose": round(loose, 4), "boxes": boxes}
     (work / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
     if why:
         print(f"没有写新素材。坏在哪看 {work / 'sheet.jpg'} 和 {work / 'frames'}（{looks} 张，每格左上角是帧号）。", flush=True)
         raise Unfit("不该直接用：" + "；".join(why) + f"。{tip}。", because)
-    print(f"新素材 {out}（改了 {n} 帧）；改前改后对照 {work / 'sheet.jpg'}。\n"
-          f"交片前逐帧看一遍 {work / 'frames'}（{looks} 张，每格左上角是帧号）：有一帧破洞、错位、露出原来的样子，就当它没过。", flush=True)
+    gone = [t for t in range(n) if size_of[t] < .1 * size_of[k]]
+    if gone:
+        print(f"注意：第 {gone[0]}–{gone[-1]} 帧之间有 {len(gone)} 帧几乎没贴东西。它真的被挡住或出画了才对。")
+    print(f"新素材 {out}（{n} 帧）；改前改后对照 {work / 'sheet.jpg'}。\n"
+          f"交片前逐帧看一遍 {work / 'frames'}（{looks} 张，每格左上角是帧号）：有一帧露出原来的样子、错位、边上发虚，就当它没过。", flush=True)
     if a.cut_out:
         write_cut(plan, clip, out, Path(a.cut_out))
     return 0
+
+
+def view(boxes, clip, room=1.2):
+    """看图用的窗口：大小按最大的那一块，跟着它走；没贴的帧停在上一处。返回每帧的 (x, y) 和窗口宽高。"""
+    had = [b for b in boxes if b]
+    w, h = (int(min(top, max(b[i + 2] - b[i] for b in had) * room + 40)) for i, top in ((0, clip.w), (1, clip.h)))
+    at, last = [], next(b for b in boxes if b)
+    for b in boxes:
+        last = b or last
+        at.append(tuple(int(np.clip((last[i] + last[i + 2]) / 2 - n / 2, 0, top - n)) for i, n, top in ((0, w, clip.w), (1, h, clip.h))))
+    return at, w, h
 
 
 def beside_raw(plan, clip, side):
@@ -926,19 +809,16 @@ def beside_raw(plan, clip, side):
     return [rest.raw]
 
 
-def every_frame(clip, frames, S, poly, out: Path) -> int:
+def every_frame(clip, frames, boxes, out: Path) -> int:
     """改过的每一帧，圈附近的裁块，十二帧拼一张。抽几帧看会漏掉只坏一帧的。"""
     out.mkdir(exist_ok=True)
     for old in out.glob("*.jpg"):
         old.unlink()
-    lo, hi = poly.min(0), poly.max(0)
-    w, h = np.minimum((hi - lo) * 1.2, [clip.w, clip.h]).astype(int)
-    k = min(300 / w, 300 / h)
+    at, w, h = view(boxes, clip)
+    k = min(400 / w, 400 / h)
     size, raw, cells = (max(1, round(w * k)), max(1, round(h * k))), clip.raw, []
     clip.raw = frames
-    for t in range(clip.n):
-        c = move(S[t], [(lo + hi) / 2])[0]
-        x, y = int(np.clip(c[0] - w / 2, 0, clip.w - w)), int(np.clip(c[1] - h / 2, 0, clip.h - h))
+    for t, (x, y) in enumerate(at):
         im = cv.resize(clip.rgb(t)[y:y + h, x:x + w], size, interpolation=cv.INTER_AREA if k < 1 else cv.INTER_CUBIC)
         im = np.ascontiguousarray(np.clip(im, 0, 255).astype(np.uint8))
         for color, wide in (((0, 0, 0), 4), ((255, 255, 255), 1)):
@@ -950,15 +830,6 @@ def every_frame(clip, frames, S, poly, out: Path) -> int:
         page = cells[a:a + 12] + [np.full_like(cells[0], 255)] * (a + 12 - len(cells))
         write_rgb(out / f"{i + 1:02d}.jpg", np.vstack([np.hstack(page[r:r + 4]) for r in (0, 4, 8)]), cv.IMWRITE_JPEG_QUALITY, 88)
     return len(pages)
-
-
-def hole(on, al, sc):
-    """该贴改动的地方 on 里没贴上的：占多少，最大一块多大（按短边 720 算的像素）。压在上面的细线不算。"""
-    miss = cv.morphologyEx((on & (al < .5)).astype(np.uint8), cv.MORPH_OPEN, sc.disc(7))
-    if not miss.any():
-        return 0., 0.
-    st = cv.connectedComponentsWithStats(miss)[2]
-    return round(float(miss.sum() / on.sum()), 4), round(float(st[1:, 4].max()) / sc.u ** 2, 1)
 
 
 def untouched(clip, new, t, box, pt):
@@ -977,16 +848,15 @@ def untouched(clip, new, t, box, pt):
         raise CtvError(f"内部错误：镜内第 {t} 帧圈外被动到了，不输出。")
 
 
-def sheet(clip, frames, S, when, plan, path):
-    """上排改前、下排改后：开头、圈的那一帧、中间、贴得最差的一帧、结尾，跟着圈走的裁块。"""
-    x, y, w, h = plan["crop"]
+def sheet(clip, frames, boxes, when, path):
+    """上排改前、下排改后：开头、圈的那一帧、中间、贴得最差的一帧、结尾，跟着改动走的裁块。"""
+    at, w, h = view(boxes, clip, 1.6)
     H = 420
     rows, raw = [], clip.raw
     for which in (raw, frames):
         clip.raw, row = which, []
         for t in sorted(set(when)):
-            c = move(S[t], [[x + w / 2, y + h / 2]])[0]
-            x0, y0 = int(np.clip(c[0] - w / 2, 0, clip.w - w)), int(np.clip(c[1] - h / 2, 0, clip.h - h))
+            x0, y0 = at[t]
             row.append(cv.resize(clip.rgb(t)[y0:y0 + h, x0:x0 + w], (round(w * H / h), H), interpolation=cv.INTER_AREA))
         rows.append(np.hstack(row))
     clip.raw = raw
@@ -1074,11 +944,14 @@ def cmd_check(a):
         raise CtvError("两版的画幅或帧率不一样，不是只换了一镜。")
     # 圈在成片画面里走过的地方，整个留出来不比
     at, back = on_film(plan, shots, ids, size)
-    lay, ring = np.linalg.inv(back), np.float32(report["polygon"])
+    lay = np.linalg.inv(back)
+
+    def spot(b):                                         # 原片里的一个框 → 成片画面里的四个角
+        return move(lay, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]])
     own = str(plan.get("shot"))
     mask = np.ones((size[1], size[0]), np.uint8)
-    for M in report["track"]:
-        cv.fillConvexPoly(mask, cv.convexHull(np.round(move(lay @ np.float64(M), ring)).astype(np.int32)), 0)
+    for b in filter(None, report["boxes"]):
+        cv.fillConvexPoly(mask, np.round(spot(b)).astype(np.int32), 0)
     mask = cv.erode(mask, np.ones((max(3, round(min(size) / 30)),) * 2, np.uint8))     # 推近、编码块的余量
     n, rest, around, seen = 0, [], [], {}
     edges = {own: (shots[own][0], shots[own][1])} if own in shots else {i: shots[i] for i in ids}
@@ -1122,7 +995,7 @@ def cmd_check(a):
         s, e = edges[own]
 
         def inside(t, i):                                # 成片第 t 帧 = 镜内第 i 帧：圈里新旧差多少
-            j, on = min(t, n - 2), fill(move(lay @ np.float64(report["track"][i]), ring), *size) > 0
+            j, on = min(t, n - 2), fill(spot(report["boxes"][i] or [0, 0, 0, 0]), *size) > 0
             return float(np.abs(Clip(a.new, j, 2).rgb(t - j) - Clip(a.old, j, 2).rgb(t - j))[on].mean()) if on.any() else 0.
         still = []
         for t0, i0, more in ((s, plan["head"], range(-plan["head"], 0)), (e - 1, plan["count"] - plan["tail"] - 1, range(1, plan["tail"] + 1))):
@@ -1147,7 +1020,7 @@ def cmd_check(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("plan", help="取圈、核对画面、看能不能改，写出给图片模型的裁块")
+    p = sub.add_parser("plan", help="取圈、核对画面，写出送去改的那一镜")
     p.add_argument("--circle", help="板子给的带圈图路径，照抄")
     p.add_argument("--polygon", help='没有带圈图时："x,y x,y x,y"，原片像素')
     p.add_argument("--stroke", type=int, help="他画了几个圈时，这次改第几个（从 1 数）")
@@ -1159,12 +1032,12 @@ def main(argv=None):
     p.add_argument("--key", type=int, help="圈画在原片的第几帧")
     p.add_argument("--say", required=True, help="只改什么，写具体（谁的什么、改成什么样）")
     p.add_argument("--grow", type=float, default=1.0, help="把圈放大几倍（1–1.6）")
-    p.add_argument("--name", help="出图任务名（默认取目录名）")
+    p.add_argument("--name", help="任务名（默认取目录名）")
     p.add_argument("-o", "--out", required=True, help="工作目录，如 study/circle/lamp")
     p.set_defaults(fn=cmd_plan)
-    p = sub.add_parser("apply", help="把改好的图传到整镜")
+    p = sub.add_parser("apply", help="只把圈里变了的贴回原片")
     p.add_argument("work", help="plan 的工作目录")
-    p.add_argument("--edited", required=True, help="改好的裁块（和 crop.png 同比例）")
+    p.add_argument("--edited", required=True, help="改好的视频（gen.py 出的 mp4）")
     p.add_argument("--grow", type=float)
     p.add_argument("--cut-out", help="另存的新剪辑表")
     p.add_argument("-o", "--out", required=True, help="新素材：.mkv / .mp4，或图片序列目录")
@@ -1181,8 +1054,6 @@ def main(argv=None):
     if getattr(a, "grow", None) is not None and not 1 <= a.grow <= 1.6:
         raise CtvError("--grow 写 1 到 1.6 之间的数。")
     try:
-        if not OPEN and a.fn is not cmd_check:
-            raise Unfit("只改圈里这条路没有打开。退回整镜重拍。", "现在还不能保证只改这一处、别处不走样")
         return a.fn(a)
     except Unfit as e:
         print(f"这条路走不通：{e}", file=sys.stderr)

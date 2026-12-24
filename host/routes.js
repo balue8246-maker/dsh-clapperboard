@@ -43,6 +43,7 @@ const json = (status, body) => new Response(JSON.stringify(body?.note ? { ...bod
   headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
 })
 import { atRound } from './choice.js'
+import { MAX_TASTE } from './taste.js'
 const fail = (status, error) => json(status, { error })
 
 function errorStatus(code) {
@@ -81,6 +82,7 @@ export function createRouteHandlers({
   ready = Promise.resolve(),
   runner = null,
   models,
+  taste,
   hub,
   weightsDir,
   recamService = null,
@@ -226,6 +228,21 @@ export function createRouteHandlers({
   post('/api/clapperboard.models.gateway', request => modelRoute('gateway', request))
   post('/api/clapperboard.models.route', request => modelRoute('route', request))
   post('/api/clapperboard.models.test', request => modelRoute('test', request))
+
+  // 口味: his standing wishes, one file (host/taste.js). `stale`: it was written to since he read it.
+  if (taste) {
+    get('/api/clapperboard.taste', async () => {
+      const { text, rev } = await taste.read()
+      return json(200, { text, rev })
+    })
+    post('/api/clapperboard.taste', async (request) => {
+      let body
+      try { body = await readJson(request) } catch { return fail(400, 'bad_body') }
+      if (typeof body?.text !== 'string' || typeof body.rev !== 'string' || body.text.length > MAX_TASTE) return fail(400, 'bad_body')
+      const saved = await taste.write(body)
+      return saved.stale ? fail(409, 'stale') : json(200, saved)
+    })
+  }
 
   get('/api/clapperboard.films', async () => {
     const controller = getController()

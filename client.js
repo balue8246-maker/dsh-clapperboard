@@ -177,7 +177,7 @@ window.__ModuleLoader__.load({
       ,'去 {u} 申请密钥。':'Get a key at {u}.','密钥找给你网关地址的人要。':'Ask whoever gave you the gateway address for a key.'
       ,'出图':'Image generation','没有它，导演做不出新画面':'Without it the director cannot make new pictures','改图':'Image editing','不能照着参考图改画面':'Cannot change a picture from a reference'
       ,'让图片动起来':'Image to video','不能把选好的图拍成视频':'Cannot turn chosen pictures into video','指定开头和结尾':'First and last frame','不能指定视频从哪张图变到哪张图':'Cannot set which picture a video starts and ends on'
-      ,'按文字拍视频':'Text to video','要先准备图片才能拍视频':'Pictures are needed first to make video','配乐':'Music','需要自己提供音乐':'You provide the music','音效':'Sound effects','需要自己提供声音素材':'You provide the sounds'
+      ,'只改圈里一处':'Circled area editing','圈出来的一处要整镜重拍，别处可能跟着变':'A circled spot means reshooting the whole shot, and other parts may change too','按文字拍视频':'Text to video','要先准备图片才能拍视频':'Pictures are needed first to make video','配乐':'Music','需要自己提供音乐':'You provide the music','音效':'Sound effects','需要自己提供声音素材':'You provide the sounds'
       ,'配音':'Voice-over','需要自己录旁白':'You record the narration','把语音转成文字':'Speech to text','不能自动听写对白':'Cannot transcribe dialogue'
       ,'中文字体':'Chinese fonts','Chrome（只在录界面时需要）':'Chrome (only for recording screens)','Blender（做三维画面时用）':'Blender (for 3D pictures)','Codex（也可以用来出图）':'Codex (can also make pictures)'
       ,'到 astral.sh/uv 安装 uv，再重开应用。':'Install uv from astral.sh/uv, then reopen the app.','到 ffmpeg.org 下载并安装完整版。':'Download and install the full build from ffmpeg.org.','请在系统字体册里安装中文字体。':'Install a Chinese font in the system font book.'
@@ -600,11 +600,12 @@ window.__ModuleLoader__.load({
       on(btn,'keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)handTo('press')})
       // A click claps, hurries the act out (its show is cut at its exit, under the clap) and puts the caret in the input.
       on(btn,'click',()=>{pressed=false;clapHand();if(S.L&&S.t<S.L.out)S.t=S.L.out;S.rate=2;act()})
-      // While he types in the director's input the stage steps aside: the act is hurried out and the mark rests at
+      // It stands over the one box a new film has: the start box in the middle (34-start.js), or the director's input.
+      // While he types in that box the stage steps aside: the act is hurried out and the mark rests at
       // act 0 until the input is empty and has been left for 3 seconds. The input is the host's, found through the
-      // column (.cb-chat); without one the show just runs. The host's editor writes its own text (no input event),
+      // column (.cb-chat, or .cb-launch in the middle); without one the show just runs. The host's editor writes its own text (no input event),
       // so the field it focuses is also watched for changes; a chip in it counts as something said.
-      const chat=root.closest('.cb-chat')
+      const chat=root.closest('.cb-chat,.cb-launch')
       const field=n=>n?.closest?.('textarea,[contenteditable]:not([contenteditable="false"])')
       const said=f=>!!(f&&((f.tagName==='TEXTAREA'?f.value:f.textContent).trim()||f.querySelector?.('[data-composer-chip]')))
       let wake=0,watched=null
@@ -1122,6 +1123,7 @@ window.__ModuleLoader__.load({
     const RAIL_COPY='M10.5 8h7A2.5 2.5 0 0 1 20 10.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 8 17.5v-7A2.5 2.5 0 0 1 10.5 8ZM16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8'
     const RAIL_BIN='M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.8 11.3c.1 1 .9 1.7 1.9 1.7h5.6c1 0 1.8-.7 1.9-1.7L17.5 7'
     const RAIL_MODELS='M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4'
+    const RAIL_TASTE='M12 19.6S4.6 15.3 4.6 10a3.9 3.9 0 0 1 7.4-1.8A3.9 3.9 0 0 1 19.4 10c0 5.3-7.4 9.6-7.4 9.6Z'
     const RAIL_HELP='M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.1'
     const railDots=()=>h('svg',{width:18,height:18,viewBox:'0 0 24 24','aria-hidden':true,fill:'currentColor'},
       h('circle',{cx:6,cy:12,r:1.7}),h('circle',{cx:12,cy:12,r:1.7}),h('circle',{cx:18,cy:12,r:1.7}))
@@ -1337,10 +1339,11 @@ window.__ModuleLoader__.load({
             bin&&deleted.map(f=>h(RailGone,{key:f.id,film:f,undo:()=>restore(f)}))),
           h(Shelf,{film,lib}),
           failure(error||listError,refreshList),
-          // The foot: 模型 and 怎么用, always there and in words.
+          // The foot: 模型, 口味 and 怎么用, always there and in words.
           div('cb-rail-foot',
             btn(group(railIcon(RAIL_MODELS,{className:'cb-rail-footicon'}),span('',t('模型')),lack>0&&h('i',{className:'cb-rail-dot'})),()=>firstRun.open('models'),'cb-rail-footbtn',
               {title:lack>0?modelsTitle(models):undefined}),
+            btn(group(railIcon(RAIL_TASTE,{className:'cb-rail-footicon'}),span('',t('口味'))),()=>firstRun.open('taste'),'cb-rail-footbtn'),
             btn(group(railIcon(RAIL_HELP,{className:'cb-rail-footicon'}),span('',t('怎么用'))),()=>firstRun.open('guide'),'cb-rail-footbtn'))),
         menuFilm&&div('cb-rail-menu',h('div',{style:{left:menu.left+'px',top:menu.top+'px',transformOrigin:menu.from},role:'menu'},
           btn(group(railIcon(RAIL_PEN),t('改名')),()=>{setMenu(null);edit(menuFilm.id)},'',{role:'menuitem'}),
@@ -1436,7 +1439,7 @@ window.__ModuleLoader__.load({
  .cb-rail .cb-rail-footbtn{position:relative;flex:none;height:44px;padding:0 12px;gap:8px;border-radius:8px;color:var(--sub);font-size:13px;font-weight:600;white-space:nowrap}
  .cb-rail .cb-rail-footbtn:hover{background-color:var(--raise);color:var(--ink)}
  .cb-rail-dot{align-self:flex-start;flex:none;width:8px;height:8px;margin:11px -4px 0 -3px;border-radius:50%;background:var(--pink)}
- @container (width < 216px){.cb-rail-footicon{display:none}}
+ @container (width < 272px){.cb-rail-footicon{display:none}}
  /* naming a new film in the column: the whole row is the box, so its hint is read to the end */
  .cb-split-root:not(.cb-split-wall) .cb-rail-naming .cb-rail-thumb{display:none}
  .cb-split-root:not(.cb-split-wall) .cb-rail-naming .cb-rail-meta{padding-right:0}
@@ -2505,6 +2508,132 @@ window.__ModuleLoader__.load({
  @media(prefers-reduced-motion:reduce){.cb-models-spin{animation:none;border-top-color:var(--raise-2);border-right-color:var(--ink)}}
 }
 `)
+    // ------------------------------------------------------------------ 口味: what he wants in every film
+    // One markdown file the director reads before starting (host/taste.js): `## ` is a heading, `- ` one thing under it, and
+    // what is set in under a thing belongs to it. This page changes one thing at a time and leaves the rest as written.
+    const tasteWords={'口味':'Taste','每部片开工前，导演都会先读这些。某部片想不一样，直接跟导演说。':'The director reads this before every film. If one film should differ, just say so there.',
+      '写一条以后都要的':'Something you always want','比如：片尾别拖':'For example: keep the ending short','记下':'Add',
+      '还没有。写一条，或者跟导演说「以后都这样」。':'Nothing yet. Write one, or tell the director “always do it this way”.','新记下的':'New','{n} 条':'{n}',
+      '没读到口味清单。':'Could not read the list.','没存上，你写的还在，再按一次。':'Not saved. Your words are still here; press again.','改这一条':'Edit','删掉了':'Deleted','放回去':'Put it back','存好':'Save'}
+    for(const [k,v] of Object.entries(tasteWords)){en[k]??=v;zh[k]??=k}
+    // <pure:taste>
+    const TASTE_NEW='新记下的'
+    function tasteRead(text){
+      const top=[],groups=[];let g=null,item=null
+      const add=line=>{item=[line];g.items.push(item)}
+      for(const line of String(text||'').replace(/\r\n?/g,'\n').split('\n')){
+        const head=/^##\s+(.*\S)/.exec(line)
+        if(head){g={name:head[1],items:[]};groups.push(g);item=null}
+        else if(/^[-*] /.test(line)){if(!g){g={name:'',items:[]};groups.push(g)}add(line)}
+        else if(!g)top.push(line)
+        else if(!line.trim()||/^\s/.test(line)){if(item)item.push(line)}
+        else add(line)
+      }
+      return {top:top.join('\n').trimEnd(),groups:groups.map(x=>({name:x.name,items:x.items.map(i=>i.join('\n').trimEnd())}))}
+    }
+    const tasteWrite=doc=>[doc.top,...doc.groups.map(g=>[g.name&&'## '+g.name,g.items.join('\n')].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n')+'\n'
+    // One thing as he reads and types it, and back.
+    const tasteText=raw=>raw.replace(/^[-*] /,'').replace(/\n {2}/g,'\n')
+    const tasteRaw=text=>'- '+text.trim().replace(/^[-*] /,'').replace(/\n(?=[^\n])/g,'\n  ')
+    // The first sentence is what he wants; the rest is where it came from.
+    function tasteLead(raw){
+      const s=tasteText(raw).replace(/\*\*|`/g,'').replace(/\n\s*(?:[-*] )?/g,' ').trim(),m=/^.*?(?:[。！？](?![」』”）])|[.!?](?= ))/.exec(s)
+      return m&&m[0].length<s.length?[m[0],s.slice(m[0].length).trim()]:[s,'']
+    }
+    const tasteGroup=(doc,name)=>{
+      let g=doc.groups.find(x=>x.name===name)
+      if(!g){g={name,items:[]};name===TASTE_NEW?doc.groups.unshift(g):doc.groups.push(g)}
+      return g
+    }
+    const tasteAdd=text=>doc=>{tasteGroup(doc,TASTE_NEW).items.push(tasteRaw(text))}
+    // The thing may be gone, or changed by the director, since he opened it: then what he wrote is added, never lost.
+    const tasteEdit=(name,raw,text)=>doc=>{const g=tasteGroup(doc,name),i=g.items.indexOf(raw);i<0?g.items.push(tasteRaw(text)):g.items[i]=tasteRaw(text)}
+    const tasteDrop=(name,raw)=>doc=>{const g=tasteGroup(doc,name),i=g.items.indexOf(raw);if(i>=0)g.items.splice(i,1)}
+    const tasteBack=({name,raw,at})=>doc=>{const g=tasteGroup(doc,name);if(!g.items.includes(raw))g.items.splice(at,0,raw)}
+    // </pure:taste>
+    // What he is typing here outlives the page, as in the start box.
+    const TASTE_KEY='cb-taste-draft'
+    const tasteKept=()=>{try{const d=JSON.parse(localStorage.getItem(TASTE_KEY));return {add:String(d?.add||''),edit:d?.edit?.raw?d.edit:null}}catch{return {add:'',edit:null}}}
+    function TastePanel({close}){
+      const root=useRef(),flight=useRef(false),[data,put]=useState(null),[error,fail]=useState(null),[lost,miss]=useState(false),[busy,work]=useState(false)
+      const [draft,type]=useState(tasteKept),[open,show]=useState(()=>draft.edit?{[draft.edit.name]:true}:{}),[gone,drop]=useState(null)
+      const load=()=>{fail(null);request('taste').then(put,fail)}
+      useEffect(()=>{load();root.current?.focus()},[])
+      useEsc(root,close)
+      const keep=next=>{
+        const d={...draft,...next};type(d)
+        try{d.add||d.edit?localStorage.setItem(TASTE_KEY,JSON.stringify(d)):localStorage.removeItem(TASTE_KEY)}catch{}
+      }
+      async function change(step){
+        if(flight.current)return false
+        flight.current=true;work(true);miss(false)
+        try{
+          for(let now=data,i=0;;i++){
+            const doc=tasteRead(now.text);step(doc)
+            try{put(await post('taste',{text:tasteWrite(doc),rev:now.rev}));return true}
+            catch(e){if(e.code!=='stale'||i>2)throw e;now=await request('taste')}
+          }
+        }catch(e){console.warn('[clapperboard] taste',e);miss(true);return false}
+        finally{flight.current=false;work(false)}
+      }
+      const doc=data&&tasteRead(data.text),groups=doc?doc.groups.filter(g=>g.items.length||gone?.name===g.name):[]
+      const few=groups.reduce((n,g)=>n+g.items.length,0)<=12
+      const add=async()=>{if(draft.add.trim()&&await change(tasteAdd(draft.add))){keep({add:''});drop(null);show(o=>({...o,[TASTE_NEW]:true}))}}
+      const save=async()=>{const {name,raw,text}=draft.edit;if(!text.trim())return;if(text===tasteText(raw)||await change(tasteEdit(name,raw,text)))keep({edit:null})}
+      const remove=async()=>{
+        const {name,raw}=draft.edit,at=doc.groups.find(g=>g.name===name)?.items.indexOf(raw)??0
+        if(await change(tasteDrop(name,raw))){keep({edit:null});drop({name,raw,at:Math.max(0,at)})}
+      }
+      const undo=async()=>{if(await change(tasteBack(gone)))drop(null)}
+      const enter=go=>e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent?.isComposing&&e.keyCode!==229){e.preventDefault();go()}}
+      const failed=lost&&h('p',{className:'cb-models-issue',role:'alert'},t('没存上，你写的还在，再按一次。'))
+      const back=()=>h('div',{key:'gone',className:'cb-taste-gone',role:'status'},span('',t('删掉了')),btn(t('放回去'),undo,'cb-models-act',{disabled:busy}))
+      const one=(g,raw,i)=>{
+        if(draft.edit?.raw===raw&&draft.edit.name===g.name)return h('div',{key:raw+i,className:'cb-taste-edit'},
+          h('textarea',{value:draft.edit.text,rows:3,maxLength:4000,autoFocus:true,'aria-label':t('改这一条'),onChange:e=>keep({edit:{...draft.edit,text:e.target.value}}),onKeyDown:enter(save)}),
+          failed,div('cb-taste-acts',btn(t('删掉'),remove,'cb-models-act cb-models-danger',{disabled:busy}),span('cb-grow'),
+            btn(t('取消'),()=>{miss(false);keep({edit:null})},'cb-models-act',{disabled:busy}),btn(t('存好'),save,'cb-models-act cb-taste-main',{disabled:busy||!draft.edit.text.trim()})))
+        const [lead,rest]=tasteLead(raw)
+        return btn(group(h('b',null,lead),rest&&span('',rest)),()=>{miss(false);drop(null);keep({edit:{name:g.name,raw,text:tasteText(raw)}})},'cb-taste-item',{key:raw+i,title:t('改这一条')})
+      }
+      return h('section',{ref:root,className:'cb-first-slab cb-models cb-taste',tabIndex:-1,role:'dialog','aria-label':t('口味')},
+        div('cb-first-head',h('h2',null,t('口味')),span('cb-grow'),btn(icon('close'),close,'cb-tool',{title:t('关闭'),'aria-label':t('关闭')})),
+        div('cb-first-body',div('cb-first-col',
+          h('p',{className:'cb-taste-say'},t('每部片开工前，导演都会先读这些。某部片想不一样，直接跟导演说。')),
+          !data?(error?div('cb-models-none',span('',t('没读到口味清单。')),btn(t('再试一次'),load,'cb-models-act')):div('cb-models-none',h('i',{className:'cb-models-spin','aria-hidden':true}))):group(
+            div('cb-taste-add',h('textarea',{value:draft.add,rows:2,maxLength:4000,'aria-label':t('写一条以后都要的'),placeholder:t('比如：片尾别拖'),onChange:e=>keep({add:e.target.value}),onKeyDown:enter(add)}),
+              btn(t('记下'),add,'cb-models-act'+(draft.add.trim()?' cb-taste-main':''),{disabled:busy||!draft.add.trim()})),
+            !draft.edit&&failed,
+            groups.length?div('cb-models-group cb-taste-list',groups.map(g=>{
+              const on=open[g.name]??(few||gone?.name===g.name),rows=g.items.map((raw,i)=>one(g,raw,i))
+              if(gone?.name===g.name)rows.splice(gone.at,0,back())
+              return div('cb-models-firm',
+                btn(group(h('b',null,g.name===TASTE_NEW||!g.name?t(TASTE_NEW):g.name),span('cb-grow'),span('cb-taste-n',t('{n} 条').replace('{n}',g.items.length)),icon(on?'down':'next')),
+                  ()=>show(o=>({...o,[g.name]:!on})),'cb-models-head',{'aria-expanded':on}),
+                on&&div('cb-taste-items',rows))
+            })):h('p',{className:'cb-taste-none'},t('还没有。写一条，或者跟导演说「以后都这样」。'))))))
+    }
+    STYLES.push(`
+@scope (.cb-page) to (.cb-chat > *){
+ .cb-taste .cb-taste-say{margin:8px 0 16px;color:var(--sub);font-size:14px;line-height:22px}
+ .cb-taste-add{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--hair)}
+ .cb-taste-add:focus-within{box-shadow:inset 0 0 0 1.5px var(--focus)}
+ .cb-taste textarea{display:block;flex:1;min-width:0;width:100%;min-height:44px;max-height:320px;padding:10px 0;field-sizing:content;overflow:auto;color:var(--ink);font-size:15px;line-height:24px}
+ .cb-taste textarea::placeholder{color:var(--dim)}
+ .cb-models .cb-taste-main,.cb-models .cb-taste-main:not(:disabled):hover{background:var(--ink);color:var(--stage)}
+ .cb-taste-list{margin-top:24px}
+ .cb-taste-n{flex:none;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+ .cb-taste-items{padding:0 0 8px}
+ .cb-taste .cb-taste-item{display:block;width:100%;min-height:44px;height:auto;padding:10px 16px;border-radius:0;text-align:left;white-space:normal;font-weight:400}
+ .cb-taste .cb-taste-item:hover{background-color:color-mix(in oklab,var(--raise) 92%,var(--ink))}
+ .cb-taste-item b{display:block;color:var(--ink);font-size:14px;line-height:22px;font-weight:500;overflow-wrap:anywhere}
+ .cb-taste-item span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px;color:var(--dim);font-size:13px;line-height:20px;overflow-wrap:anywhere}
+ .cb-taste-edit{margin:4px 8px;padding:4px 8px 8px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--hair)}
+ .cb-taste-edit textarea{padding:8px}
+ .cb-taste-acts{display:flex;align-items:center;gap:8px}
+ .cb-taste-gone{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 16px;color:var(--sub);font-size:14px}
+ .cb-taste-none{margin:24px 2px;color:var(--sub);font-size:14px;line-height:22px}
+}`)
     // ------------------------------------------------------------------ the first screen, 怎么用, and 「第一次出现时说一句」
     // Three people who had never seen the board opened it and did not know it makes films, where a new film starts, what
     // sending does or that the machine had no model keys. So: one screen that says what this is in a sentence, three steps,
@@ -2526,7 +2655,7 @@ window.__ModuleLoader__.load({
     //   firstTimeAgain() forgets what was read (怎么用 → 把提示再出一遍).
     // One switch for walk-throughs and recordings: localStorage cb-quiet === '1' → the first screen never opens by itself
     // and no note shows (nothing is marked read by it; 怎么用 pressed by hand still opens). It is read each time, no reload.
-    const guideWords={'写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':'Write it in the middle, put it in the box on the right, and send it with the blue arrow. Or drop in a picture, clips or a link.',
+    const guideWords={'写在中间，按「发给导演」。也可以丢进图片、视频或链接。':'Write it in the middle and press “Send to the director”. Or drop in a picture, clips or a link.',
       '要 AI 导演出画面，还差：':'For the AI director to make pictures, still needed: '}
     Object.assign(en,guideWords)
     Object.assign(zh,Object.fromEntries(Object.keys(guideWords).map(k=>[k,k])))
@@ -2709,7 +2838,7 @@ window.__ModuleLoader__.load({
         div('cb-first-body',div('cb-first-col',
           h('h1',null,t('说出你想拍什么，AI 导演替你做成短片。')),
           h('ol',{className:'cb-guide-steps'},
-            step(1,guideSay(),t('说一句想拍什么'),t(here('写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。'))),
+            step(1,guideSay(),t('说一句想拍什么'),t('写在中间，按「发给导演」。也可以丢进图片、视频或链接。')),
             step(2,guideMake(),t('导演做出第一版'),t('要等一阵。做好了，片子出现在中间。')),
             step(3,guideMark(),t('圈、挑、拖，再按发送'),t('这些只是先记下，按了发送导演才收到。'))),
           !list?(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
@@ -2745,13 +2874,13 @@ window.__ModuleLoader__.load({
           say.more&&h('p',{className:'cb-turn-more'},say.more)):null,
         lacks&&h('p',{className:'cb-void-lack',role:'status'},span('',list.unsupported?modelsTitle(list):directorLacks(list)),btn(t(list.unsupported?'看原因':'去配置'),()=>firstRun.open('models'),'cb-void-fix')))
     }
-    // What the rail's 模型 and 怎么用 press, and what 「开第一部片」 asks of the rail (12-rail.js sets newFilm).
+    // What the rail's 模型, 口味 and 怎么用 press, and what 「开第一部片」 asks of the rail (12-rail.js sets newFilm).
     const firstRun={open:()=>{},newFilm:null}
     // Both screens and the notes, mounted once by the shell. E is the shell's layout: with the director's column standing
     // at the right the screens leave it alone.
     function FirstRun({films,film,E,showRail}){
       const {list}=useModels()
-      const [guide,setGuide]=useState(null),[models,setModels]=useState(false),decided=useRef(false)
+      const [guide,setGuide]=useState(null),[models,setModels]=useState(false),[taste,setTaste]=useState(false),decided=useRef(false)
       useEffect(()=>{
         if(decided.current)return
         const auto=guideAuto({seen:guideSeen(),films,lack:list?list.lack:null,quiet:quietAll()})
@@ -2760,7 +2889,7 @@ window.__ModuleLoader__.load({
         if(auto&&!films?.length)setGuide('auto')
       },[films,list])
       useEffect(()=>{
-        firstRun.open=which=>{decided.current=true;which==='models'?setModels(true):setGuide(g=>g||'asked')}
+        firstRun.open=which=>{decided.current=true;which==='models'?setModels(true):which==='taste'?setTaste(true):setGuide(g=>g||'asked')}
         return ()=>{firstRun.open=()=>{}}
       },[])
       // The first cut is there: say once what to do with it.
@@ -2774,6 +2903,7 @@ window.__ModuleLoader__.load({
       const live=(films||[]).some(f=>f.state!=='archived')
       const right=E.chatOn&&!E.drawer&&!E.narrow?E.chat+(E.lib?0:SPLIT_GAP):0
       const over=models?h(ModelsPanel,{close:()=>setModels(false),back:guide?()=>setModels(false):null}):
+        taste?h(TastePanel,{close:()=>setTaste(false)}):
         guide?h(Guide,{close:closeGuide,auto:guide==='auto',has:live,models:()=>setModels(true),start}):null
       return group(h(TipLayer,{quiet:!!over}),over&&h('div',{className:'cb-first',style:{right:right+'px'}},over))
     }
@@ -5873,6 +6003,8 @@ SOFTWARE.
     // Host whether it changed: each Room tells the parts under its own Viewer, through this. The empty stage has no
     // provider and polls its own row every 6 s.
     const FilmPoll=React.createContext(null)
+    // Whether the start box is the one box here (startsHere, 32-split.js). A board docked beside a conversation has no column of its own: it stays.
+    const StartsHere=React.createContext(true)
     function useFilmPoll(fn){
       const hub=React.useContext(FilmPoll),ref=useRef(fn)
       ref.current=fn
@@ -5885,7 +6017,7 @@ SOFTWARE.
     }
     function Room({film,back,slot,shell}){
       const [data,set]=useState(),[error,fail]=useState(),[chat,talk]=useState(false),[binding,bind]=useState(false)
-      const [wide,expand]=useState(false),[focus,aim]=useState(film.latest||shell?.narrow?0:1)
+      const [wide,expand]=useState(false),[focus,aim]=useState(film.latest||shell?.narrow||shell?.first?0:1)
       // If the director delivers a first cut while a local desk is open, keep the editor mounted until it closes.
       const [desk,setDesk]=useState(null)
       const room=useRef(),ticket=useRef(0),id=film.id,sid=sidOf(data?.film||film)
@@ -5949,14 +6081,14 @@ SOFTWARE.
       useEffect(()=>{if(met&&sid){meet(0);showChat()}},[met,sid])
       // In the page the films rail's switch stands where the way back used to be.
       const home=shell?shell.bar.rail:back&&tool('back','片库',back)
-      return h('div',{ref:room,className:'cb-room'+(embedded?' split':'')+(chat?' talking':'')+(wide?' wide':'')},
+      return h(StartsHere.Provider,{value:shell?shell.first:true},h('div',{ref:room,className:'cb-room'+(embedded?' split':'')+(chat?' talking':'')+(wide?' wide':'')},
         embedded&&div('cb-tabs',home,btn(t('板子'),()=>talk(false),chat?'':'cb-on'),btn(t('对话'),showChat,chat?'cb-on':'')),
         div('cb-board',failure(error,refresh),
           !desk&&data?.versions.length?h(FilmPoll.Provider,{value:hub.current},h(Viewer,{data,refresh,sid,back,bar,wide,expand,showChat:embedded?showChat:shell?()=>bind(true):null})):
             desk||!film.latest?h(StoryVoid,{desk,setDesk,film,home,end:bar?.chat,talk:embedded?showChat:sid?()=>composerFocus(sid):()=>bind(true)}):group(div('cb-head',home),div('cb-blank')),
           !sid&&!shell&&btn(t('找导演'),()=>bind(true),'cb-bind-btn'),
           binding&&!sid&&h(Bind,{film,done:ok=>{bind(false);refresh();if(ok&&shell)meet(n=>n+1)}})),
-        embedded&&shell?.gap,embedded&&div('cb-chat',h(Director,{...slot,key:sid,sid,focus})))
+        embedded&&shell?.gap,embedded&&div('cb-chat',h(Director,{...slot,key:sid,sid,focus}))))
     }
     function Page(props){
       return div('cb-page',h('style',null,CSS+STYLES.join('')),h(Shell,{slot:props}))
@@ -6022,6 +6154,41 @@ SOFTWARE.
       try{took=host.conversation.input.requestDraftInitialization(host.sessions.binding(sid),more?{prompt:prompt.text,whenDraftExists:'append'}:{prompt})}
       catch(e){console.warn('[clapperboard] draft in',e);return 'missing'}
       return took==='preserved'||took==='blocked'?took:'applied'
+    }
+    // Sends what stands in the box, as his press on its arrow does. False: it did not leave, and waits there for that arrow.
+    // A box DSH has blocked (no model, a session that is gone) is not pressed; it says so itself.
+    function composerSend(sid){
+      try{
+        const input=chipInputOf(sid)
+        if(typeof input?.submit!=='function'||input.canInsertReferences?.()===false)return false
+        input.submit('queue','click')
+        const s=input.state.getSnapshot()
+        return s.phase!=='plain'||!s.draft
+      }catch(e){console.warn('[clapperboard] send',e);return false}
+    }
+    // Nothing in the box: no words, no chips, no files.
+    function composerEmpty(sid){
+      const s=chipInputOf(sid)?.state.getSnapshot()
+      return !!s&&!s.draft&&!s.occurrences.length&&!(s.attachmentIds||[]).length
+    }
+    // Has this director heard a word yet? true / false as DSH has it, undefined while DSH does not know the session.
+    function composerSpoken(sid){
+      try{
+        const s=host.sessions.binding(sid)?.session?.getSnapshot?.()
+        if(s&&(s.promptAttempted||s.running||s.awaitingFirstTurn))return true
+        const blank=host.sessions.list.getSnapshot().byId[sid]?.blank??(s?.openState==='open'?s.blank:undefined)
+        return blank===undefined?undefined:!blank
+      }catch{return undefined}
+    }
+    function composerSpokenWatch(sid,fn){
+      const offs=[];let held=null
+      const hold=()=>{
+        const session=host.sessions.binding(sid)?.session
+        if(session!==held){held=session;offs[0]?.();offs[0]=session?.subscribe?.(fn)}
+        fn()
+      }
+      try{offs[1]=composerWatch(sid,hold);offs[2]=host.sessions.list?.subscribe?.(fn);hold()}catch(e){console.warn('[clapperboard] first word',e)}
+      return ()=>offs.forEach(off=>off?.())
     }
     // Is there a box here we can still put things into? Not about this moment (sending, no caret): about whether DSH has it.
     function composerThere(sid){
@@ -6267,7 +6434,7 @@ SOFTWARE.
     const PICTURE_FULL=596,SPLIT_COLUMNS=SPLIT_GAP*2+CHAT_MIN,SPLIT_TIGHT=RAIL_SLIM+SPLIT_COLUMNS+PICTURE_FULL+12
     // The board's least width is its stage's: 480 inside, so the picture's own narrow rules (the lamp's bubble, the head) start
     // below it; the board's padding (4 + 12 at most) comes on top.
-    const lay={railOpen:true,railW:RAIL_DEF,chatOpen:true,chatW:0,boardOpen:true,back:0,keep:false,focus:false,pin:false,drawer:false,hostByUs:false,before:null,hold:0}
+    const lay={railOpen:true,railW:RAIL_DEF,chatOpen:true,chatW:0,boardOpen:true,back:0,keep:false,focus:false,pin:false,drawer:false,hostByUs:false,before:null,hold:0,asked:null}
     // 248 was the default before the slim column and was saved with any other change: it is not a width he chose.
     try{const v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}');for(const k of ['railOpen','railW','chatOpen','chatW','boardOpen','back','keep'])if(k in v)lay[k]=v[k];if(!v.slim&&lay.railW===RAIL_WIDE)lay.railW=RAIL_DEF}catch{}   // unreadable: the default widths
     const saveLay=()=>{try{localStorage.setItem(SPLIT_KEY,JSON.stringify({slim:1,railOpen:lay.railOpen,railW:lay.railW,chatOpen:lay.chatOpen,chatW:lay.chatW,boardOpen:lay.boardOpen,back:lay.back,keep:lay.keep}))}catch{}}   // not stored: only the widths start over next time
@@ -6281,8 +6448,26 @@ SOFTWARE.
     // in tight windows until he puts it away (`keep`); meanwhile the director is a drawer, so it is not the picture that pays
     // for it. Where the director is a drawer over the board the films are away whether
     // it is open or closed: the picture has all the width there is, and opening and closing it moves nothing.
-    function arrange(avail,film,chatHere){
-      const narrow=avail<SPLIT_NARROW,focus=!!film&&lay.focus,lib=!film||!lay.boardOpen,chatOn=!!film&&chatHere&&!focus&&lay.chatOpen
+    // One box to type in, never two. While the director of a film without a cut has not heard a word, that is the start box in
+    // the middle (34-start.js) and his column is away; from the first word on it is his, and the column is out. His column also
+    // comes out when he asks for it (`asked`) or when something already waits in its box.
+    function startsHere(film){
+      const sid=film&&sidOf(film)
+      if(!film||film.latest)return false
+      if(!sid)return true
+      return !film.work&&!film.director?.stopped&&composerSpoken(sid)!==true&&(lay.tabs||lay.asked!==film.id)&&!pendingCount(film.id)
+    }
+    function useStartsHere(film){
+      const [,look]=React.useReducer(n=>n+1,0),sid=film&&!film.latest?sidOf(film):null
+      useEffect(()=>{
+        if(!sid)return
+        const off=composerSpokenWatch(sid,look),quiet=onPending(look)
+        return ()=>{off();quiet()}
+      },[sid])
+      return startsHere(film)
+    }
+    function arrange(avail,film,chatHere,first){
+      const narrow=avail<SPLIT_NARROW,focus=!!film&&lay.focus,lib=!film||!lay.boardOpen,chatOn=!!film&&chatHere&&!focus&&lay.chatOpen&&!first
       const chatW=Math.round(lay.chatW>=CHAT_MIN?lay.chatW:limit(avail*.28,CHAT_MIN,420))
       if(narrow)return {avail,narrow,focus,lib,chatOn,rail:lib?avail:0,chat:0,drawer:false,wall:lib}
       if(lib){const chat=chatOn?chatW:0;return {avail,narrow,focus,lib,chatOn,rail:Math.max(RAIL_MIN,avail-SPLIT_GAP-chat),chat,drawer:false,wall:true}}
@@ -6299,7 +6484,7 @@ SOFTWARE.
       if(free()<BOARD_LEAST&&chat)chat=Math.max(CHAT_MIN,chat-(BOARD_LEAST-free()))
       if(free()<BOARD_LEAST&&chat)drawer=true
       if(free()<BOARD_LEAST&&rail)giveWay()
-      return {avail,narrow,tight,focus,lib,chatOn,rail,chat:drawer?Math.min(chatW,400):chat,drawer,wall:rail>=RAIL_WALL,alone:!chatHere}
+      return {avail,narrow,tight,focus,lib,chatOn,rail,chat:drawer?Math.min(chatW,400):chat,drawer,wall:rail>=RAIL_WALL,alone:!chatHere,first:!!first&&chatHere}
     }
     // 我的片子 pressed: slim to list and back; in a tight window, away to slim and back (a list has no room there, and the width
     // he gave it in a wide window is left as it is).
@@ -6329,14 +6514,14 @@ SOFTWARE.
     // The director's edge pulled to `raw`. Folding it is not choosing a width: what he had chosen (or nothing) stays, or the
     // width of a wide window would come along into a tight one and take it from the picture.
     function pullChat(raw,maxChat,was){
-      if(raw<CHAT_MIN-SPLIT_SNAP){lay.chatOpen=false;lay.chatW=was.chatW}
+      if(raw<CHAT_MIN-SPLIT_SNAP){lay.chatOpen=false;lay.asked=null;lay.chatW=was.chatW}
       else{lay.chatOpen=true;lay.chatW=Math.round(limit(raw,CHAT_MIN,Math.max(CHAT_MIN,maxChat)))}
     }
     // Columns of the wall: none narrower than 220.
     const railCols=E=>Math.max(2,Math.floor((E.rail-12-32+16)/(220+16)))
     const splitClass=(E,film)=>'cb-split-root'+(E.narrow?' cb-split-narrow':'')+(E.lib?' cb-split-lib':'')+(!film?' cb-split-none':'')+
       (E.focus?' cb-split-focus':'')+(!E.rail&&!E.lib?' cb-split-norail':'')+(!E.chatOn?' cb-split-nochat':'')+
-      (E.drawer?' cb-split-drawer':'')+(E.drawer&&lay.drawer?' cb-split-open':'')+(E.wall?' cb-split-wall':'')+(E.rail===RAIL_SLIM&&!E.lib?' cb-split-slim':'')+(E.alone?' cb-split-alone':'')
+      (E.drawer?' cb-split-drawer':'')+(E.drawer&&lay.drawer?' cb-split-open':'')+(E.wall?' cb-split-wall':'')+(E.rail===RAIL_SLIM&&!E.lib?' cb-split-slim':'')+(E.alone?' cb-split-alone':'')+(E.first?' cb-split-first':'')
     const splitVars=E=>({'--cb-rail-w':E.rail+'px','--cb-chat-w':E.chat+'px','--cb-rail-cols':railCols(E)})
     const glyph=(...paths)=>h('svg',{width:22,height:22,viewBox:'0 0 24 24','aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:1.8,
       strokeLinecap:'round',strokeLinejoin:'round'},...paths)
@@ -6372,8 +6557,8 @@ SOFTWARE.
       const live=(films||[]).filter(f=>f.state!=='archived')
       // A film nobody directs has no director column: the picture gets the width, and the head's end says how to choose one.
       const film=live.find(f=>f.id===pick)||live[0]||null,chatHere=!!(slot&&film&&sidOf(film))
-      const E=arrange(width,film,chatHere)
-      lay.tabs=E.narrow   // for the words that say where the director's box is (34-start.js here)
+      lay.tabs=width<SPLIT_NARROW   // for the words that say where the director's box is (34-start.js here)
+      const first=useStartsHere(film),E=arrange(width,film,chatHere,first)
       sig.current=splitClass(E,film)
       useLayoutEffect(()=>{
         const el=root.current
@@ -6407,7 +6592,7 @@ SOFTWARE.
       function apply(){
         const el=root.current
         if(!el)return
-        const next=arrange(el.clientWidth,film,chatHere)
+        const next=arrange(el.clientWidth,film,chatHere,first)
         for(const [k,v] of Object.entries(splitVars(next)))el.style.setProperty(k,String(v))
         // The folds go on in the same frame as the widths: left to the redraw, one frame had the director gone, the films not
         // yet back and the picture too large. The redraw writes the same class again.
@@ -6450,6 +6635,7 @@ SOFTWARE.
       }
       function openChat(){
         if(lay.focus)leaveFocus()
+        lay.asked=film?.id
         if(E.drawer&&lay.chatOpen)lay.drawer=!lay.drawer
         // Unfolded: a column where there is room, else an open drawer, by the layout it unfolds into (not the one before,
         // which had no director in it). A column stays a column; the window narrowing later turns it into a closed drawer.
@@ -6508,7 +6694,7 @@ SOFTWARE.
       return h('div',{ref:root,className:sig.current,style:splitVars(E),onClickCapture:e=>{
         if(E.drawer&&lay.drawer&&!e.target.closest('.cb-chat,.cb-split-chatbtn')){lay.drawer=false;paint()}
       }},h(Rail,{films,film,open,lib:E.lib,slim:E.rail<=RAIL_SLIM&&!E.lib}),edge(1),
-        film&&h(FilmGuard,{key:film.id,home:bar.rail,turned},h(Room,{key:film.id,film,slot,shell:{bar,gap:edge(2),showChat,narrow:E.narrow}})),
+        film&&h(FilmGuard,{key:film.id,home:bar.rail,turned},h(Room,{key:film.id,film,slot,shell:{bar,gap:edge(2),showChat,narrow:E.narrow,first}})),
         h(FirstRun,{films,film,E,showRail}))
     }
     STYLES.push(`
@@ -6524,6 +6710,7 @@ SOFTWARE.
  .cb-split-chatbar::before{content:'';position:absolute;top:0;bottom:0;left:3.5px;width:1px;background:var(--edge)}
  .cb-split-chatbar::after{top:0;bottom:0}
  .cb-split-nochat .cb-split-chatbar::before{display:none}
+ .cb-split-first .cb-split-chatbar{display:none}
  :is(.cb-split-focus,.cb-split-narrow,.cb-split-none) .cb-split-bar,:is(.cb-split-drawer,.cb-split-lib) .cb-split-chatbar{display:none}
  .cb-split-dragging,.cb-split-dragging *{cursor:col-resize!important;user-select:none!important}
  .cb-split-dragging .cb-chat{pointer-events:none}
@@ -6728,7 +6915,8 @@ SOFTWARE.
     // there under the box in words, for someone who has nothing to drop yet.
     const startWords={
       '想拍什么？':'What do you want to make?','没放进右边的框，话还在这里，请再按一次。':'It did not reach the box on the right. Your words are still here; press again.','说一句话，或者丢进图片、视频、链接':'Say it in a sentence, or drop in a picture, clips or a link',
-      '加图片或视频':'Add a picture or clips','放进右边的框':'Put it in the box on the right','已放进右边的框，按蓝色箭头才会发出去':'It is in the box on the right. The blue arrow sends it','开始':'Start',
+      '想拍什么？说一句话，或者丢进图片、视频、链接':'What do you want to make? Say it in a sentence, or drop in a picture, clips or a link',
+      '加图片或视频':'Add a picture or clips','发给导演':'Send to the director','片子做好会出现在这里':'The film will be here when it is ready','已放进右边的框，按蓝色箭头才会发出去':'It is in the box on the right. The blue arrow sends it','开始':'Start',
       '看它怎么拍的':'See how it was shot','挑着拼成一条':'Pick the best parts','用这张图做短片':'Make a film from this photo',
       '学一条视频的拍法':'Learn from a video','从几版里挑着拼':'Pick from several takes',
       '这里收 JPG、PNG、MP4 和 MOV。':'JPG, PNG, MP4 and MOV work here.','导演那边还有没发的话，先发掉再来。':'The director’s box still has unsent words. Send those first.',
@@ -6802,20 +6990,18 @@ SOFTWARE.
     // </pure:start>
     // Where the director's box is. Under 768 (32-split.js) the board and the director take turns behind two tabs, 板子 and 对话:
     // there is no right side there, so these are said by the tab's name.
-    const besideTabs={'放进右边的框':'放进导演的框','已放进右边的框，按蓝色箭头才会发出去':'已放进导演的框，按蓝色箭头才会发出去',
+    const besideTabs={'已放进右边的框，按蓝色箭头才会发出去':'已放进导演的框，按蓝色箭头才会发出去',
       '没放进右边的框，话还在这里，请再按一次。':'没放进导演的框，话还在这里，请再按一次。','你的话还在右边，登录后再发':'你的话还在「对话」里，登录后再发',
       '你的话还在右边。到 DSH「设置」的「模型」里填好密钥，再发一次':'你的话还在「对话」里。到 DSH「设置」的「模型」里填好密钥，再发一次',
-      '登录好了，到右边把那句话再发一次':'登录好了，到「对话」里把那句话再发一次','导演这一轮没做完，原因在右边':'导演这一轮没做完，原因在「对话」里','你的话没丢，也在右边':'你的话没丢，也在「对话」里',
-      '写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':'写下来，放进导演的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。'}
-    const besideWords={'放进导演的框':"Put it in the director's box",'已放进导演的框，按蓝色箭头才会发出去':"It is in the director's box. The blue arrow sends it",
+      '登录好了，到右边把那句话再发一次':'登录好了，到「对话」里把那句话再发一次','导演这一轮没做完，原因在右边':'导演这一轮没做完，原因在「对话」里','你的话没丢，也在右边':'你的话没丢，也在「对话」里'}
+    const besideWords={'已放进导演的框，按蓝色箭头才会发出去':"It is in the director's box. The blue arrow sends it",
       '没放进导演的框，话还在这里，请再按一次。':"It did not reach the director's box. Your words are still here; press again.",'你的话还在「对话」里，登录后再发':'Your words are in Chat. Sign in, then send again',
       '你的话还在「对话」里。到 DSH「设置」的「模型」里填好密钥，再发一次':'Your words are in Chat. Add a key under Models in DSH Settings, then send again',
-      '登录好了，到「对话」里把那句话再发一次':'Signed in. Send your words again in Chat','导演这一轮没做完，原因在「对话」里':'The director did not finish. The reason is in Chat','你的话没丢，也在「对话」里':'Your words are there too',
-      '写下来，放进导演的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':"Write it down, put it in the director's box, and send it with the blue arrow. Or drop in a picture, clips or a link."}
+      '登录好了，到「对话」里把那句话再发一次':'Signed in. Send your words again in Chat','导演这一轮没做完，原因在「对话」里':'The director did not finish. The reason is in Chat','你的话没丢，也在「对话」里':'Your words are there too'}
     Object.assign(en,besideWords)
     Object.assign(zh,Object.fromEntries(Object.keys(besideWords).map(k=>[k,k])))
     const here=s=>lay.tabs&&besideTabs[s]||s
-    const START_DO={talk:'放进右边的框',study:'看它怎么拍的',try:'挑着拼成一条',studio:'用这张图做短片'}
+    const START_DO={talk:'发给导演',study:'看它怎么拍的',try:'挑着拼成一条',studio:'用这张图做短片'}
     const START_WAYS={study:'学一条视频的拍法',try:'从几版里挑着拼',studio:'一张图做短片'}
     // ---- What he wrote on the board and nothing has used yet: this one place. Two kinds, both in this browser (localStorage,
     // text only; files stay in this page's memory), so looking at another film, DSH's own sidebar or a reload loses nothing.
@@ -6824,7 +7010,8 @@ SOFTWARE.
     //   cb-form:<film>:<desk>  a half-filled form, by what it is about (a cut, a reference): a draft made on one version is
     //                          never put into another's. It goes when the film is made or he gives it up.
     const startKept=new Map(),startWatch=new Set(),startHanding=new Set(),startKey=film=>'cb-start:'+film
-    // The films whose words the button has put into the director's box and that still wait there for the blue arrow. While
+    // The films whose words the button has put into the director's box without DSH sending them: they wait there for the blue
+    // arrow. While
     // that box cannot be read (it is being drawn again) nothing is claimed and nothing is forgotten.
     const startPut=new Set()
     function startWaits(film){
@@ -6874,11 +7061,13 @@ SOFTWARE.
           await new Promise(r=>setTimeout(r,200))
           if(heldElsewhere.has(startKey(film))||startSaid(film).trim()!==words||!may()||!keepers.get(sid)?.ready)return
         }
+        const alone=composerEmpty(sid)
         if(composerFill(sid,{text:words,references:[]},true)!=='applied')return
         // His column comes out only if he pressed for it. A cut that arrives by itself keeps the picture as it is; the
         // unsent count on the button and under the picture say the words are there.
         const pressed=startKept.get(film)?.go
-        if(pressed)startPut.add(film)
+        // His press was on 发给导演. With something else of his in that box it is not ours to send.
+        if(pressed&&!(alone&&composerSend(sid)))startPut.add(film)
         startDone(film);if(pressed)revealChat(sid)
       }finally{startHanding.delete(film)}
     }
@@ -6918,6 +7107,10 @@ SOFTWARE.
       const [text,write]=useState(()=>startSaid(film.id)),[files,hold]=useState(()=>startKept.get(film.id)?.files||[])
       const [over,lift]=useState(false),[busy,wait]=useState(false),[note,say]=useState(''),[error,fail]=useState()
       const picker=useRef(),words=useRef(),flight=useRef(false),kind=startKind(text,files)
+      // The one box is in the director's column now (startsHere, 32-split.js): what was begun here goes there. A file stays,
+      // with the box, for the page it opens.
+      const hereNow=React.useContext(StartsHere),boxed=hereNow||files.length>0
+      useStartHand(film.id,sidOf(film),!boxed&&!desk)
       useEffect(()=>startKeep(film.id,text,files),[text,files])
       useEffect(()=>{
         const gone=id=>{if(id===film.id){write('');hold([])}}
@@ -6940,15 +7133,15 @@ SOFTWARE.
         })().catch(()=>{})
         return ()=>{live=false}
       },[film.id,desk])
-      // A film with nobody on it yet: the caret is already here. With a director it is in the director's box.
-      useEffect(()=>{if(!sidOf(film))words.current?.focus({preventScroll:true})},[])
+      // The caret is where the one box is.
+      useEffect(()=>{if(hereNow)words.current?.focus({preventScroll:true})},[])
       function add(list){
         const more=[...list]
         if(!more.length||busy)return
         const next=startTake(files,more)
         fail();say(next.note);hold(next.files)
       }
-      // Words go into the director's own box, where he can still change them; sending stays his press.
+      // Words go to the director by way of the director's own box, and this press sends them. If DSH does not, they wait there.
       async function tell(words){
         const sid=sidOf(film)
         if(sid){
@@ -6958,7 +7151,7 @@ SOFTWARE.
           const kept=startKept.get(film.id);if(kept)kept.go=false   // this press puts them in, nothing else does
           const took=composerFill(sid,{text:words,references:[]})
           if(took!=='applied'){say(took==='preserved'?'导演那边还有没发的话，先发掉再来。':'没放进右边的框，话还在这里，请再按一次。');talk?.();return}
-          startPut.add(film.id)
+          if(!composerSend(sid))startPut.add(film.id)
         }else{
           // Its box is not there yet: the words stay here, in sight, until it is and has taken them (useStartHand).
           await post('film.director',{film:film.id,expectedSession:null})
@@ -6980,10 +7173,12 @@ SOFTWARE.
       }
       // The whole stage takes a drop: letting go a little beside the box must not lose the file.
       return h('div',{className:'cb-launch',...fileDrop(add,lift)},
-        div('cb-start-list',h('h2',null,t('想拍什么？')),
-        div('cb-start-box'+(over?' over':''),
+        div('cb-start-list',
+        // The name is wherever the one box is, and in one place only: with his column out it is over the director's box.
+        hereNow?h(Wordmark,{act:()=>words.current?.focus({preventScroll:true})}):h('h2',null,t(boxed?'想拍什么？':'片子做好会出现在这里')),
+        !boxed&&h(VoidSay,{film}),boxed&&div('cb-start-box'+(over?' over':''),
           files.length>0&&div('cb-start-files',files.map((f,i)=>h(StartFile,{key:f.name+f.size+f.lastModified+i,file:f,off:busy,drop:()=>{say('');hold(files.filter(x=>x!==f))}}))),
-          h('textarea',{ref:words,value:text,rows:3,disabled:busy,maxLength:4000,'aria-label':t('想拍什么？'),placeholder:t('说一句话，或者丢进图片、视频、链接'),
+          h('textarea',{ref:words,value:text,rows:3,disabled:busy,maxLength:4000,'aria-label':t('想拍什么？'),placeholder:t(hereNow?'想拍什么？说一句话，或者丢进图片、视频、链接':'说一句话，或者丢进图片、视频、链接'),
             onChange:e=>{write(e.target.value);say('')},
             onPaste:e=>{const got=[...(e.clipboardData?.files||[])];if(got.length){e.preventDefault();add(got)}},
             onKeyDown:e=>{
@@ -7005,15 +7200,21 @@ SOFTWARE.
             ()=>open(k,{text:text.trim()}),'cb-start-way'+(on?' on':''),{key:k,disabled:busy})
         })),
         // Only the director needs models of its own: a picture, clips or a link are worked on right here without them.
-        h(VoidSay,{film,put,need:kind?kind==='talk':!!sidOf(film)})))
+        boxed&&h(VoidSay,{film,put,need:kind?kind==='talk':!!sidOf(film)})))
     }
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
- .cb-launch{flex:1;container-type:size;min-height:0;display:flex;overflow:auto;padding:16px 16px 24px}
+ .cb-launch{flex:1;container-type:size;min-height:0;display:flex;overflow:hidden auto;padding:16px 16px 24px}
  /* The director's column as an open drawer: this page keeps to the width that is left in sight, and moves there with it. */
  .cb-split-drawer .cb-launch{transition:padding-right 240ms var(--curve)}
  .cb-split-open .cb-launch{padding-right:calc(var(--cb-chat-w) + 4px)}
  .cb-start-list{width:min(100%,560px);margin:clamp(0px,calc(38cqh - 120px),260px) auto auto;display:grid;gap:12px;min-width:0}
+ /* The box stays where it was under a line of words: what the name needs more is taken from above it. */
+ .cb-start-list:has(>.cb-mark-stage){margin-top:clamp(20px,calc(38cqh - 172px),208px)}
+ .cb-start-list>.cb-mark-stage{--cb-mark-ink:var(--ink);--cb-mark-sub:var(--sub);--cb-mark-lamp:#F6BD4C;margin-bottom:8px}
+ /* The stage centres what is in its buttons, which folds a picture without a width of its own to nothing. */
+ .cb-view .cb-start-list .cb-mark-btn,.cb-view .cb-start-list .cb-mark-btn:hover{height:48px;padding:0;border-radius:4px;background:none;justify-items:stretch;justify-content:stretch}
+ @container (height < 380px){.cb-start-list>.cb-mark-stage{display:none}}
  .cb-start-list h2{margin:0 0 4px;font-size:22px;line-height:28px;font-weight:600;text-align:center}
  .cb-start-box{display:flex;flex-direction:column;min-width:0;padding:12px;border-radius:16px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--hair);
   transition:box-shadow 140ms var(--curve)}

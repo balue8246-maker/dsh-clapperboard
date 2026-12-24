@@ -19,7 +19,7 @@
     //   firstTimeAgain() forgets what was read (怎么用 → 把提示再出一遍).
     // One switch for walk-throughs and recordings: localStorage cb-quiet === '1' → the first screen never opens by itself
     // and no note shows (nothing is marked read by it; 怎么用 pressed by hand still opens). It is read each time, no reload.
-    const guideWords={'写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':'Write it in the middle, put it in the box on the right, and send it with the blue arrow. Or drop in a picture, clips or a link.',
+    const guideWords={'写在中间，按「发给导演」。也可以丢进图片、视频或链接。':'Write it in the middle and press “Send to the director”. Or drop in a picture, clips or a link.',
       '要 AI 导演出画面，还差：':'For the AI director to make pictures, still needed: '}
     Object.assign(en,guideWords)
     Object.assign(zh,Object.fromEntries(Object.keys(guideWords).map(k=>[k,k])))
@@ -202,7 +202,7 @@
         div('cb-first-body',div('cb-first-col',
           h('h1',null,t('说出你想拍什么，AI 导演替你做成短片。')),
           h('ol',{className:'cb-guide-steps'},
-            step(1,guideSay(),t('说一句想拍什么'),t(here('写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。'))),
+            step(1,guideSay(),t('说一句想拍什么'),t('写在中间，按「发给导演」。也可以丢进图片、视频或链接。')),
             step(2,guideMake(),t('导演做出第一版'),t('要等一阵。做好了，片子出现在中间。')),
             step(3,guideMark(),t('圈、挑、拖，再按发送'),t('这些只是先记下，按了发送导演才收到。'))),
           !list?(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
@@ -238,13 +238,13 @@
           say.more&&h('p',{className:'cb-turn-more'},say.more)):null,
         lacks&&h('p',{className:'cb-void-lack',role:'status'},span('',list.unsupported?modelsTitle(list):directorLacks(list)),btn(t(list.unsupported?'看原因':'去配置'),()=>firstRun.open('models'),'cb-void-fix')))
     }
-    // What the rail's 模型 and 怎么用 press, and what 「开第一部片」 asks of the rail (12-rail.js sets newFilm).
+    // What the rail's 模型, 口味 and 怎么用 press, and what 「开第一部片」 asks of the rail (12-rail.js sets newFilm).
     const firstRun={open:()=>{},newFilm:null}
     // Both screens and the notes, mounted once by the shell. E is the shell's layout: with the director's column standing
     // at the right the screens leave it alone.
     function FirstRun({films,film,E,showRail}){
       const {list}=useModels()
-      const [guide,setGuide]=useState(null),[models,setModels]=useState(false),decided=useRef(false)
+      const [guide,setGuide]=useState(null),[models,setModels]=useState(false),[taste,setTaste]=useState(false),decided=useRef(false)
       useEffect(()=>{
         if(decided.current)return
         const auto=guideAuto({seen:guideSeen(),films,lack:list?list.lack:null,quiet:quietAll()})
@@ -253,7 +253,7 @@
         if(auto&&!films?.length)setGuide('auto')
       },[films,list])
       useEffect(()=>{
-        firstRun.open=which=>{decided.current=true;which==='models'?setModels(true):setGuide(g=>g||'asked')}
+        firstRun.open=which=>{decided.current=true;which==='models'?setModels(true):which==='taste'?setTaste(true):setGuide(g=>g||'asked')}
         return ()=>{firstRun.open=()=>{}}
       },[])
       // The first cut is there: say once what to do with it.
@@ -267,6 +267,7 @@
       const live=(films||[]).some(f=>f.state!=='archived')
       const right=E.chatOn&&!E.drawer&&!E.narrow?E.chat+(E.lib?0:SPLIT_GAP):0
       const over=models?h(ModelsPanel,{close:()=>setModels(false),back:guide?()=>setModels(false):null}):
+        taste?h(TastePanel,{close:()=>setTaste(false)}):
         guide?h(Guide,{close:closeGuide,auto:guide==='auto',has:live,models:()=>setModels(true),start}):null
       return group(h(TipLayer,{quiet:!!over}),over&&h('div',{className:'cb-first',style:{right:right+'px'}},over))
     }

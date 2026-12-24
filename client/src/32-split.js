@@ -12,7 +12,7 @@
     const PICTURE_FULL=596,SPLIT_COLUMNS=SPLIT_GAP*2+CHAT_MIN,SPLIT_TIGHT=RAIL_SLIM+SPLIT_COLUMNS+PICTURE_FULL+12
     // The board's least width is its stage's: 480 inside, so the picture's own narrow rules (the lamp's bubble, the head) start
     // below it; the board's padding (4 + 12 at most) comes on top.
-    const lay={railOpen:true,railW:RAIL_DEF,chatOpen:true,chatW:0,boardOpen:true,back:0,keep:false,focus:false,pin:false,drawer:false,hostByUs:false,before:null,hold:0}
+    const lay={railOpen:true,railW:RAIL_DEF,chatOpen:true,chatW:0,boardOpen:true,back:0,keep:false,focus:false,pin:false,drawer:false,hostByUs:false,before:null,hold:0,asked:null}
     // 248 was the default before the slim column and was saved with any other change: it is not a width he chose.
     try{const v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}');for(const k of ['railOpen','railW','chatOpen','chatW','boardOpen','back','keep'])if(k in v)lay[k]=v[k];if(!v.slim&&lay.railW===RAIL_WIDE)lay.railW=RAIL_DEF}catch{}   // unreadable: the default widths
     const saveLay=()=>{try{localStorage.setItem(SPLIT_KEY,JSON.stringify({slim:1,railOpen:lay.railOpen,railW:lay.railW,chatOpen:lay.chatOpen,chatW:lay.chatW,boardOpen:lay.boardOpen,back:lay.back,keep:lay.keep}))}catch{}}   // not stored: only the widths start over next time
@@ -26,8 +26,26 @@
     // in tight windows until he puts it away (`keep`); meanwhile the director is a drawer, so it is not the picture that pays
     // for it. Where the director is a drawer over the board the films are away whether
     // it is open or closed: the picture has all the width there is, and opening and closing it moves nothing.
-    function arrange(avail,film,chatHere){
-      const narrow=avail<SPLIT_NARROW,focus=!!film&&lay.focus,lib=!film||!lay.boardOpen,chatOn=!!film&&chatHere&&!focus&&lay.chatOpen
+    // One box to type in, never two. While the director of a film without a cut has not heard a word, that is the start box in
+    // the middle (34-start.js) and his column is away; from the first word on it is his, and the column is out. His column also
+    // comes out when he asks for it (`asked`) or when something already waits in its box.
+    function startsHere(film){
+      const sid=film&&sidOf(film)
+      if(!film||film.latest)return false
+      if(!sid)return true
+      return !film.work&&!film.director?.stopped&&composerSpoken(sid)!==true&&(lay.tabs||lay.asked!==film.id)&&!pendingCount(film.id)
+    }
+    function useStartsHere(film){
+      const [,look]=React.useReducer(n=>n+1,0),sid=film&&!film.latest?sidOf(film):null
+      useEffect(()=>{
+        if(!sid)return
+        const off=composerSpokenWatch(sid,look),quiet=onPending(look)
+        return ()=>{off();quiet()}
+      },[sid])
+      return startsHere(film)
+    }
+    function arrange(avail,film,chatHere,first){
+      const narrow=avail<SPLIT_NARROW,focus=!!film&&lay.focus,lib=!film||!lay.boardOpen,chatOn=!!film&&chatHere&&!focus&&lay.chatOpen&&!first
       const chatW=Math.round(lay.chatW>=CHAT_MIN?lay.chatW:limit(avail*.28,CHAT_MIN,420))
       if(narrow)return {avail,narrow,focus,lib,chatOn,rail:lib?avail:0,chat:0,drawer:false,wall:lib}
       if(lib){const chat=chatOn?chatW:0;return {avail,narrow,focus,lib,chatOn,rail:Math.max(RAIL_MIN,avail-SPLIT_GAP-chat),chat,drawer:false,wall:true}}
@@ -44,7 +62,7 @@
       if(free()<BOARD_LEAST&&chat)chat=Math.max(CHAT_MIN,chat-(BOARD_LEAST-free()))
       if(free()<BOARD_LEAST&&chat)drawer=true
       if(free()<BOARD_LEAST&&rail)giveWay()
-      return {avail,narrow,tight,focus,lib,chatOn,rail,chat:drawer?Math.min(chatW,400):chat,drawer,wall:rail>=RAIL_WALL,alone:!chatHere}
+      return {avail,narrow,tight,focus,lib,chatOn,rail,chat:drawer?Math.min(chatW,400):chat,drawer,wall:rail>=RAIL_WALL,alone:!chatHere,first:!!first&&chatHere}
     }
     // 我的片子 pressed: slim to list and back; in a tight window, away to slim and back (a list has no room there, and the width
     // he gave it in a wide window is left as it is).
@@ -74,14 +92,14 @@
     // The director's edge pulled to `raw`. Folding it is not choosing a width: what he had chosen (or nothing) stays, or the
     // width of a wide window would come along into a tight one and take it from the picture.
     function pullChat(raw,maxChat,was){
-      if(raw<CHAT_MIN-SPLIT_SNAP){lay.chatOpen=false;lay.chatW=was.chatW}
+      if(raw<CHAT_MIN-SPLIT_SNAP){lay.chatOpen=false;lay.asked=null;lay.chatW=was.chatW}
       else{lay.chatOpen=true;lay.chatW=Math.round(limit(raw,CHAT_MIN,Math.max(CHAT_MIN,maxChat)))}
     }
     // Columns of the wall: none narrower than 220.
     const railCols=E=>Math.max(2,Math.floor((E.rail-12-32+16)/(220+16)))
     const splitClass=(E,film)=>'cb-split-root'+(E.narrow?' cb-split-narrow':'')+(E.lib?' cb-split-lib':'')+(!film?' cb-split-none':'')+
       (E.focus?' cb-split-focus':'')+(!E.rail&&!E.lib?' cb-split-norail':'')+(!E.chatOn?' cb-split-nochat':'')+
-      (E.drawer?' cb-split-drawer':'')+(E.drawer&&lay.drawer?' cb-split-open':'')+(E.wall?' cb-split-wall':'')+(E.rail===RAIL_SLIM&&!E.lib?' cb-split-slim':'')+(E.alone?' cb-split-alone':'')
+      (E.drawer?' cb-split-drawer':'')+(E.drawer&&lay.drawer?' cb-split-open':'')+(E.wall?' cb-split-wall':'')+(E.rail===RAIL_SLIM&&!E.lib?' cb-split-slim':'')+(E.alone?' cb-split-alone':'')+(E.first?' cb-split-first':'')
     const splitVars=E=>({'--cb-rail-w':E.rail+'px','--cb-chat-w':E.chat+'px','--cb-rail-cols':railCols(E)})
     const glyph=(...paths)=>h('svg',{width:22,height:22,viewBox:'0 0 24 24','aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:1.8,
       strokeLinecap:'round',strokeLinejoin:'round'},...paths)
@@ -117,8 +135,8 @@
       const live=(films||[]).filter(f=>f.state!=='archived')
       // A film nobody directs has no director column: the picture gets the width, and the head's end says how to choose one.
       const film=live.find(f=>f.id===pick)||live[0]||null,chatHere=!!(slot&&film&&sidOf(film))
-      const E=arrange(width,film,chatHere)
-      lay.tabs=E.narrow   // for the words that say where the director's box is (34-start.js here)
+      lay.tabs=width<SPLIT_NARROW   // for the words that say where the director's box is (34-start.js here)
+      const first=useStartsHere(film),E=arrange(width,film,chatHere,first)
       sig.current=splitClass(E,film)
       useLayoutEffect(()=>{
         const el=root.current
@@ -152,7 +170,7 @@
       function apply(){
         const el=root.current
         if(!el)return
-        const next=arrange(el.clientWidth,film,chatHere)
+        const next=arrange(el.clientWidth,film,chatHere,first)
         for(const [k,v] of Object.entries(splitVars(next)))el.style.setProperty(k,String(v))
         // The folds go on in the same frame as the widths: left to the redraw, one frame had the director gone, the films not
         // yet back and the picture too large. The redraw writes the same class again.
@@ -195,6 +213,7 @@
       }
       function openChat(){
         if(lay.focus)leaveFocus()
+        lay.asked=film?.id
         if(E.drawer&&lay.chatOpen)lay.drawer=!lay.drawer
         // Unfolded: a column where there is room, else an open drawer, by the layout it unfolds into (not the one before,
         // which had no director in it). A column stays a column; the window narrowing later turns it into a closed drawer.
@@ -253,7 +272,7 @@
       return h('div',{ref:root,className:sig.current,style:splitVars(E),onClickCapture:e=>{
         if(E.drawer&&lay.drawer&&!e.target.closest('.cb-chat,.cb-split-chatbtn')){lay.drawer=false;paint()}
       }},h(Rail,{films,film,open,lib:E.lib,slim:E.rail<=RAIL_SLIM&&!E.lib}),edge(1),
-        film&&h(FilmGuard,{key:film.id,home:bar.rail,turned},h(Room,{key:film.id,film,slot,shell:{bar,gap:edge(2),showChat,narrow:E.narrow}})),
+        film&&h(FilmGuard,{key:film.id,home:bar.rail,turned},h(Room,{key:film.id,film,slot,shell:{bar,gap:edge(2),showChat,narrow:E.narrow,first}})),
         h(FirstRun,{films,film,E,showRail}))
     }
     STYLES.push(`
@@ -269,6 +288,7 @@
  .cb-split-chatbar::before{content:'';position:absolute;top:0;bottom:0;left:3.5px;width:1px;background:var(--edge)}
  .cb-split-chatbar::after{top:0;bottom:0}
  .cb-split-nochat .cb-split-chatbar::before{display:none}
+ .cb-split-first .cb-split-chatbar{display:none}
  :is(.cb-split-focus,.cb-split-narrow,.cb-split-none) .cb-split-bar,:is(.cb-split-drawer,.cb-split-lib) .cb-split-chatbar{display:none}
  .cb-split-dragging,.cb-split-dragging *{cursor:col-resize!important;user-select:none!important}
  .cb-split-dragging .cb-chat{pointer-events:none}

@@ -6,7 +6,7 @@ import { createStore } from '../host/store.js'
 import { createTools } from '../host/tools.js'
 import { minimalFilm, minimalShots, minimalVersion, tempDir, TINY_JPEG_B64 } from './helpers.js'
 
-test('notes list: circled notes tell the director to reshoot the whole scene, once, and nothing else does', async (t) => {
+test('notes list: circled notes send the director to the way that changes only the circle, once, and nothing else does', async (t) => {
   const dir = await tempDir(t)
   const store = createStore({ root: join(dir, 'store'), filmsRoot: join(dir, 'films') })
   await store.createFilm(minimalFilm('demo'))
@@ -28,9 +28,8 @@ test('notes list: circled notes tell the director to reshoot the whole scene, on
   assert.equal(text.match(/圈过的/g).length, 1)
   const hint = text.split('\n').find((line) => line.startsWith('圈过的'))
   assert.ok(hint.includes(one.id) && hint.includes(two.id), hint)
-  assert.match(hint, /整镜重拍/)
-  // Changing only the circle is switched off (OPEN in circle_edit.py): sending him to the script would cost a round for a no.
-  assert.doesNotMatch(hint, /circle_edit/)
+  assert.match(hint, /只改圈里，别处不动/)
+  assert.match(hint, /没配能改视频的模型.*整镜重拍/)   // and what to do when no model here can edit a video
   const path = hint.match(/\/\S+\/references\/circle\.md/)?.[0]
   assert.ok(path && existsSync(path), hint)
 })

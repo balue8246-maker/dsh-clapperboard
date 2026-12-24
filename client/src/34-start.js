@@ -4,7 +4,8 @@
     // there under the box in words, for someone who has nothing to drop yet.
     const startWords={
       '想拍什么？':'What do you want to make?','没放进右边的框，话还在这里，请再按一次。':'It did not reach the box on the right. Your words are still here; press again.','说一句话，或者丢进图片、视频、链接':'Say it in a sentence, or drop in a picture, clips or a link',
-      '加图片或视频':'Add a picture or clips','放进右边的框':'Put it in the box on the right','已放进右边的框，按蓝色箭头才会发出去':'It is in the box on the right. The blue arrow sends it','开始':'Start',
+      '想拍什么？说一句话，或者丢进图片、视频、链接':'What do you want to make? Say it in a sentence, or drop in a picture, clips or a link',
+      '加图片或视频':'Add a picture or clips','发给导演':'Send to the director','片子做好会出现在这里':'The film will be here when it is ready','已放进右边的框，按蓝色箭头才会发出去':'It is in the box on the right. The blue arrow sends it','开始':'Start',
       '看它怎么拍的':'See how it was shot','挑着拼成一条':'Pick the best parts','用这张图做短片':'Make a film from this photo',
       '学一条视频的拍法':'Learn from a video','从几版里挑着拼':'Pick from several takes',
       '这里收 JPG、PNG、MP4 和 MOV。':'JPG, PNG, MP4 and MOV work here.','导演那边还有没发的话，先发掉再来。':'The director’s box still has unsent words. Send those first.',
@@ -78,20 +79,18 @@
     // </pure:start>
     // Where the director's box is. Under 768 (32-split.js) the board and the director take turns behind two tabs, 板子 and 对话:
     // there is no right side there, so these are said by the tab's name.
-    const besideTabs={'放进右边的框':'放进导演的框','已放进右边的框，按蓝色箭头才会发出去':'已放进导演的框，按蓝色箭头才会发出去',
+    const besideTabs={'已放进右边的框，按蓝色箭头才会发出去':'已放进导演的框，按蓝色箭头才会发出去',
       '没放进右边的框，话还在这里，请再按一次。':'没放进导演的框，话还在这里，请再按一次。','你的话还在右边，登录后再发':'你的话还在「对话」里，登录后再发',
       '你的话还在右边。到 DSH「设置」的「模型」里填好密钥，再发一次':'你的话还在「对话」里。到 DSH「设置」的「模型」里填好密钥，再发一次',
-      '登录好了，到右边把那句话再发一次':'登录好了，到「对话」里把那句话再发一次','导演这一轮没做完，原因在右边':'导演这一轮没做完，原因在「对话」里','你的话没丢，也在右边':'你的话没丢，也在「对话」里',
-      '写在中间，放进右边的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':'写下来，放进导演的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。'}
-    const besideWords={'放进导演的框':"Put it in the director's box",'已放进导演的框，按蓝色箭头才会发出去':"It is in the director's box. The blue arrow sends it",
+      '登录好了，到右边把那句话再发一次':'登录好了，到「对话」里把那句话再发一次','导演这一轮没做完，原因在右边':'导演这一轮没做完，原因在「对话」里','你的话没丢，也在右边':'你的话没丢，也在「对话」里'}
+    const besideWords={'已放进导演的框，按蓝色箭头才会发出去':"It is in the director's box. The blue arrow sends it",
       '没放进导演的框，话还在这里，请再按一次。':"It did not reach the director's box. Your words are still here; press again.",'你的话还在「对话」里，登录后再发':'Your words are in Chat. Sign in, then send again',
       '你的话还在「对话」里。到 DSH「设置」的「模型」里填好密钥，再发一次':'Your words are in Chat. Add a key under Models in DSH Settings, then send again',
-      '登录好了，到「对话」里把那句话再发一次':'Signed in. Send your words again in Chat','导演这一轮没做完，原因在「对话」里':'The director did not finish. The reason is in Chat','你的话没丢，也在「对话」里':'Your words are there too',
-      '写下来，放进导演的框，按蓝色箭头发出去。也可以丢进图片、视频或链接。':"Write it down, put it in the director's box, and send it with the blue arrow. Or drop in a picture, clips or a link."}
+      '登录好了，到「对话」里把那句话再发一次':'Signed in. Send your words again in Chat','导演这一轮没做完，原因在「对话」里':'The director did not finish. The reason is in Chat','你的话没丢，也在「对话」里':'Your words are there too'}
     Object.assign(en,besideWords)
     Object.assign(zh,Object.fromEntries(Object.keys(besideWords).map(k=>[k,k])))
     const here=s=>lay.tabs&&besideTabs[s]||s
-    const START_DO={talk:'放进右边的框',study:'看它怎么拍的',try:'挑着拼成一条',studio:'用这张图做短片'}
+    const START_DO={talk:'发给导演',study:'看它怎么拍的',try:'挑着拼成一条',studio:'用这张图做短片'}
     const START_WAYS={study:'学一条视频的拍法',try:'从几版里挑着拼',studio:'一张图做短片'}
     // ---- What he wrote on the board and nothing has used yet: this one place. Two kinds, both in this browser (localStorage,
     // text only; files stay in this page's memory), so looking at another film, DSH's own sidebar or a reload loses nothing.
@@ -100,7 +99,8 @@
     //   cb-form:<film>:<desk>  a half-filled form, by what it is about (a cut, a reference): a draft made on one version is
     //                          never put into another's. It goes when the film is made or he gives it up.
     const startKept=new Map(),startWatch=new Set(),startHanding=new Set(),startKey=film=>'cb-start:'+film
-    // The films whose words the button has put into the director's box and that still wait there for the blue arrow. While
+    // The films whose words the button has put into the director's box without DSH sending them: they wait there for the blue
+    // arrow. While
     // that box cannot be read (it is being drawn again) nothing is claimed and nothing is forgotten.
     const startPut=new Set()
     function startWaits(film){
@@ -150,11 +150,13 @@
           await new Promise(r=>setTimeout(r,200))
           if(heldElsewhere.has(startKey(film))||startSaid(film).trim()!==words||!may()||!keepers.get(sid)?.ready)return
         }
+        const alone=composerEmpty(sid)
         if(composerFill(sid,{text:words,references:[]},true)!=='applied')return
         // His column comes out only if he pressed for it. A cut that arrives by itself keeps the picture as it is; the
         // unsent count on the button and under the picture say the words are there.
         const pressed=startKept.get(film)?.go
-        if(pressed)startPut.add(film)
+        // His press was on 发给导演. With something else of his in that box it is not ours to send.
+        if(pressed&&!(alone&&composerSend(sid)))startPut.add(film)
         startDone(film);if(pressed)revealChat(sid)
       }finally{startHanding.delete(film)}
     }
@@ -194,6 +196,10 @@
       const [text,write]=useState(()=>startSaid(film.id)),[files,hold]=useState(()=>startKept.get(film.id)?.files||[])
       const [over,lift]=useState(false),[busy,wait]=useState(false),[note,say]=useState(''),[error,fail]=useState()
       const picker=useRef(),words=useRef(),flight=useRef(false),kind=startKind(text,files)
+      // The one box is in the director's column now (startsHere, 32-split.js): what was begun here goes there. A file stays,
+      // with the box, for the page it opens.
+      const hereNow=React.useContext(StartsHere),boxed=hereNow||files.length>0
+      useStartHand(film.id,sidOf(film),!boxed&&!desk)
       useEffect(()=>startKeep(film.id,text,files),[text,files])
       useEffect(()=>{
         const gone=id=>{if(id===film.id){write('');hold([])}}
@@ -216,15 +222,15 @@
         })().catch(()=>{})
         return ()=>{live=false}
       },[film.id,desk])
-      // A film with nobody on it yet: the caret is already here. With a director it is in the director's box.
-      useEffect(()=>{if(!sidOf(film))words.current?.focus({preventScroll:true})},[])
+      // The caret is where the one box is.
+      useEffect(()=>{if(hereNow)words.current?.focus({preventScroll:true})},[])
       function add(list){
         const more=[...list]
         if(!more.length||busy)return
         const next=startTake(files,more)
         fail();say(next.note);hold(next.files)
       }
-      // Words go into the director's own box, where he can still change them; sending stays his press.
+      // Words go to the director by way of the director's own box, and this press sends them. If DSH does not, they wait there.
       async function tell(words){
         const sid=sidOf(film)
         if(sid){
@@ -234,7 +240,7 @@
           const kept=startKept.get(film.id);if(kept)kept.go=false   // this press puts them in, nothing else does
           const took=composerFill(sid,{text:words,references:[]})
           if(took!=='applied'){say(took==='preserved'?'导演那边还有没发的话，先发掉再来。':'没放进右边的框，话还在这里，请再按一次。');talk?.();return}
-          startPut.add(film.id)
+          if(!composerSend(sid))startPut.add(film.id)
         }else{
           // Its box is not there yet: the words stay here, in sight, until it is and has taken them (useStartHand).
           await post('film.director',{film:film.id,expectedSession:null})
@@ -256,10 +262,12 @@
       }
       // The whole stage takes a drop: letting go a little beside the box must not lose the file.
       return h('div',{className:'cb-launch',...fileDrop(add,lift)},
-        div('cb-start-list',h('h2',null,t('想拍什么？')),
-        div('cb-start-box'+(over?' over':''),
+        div('cb-start-list',
+        // The name is wherever the one box is, and in one place only: with his column out it is over the director's box.
+        hereNow?h(Wordmark,{act:()=>words.current?.focus({preventScroll:true})}):h('h2',null,t(boxed?'想拍什么？':'片子做好会出现在这里')),
+        !boxed&&h(VoidSay,{film}),boxed&&div('cb-start-box'+(over?' over':''),
           files.length>0&&div('cb-start-files',files.map((f,i)=>h(StartFile,{key:f.name+f.size+f.lastModified+i,file:f,off:busy,drop:()=>{say('');hold(files.filter(x=>x!==f))}}))),
-          h('textarea',{ref:words,value:text,rows:3,disabled:busy,maxLength:4000,'aria-label':t('想拍什么？'),placeholder:t('说一句话，或者丢进图片、视频、链接'),
+          h('textarea',{ref:words,value:text,rows:3,disabled:busy,maxLength:4000,'aria-label':t('想拍什么？'),placeholder:t(hereNow?'想拍什么？说一句话，或者丢进图片、视频、链接':'说一句话，或者丢进图片、视频、链接'),
             onChange:e=>{write(e.target.value);say('')},
             onPaste:e=>{const got=[...(e.clipboardData?.files||[])];if(got.length){e.preventDefault();add(got)}},
             onKeyDown:e=>{
@@ -281,15 +289,21 @@
             ()=>open(k,{text:text.trim()}),'cb-start-way'+(on?' on':''),{key:k,disabled:busy})
         })),
         // Only the director needs models of its own: a picture, clips or a link are worked on right here without them.
-        h(VoidSay,{film,put,need:kind?kind==='talk':!!sidOf(film)})))
+        boxed&&h(VoidSay,{film,put,need:kind?kind==='talk':!!sidOf(film)})))
     }
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
- .cb-launch{flex:1;container-type:size;min-height:0;display:flex;overflow:auto;padding:16px 16px 24px}
+ .cb-launch{flex:1;container-type:size;min-height:0;display:flex;overflow:hidden auto;padding:16px 16px 24px}
  /* The director's column as an open drawer: this page keeps to the width that is left in sight, and moves there with it. */
  .cb-split-drawer .cb-launch{transition:padding-right 240ms var(--curve)}
  .cb-split-open .cb-launch{padding-right:calc(var(--cb-chat-w) + 4px)}
  .cb-start-list{width:min(100%,560px);margin:clamp(0px,calc(38cqh - 120px),260px) auto auto;display:grid;gap:12px;min-width:0}
+ /* The box stays where it was under a line of words: what the name needs more is taken from above it. */
+ .cb-start-list:has(>.cb-mark-stage){margin-top:clamp(20px,calc(38cqh - 172px),208px)}
+ .cb-start-list>.cb-mark-stage{--cb-mark-ink:var(--ink);--cb-mark-sub:var(--sub);--cb-mark-lamp:#F6BD4C;margin-bottom:8px}
+ /* The stage centres what is in its buttons, which folds a picture without a width of its own to nothing. */
+ .cb-view .cb-start-list .cb-mark-btn,.cb-view .cb-start-list .cb-mark-btn:hover{height:48px;padding:0;border-radius:4px;background:none;justify-items:stretch;justify-content:stretch}
+ @container (height < 380px){.cb-start-list>.cb-mark-stage{display:none}}
  .cb-start-list h2{margin:0 0 4px;font-size:22px;line-height:28px;font-weight:600;text-align:center}
  .cb-start-box{display:flex;flex-direction:column;min-width:0;padding:12px;border-radius:16px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--hair);
   transition:box-shadow 140ms var(--curve)}

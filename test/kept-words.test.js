@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { mountClient } from './mount.js'
@@ -126,12 +126,13 @@ test('learning from a link: his words come along without the link, and once they
 test('the start box: words given to the director by the button are not given again when the cut arrives', async () => {
   const b = await board()
   await b.page.write(0, WORDS)
-  await b.page.press('放进右边的框')
-  assert.equal(times(b.box(), WORDS), 1)
+  await b.page.press('发给导演')
+  assert.deepEqual([...b.composer.s.sent], [WORDS])
   assert.equal(b.start(), '')
   b.world.versions = [cutOne]
   await b.poll()
-  assert.equal(times(b.box(), WORDS), 1)
+  assert.equal(b.box(), '')
+  assert.equal(b.composer.s.sent.length, 1)
 })
 
 test('two windows: words sent from one leave the other one too; different words there stay', async () => {
@@ -151,11 +152,12 @@ test('no director yet, and he hands it over: the words stay in sight until the n
   const b = await board({ sid: null, more: { 'film.director': () => { b.world.sid = 's'; return { film: {} } } } })
   await b.page.write(0, WORDS)
   b.composer.s.inits = 'blocked'
-  await b.page.press('放进右边的框'); await b.poll()
+  await b.page.press('发给导演'); await b.poll()
   assert.equal(b.start(), WORDS)
   b.composer.s.inits = 'applied'
   b.composer.type('你好'); await b.page.settle(20)
   assert.equal(times(b.box(), WORDS), 1)
+  assert.equal(b.composer.s.sent.length, 0, 'something else of his is in that box: not ours to send')
   assert.equal(b.start(), '')
 })
 
@@ -169,8 +171,9 @@ test('the director\'s column comes out for the words only when he pressed for it
   assert.deepEqual([...quiet], [])
   const c = await board({ sid: null, more: { 'film.director': () => { c.world.sid = 's'; return { film: {} } } } }), asked = watch(c)
   await c.page.write(0, WORDS)
-  await c.page.press('放进右边的框'); await c.poll()
-  assert.equal(times(c.box(), WORDS), 1)
+  await c.page.press('发给导演'); await c.poll()
+  assert.deepEqual([...c.composer.s.sent], [WORDS])
+  assert.equal(c.box(), '')
   assert.deepEqual([...asked], ['s'])
 })
 
@@ -218,12 +221,13 @@ test('English: every word these pages can show has one', () => {
 })
 
 const PUT = /已放进右边的框，按蓝色箭头才会发出去/
-test('the button puts his words in the box on the right, says so where he is looking, and stops saying it once they are sent or taken out', async () => {
+test('DSH does not send them: his words are in the box on the right, it says so where he is looking, and stops once they are sent or taken out', async () => {
   const b = await board()
+  b.composer.s.sends = false
   assert.doesNotMatch(b.page.text, PUT)
   await b.page.write(0, WORDS)
   assert.equal(b.page.button('交给导演'), undefined)
-  await b.page.press('放进右边的框')
+  await b.page.press('发给导演')
   assert.equal(times(b.box(), WORDS), 1)
   assert.match(b.page.text, PUT)
   assert.doesNotMatch(b.page.text, /条还没发给导演/, 'said once')
@@ -239,9 +243,10 @@ test('the button puts his words in the box on the right, says so where he is loo
 
 test('no director yet: the line comes when the words are really in the new director\'s box, not before', async () => {
   const b = await board({ sid: null, more: { 'film.director': () => { b.world.sid = 's'; return { film: {} } } } })
+  b.composer.s.sends = false
   await b.page.write(0, WORDS)
   b.composer.s.inits = 'blocked'
-  await b.page.press('放进右边的框'); await b.poll()
+  await b.page.press('发给导演'); await b.poll()
   assert.doesNotMatch(b.page.text, PUT)
   b.composer.s.inits = 'applied'
   await b.poll(); await b.page.settle(20)
@@ -418,4 +423,70 @@ test('learning from a video: what he picked and wrote comes back with the same s
   const other = await desk('ReferenceDesk', { sid: 's' }, { storage: a.storage, answers: { reference: { study: { ...study, rev: 'r2' }, hub: {} } } })
   await other.press('挑拍法')
   assert.equal(values(other).at(-1), '')
+})
+
+// The whole page: which box he can type in, from a new film to the first cut. The director's column is DSH's own; here it is a mark.
+const pages = []
+after(() => pages.forEach(p => p.leave()))
+async function whole({ world = {}, ...options } = {}) {
+  Object.assign(world, { sid: 's', versions: [], ...world })
+  const film = () => ({ id: 'f', title: '片', state: 'active', latest: world.versions.at(-1) || null, session: world.sid ? { id: world.sid } : null, work: world.work || null })
+  const composer = options.composer || fakeComposer(), page = mountClient({ composer, storage: options.storage, answers: {
+    film: () => ({ film: film(), versions: world.versions, notes: [] }), films: () => ({ films: [film()] }), composer: { chips: [] }, sessions: { sessions: [] }, story: null,
+    'film.director': () => { world.sid = 's'; return { film: {} } }, models: { ready: true, abilities: [], providers: [], local: [] }, reference: { study: null, hub: {} }, 'reference.recent': { items: [] } } })
+  pages.push(page)
+  page.inside('Director=()=>div("the-director","导演的框")')
+  await page.show('Shell', { slot: {} }); await page.settle(20)
+  const shell = () => page.all(n => /cb-split-root/.test(n.props.className || '')).at(0).props.className
+  return { page, world, composer, start: () => !!page.fields().find(f => f.props['aria-label'] === '想拍什么？'), right: () => !/cb-split-nochat/.test(shell()),
+    poll: async () => { page.inside("emitThings({type:'peer',film:'f'});refreshList()"); await page.settle(20) } }
+}
+
+test('one box: a new film has the start box and no column; the press sends, and from then on the column is the one box', async () => {
+  const w = await whole()
+  assert.deepEqual([w.start(), w.right()], [true, false])
+  await w.page.write(0, WORDS); await w.page.press('发给导演'); await w.page.settle(20)
+  assert.deepEqual([...w.composer.s.sent], [WORDS])
+  assert.deepEqual([w.start(), w.right()], [false, true])
+  assert.match(w.page.text, /片子做好会出现在这里/)
+  assert.ok(w.page.button('一张图做短片'), 'the other ways in are still there')
+  w.world.versions = [cutOne]; await w.poll()
+  assert.deepEqual([w.start(), w.right()], [false, true])
+})
+
+test('one box: a film nobody directs yet starts the same way, and the press finds its director and sends', async () => {
+  const w = await whole({ world: { sid: null } })
+  assert.equal(w.start(), true)
+  await w.page.write(0, WORDS); await w.page.press('发给导演'); await w.poll(); await w.poll()
+  assert.deepEqual([...w.composer.s.sent], [WORDS])
+  assert.deepEqual([w.start(), w.right()], [false, true])
+})
+
+test('one box: he opens the column himself, and what he had begun in the middle goes along, unsent', async () => {
+  const w = await whole()
+  await w.page.write(0, WORDS); await w.page.press('和导演说话'); await w.page.settle(20)
+  assert.deepEqual([w.start(), w.right()], [false, true])
+  assert.equal(times(w.composer.s.draft, WORDS), 1)
+  assert.equal(w.composer.s.sent.length, 0)
+})
+
+test('one box: words he left in the director\'s box, or a director already spoken to, open on the column', async () => {
+  const left = fakeComposer(); left.type('上次没发的')
+  const spoken = fakeComposer(); spoken.s.blank = false
+  for (const composer of [left, spoken]) { const w = await whole({ composer }); assert.deepEqual([w.start(), w.right()], [false, true]) }
+})
+
+test('one box: DSH refuses to send, so the words are on the right with the column out, and nothing is lost', async () => {
+  const w = await whole(); w.composer.s.sends = false
+  await w.page.write(0, WORDS); await w.page.press('发给导演'); await w.page.settle(20)
+  assert.deepEqual([w.start(), w.right()], [false, true])
+  assert.equal(times(w.composer.s.draft, WORDS), 1)
+  assert.match(w.page.text, /你有 1 条还没发给导演/)
+})
+
+test('one box: a clip dropped while the director works still has its box and its page', async () => {
+  const w = await whole(); w.composer.s.blank = false; w.composer.type(''); await w.page.settle(20)
+  assert.equal(w.start(), false)
+  await w.page.drop(clip('a.mp4'))
+  assert.ok(w.page.button('看它怎么拍的'))
 })

@@ -58,7 +58,7 @@ const catalog = JSON.parse(readFileSync(new URL('../skill/scripts/capabilities.j
 // They are read in a list after 「still needed: 」 as well as on their own rows, so each is a noun, written one way.
 test('models: what the director can do is named in English with nouns, all in the same case', () => {
   const head = src('00-head.js'), names = Object.values(catalog.capabilities).map(c => c.owner?.name).filter(Boolean)
-  assert.equal(names.length, 9)
+  assert.equal(names.length, 10)
   for (const n of names) {
     const en = head.match(new RegExp(`'${n}':'([^']+)'`))?.[1]
     assert.match(en || '', /^[A-Z][a-z-]+( [a-z]+)*$/, n)

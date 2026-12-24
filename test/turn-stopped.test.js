@@ -171,7 +171,7 @@ test('under 768 the board and the director take turns behind two tabs: nothing i
     b.world.stopped = { at: new Date().toISOString(), why }
     await b.draw(); await b.page.write(0, '一只猫')
     assert.match(b.page.text, /「对话」/)
-    assert.ok(b.page.button('放进导演的框'))
+    assert.ok(b.page.button('发给导演'))
     assert.doesNotMatch(b.page.text, /右边/)
   }
   const [table, en] = b.page.inside('[besideTabs,en]')

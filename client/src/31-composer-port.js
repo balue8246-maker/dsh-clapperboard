@@ -53,6 +53,41 @@
       catch(e){console.warn('[clapperboard] draft in',e);return 'missing'}
       return took==='preserved'||took==='blocked'?took:'applied'
     }
+    // Sends what stands in the box, as his press on its arrow does. False: it did not leave, and waits there for that arrow.
+    // A box DSH has blocked (no model, a session that is gone) is not pressed; it says so itself.
+    function composerSend(sid){
+      try{
+        const input=chipInputOf(sid)
+        if(typeof input?.submit!=='function'||input.canInsertReferences?.()===false)return false
+        input.submit('queue','click')
+        const s=input.state.getSnapshot()
+        return s.phase!=='plain'||!s.draft
+      }catch(e){console.warn('[clapperboard] send',e);return false}
+    }
+    // Nothing in the box: no words, no chips, no files.
+    function composerEmpty(sid){
+      const s=chipInputOf(sid)?.state.getSnapshot()
+      return !!s&&!s.draft&&!s.occurrences.length&&!(s.attachmentIds||[]).length
+    }
+    // Has this director heard a word yet? true / false as DSH has it, undefined while DSH does not know the session.
+    function composerSpoken(sid){
+      try{
+        const s=host.sessions.binding(sid)?.session?.getSnapshot?.()
+        if(s&&(s.promptAttempted||s.running||s.awaitingFirstTurn))return true
+        const blank=host.sessions.list.getSnapshot().byId[sid]?.blank??(s?.openState==='open'?s.blank:undefined)
+        return blank===undefined?undefined:!blank
+      }catch{return undefined}
+    }
+    function composerSpokenWatch(sid,fn){
+      const offs=[];let held=null
+      const hold=()=>{
+        const session=host.sessions.binding(sid)?.session
+        if(session!==held){held=session;offs[0]?.();offs[0]=session?.subscribe?.(fn)}
+        fn()
+      }
+      try{offs[1]=composerWatch(sid,hold);offs[2]=host.sessions.list?.subscribe?.(fn);hold()}catch(e){console.warn('[clapperboard] first word',e)}
+      return ()=>offs.forEach(off=>off?.())
+    }
     // Is there a box here we can still put things into? Not about this moment (sending, no caret): about whether DSH has it.
     function composerThere(sid){
       const input=chipInputOf(sid)

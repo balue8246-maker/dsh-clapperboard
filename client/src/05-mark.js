@@ -224,11 +224,12 @@
       on(btn,'keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)handTo('press')})
       // A click claps, hurries the act out (its show is cut at its exit, under the clap) and puts the caret in the input.
       on(btn,'click',()=>{pressed=false;clapHand();if(S.L&&S.t<S.L.out)S.t=S.L.out;S.rate=2;act()})
-      // While he types in the director's input the stage steps aside: the act is hurried out and the mark rests at
+      // It stands over the one box a new film has: the start box in the middle (34-start.js), or the director's input.
+      // While he types in that box the stage steps aside: the act is hurried out and the mark rests at
       // act 0 until the input is empty and has been left for 3 seconds. The input is the host's, found through the
-      // column (.cb-chat); without one the show just runs. The host's editor writes its own text (no input event),
+      // column (.cb-chat, or .cb-launch in the middle); without one the show just runs. The host's editor writes its own text (no input event),
       // so the field it focuses is also watched for changes; a chip in it counts as something said.
-      const chat=root.closest('.cb-chat')
+      const chat=root.closest('.cb-chat,.cb-launch')
       const field=n=>n?.closest?.('textarea,[contenteditable]:not([contenteditable="false"])')
       const said=f=>!!(f&&((f.tagName==='TEXTAREA'?f.value:f.textContent).trim()||f.querySelector?.('[data-composer-chip]')))
       let wake=0,watched=null

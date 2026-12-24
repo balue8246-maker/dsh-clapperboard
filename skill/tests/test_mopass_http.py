@@ -149,9 +149,9 @@ class FreshHome(unittest.TestCase):
 
     def test_doctor_key_only(self):
         import doctor
-        for keys, expected in [(['MOPASS_API_KEY'], {'img.gen', 'img.ref', 'vid.i2v', 'vid.flf', 'vid.t2v'}),
+        for keys, expected in [(['MOPASS_API_KEY'], {'img.gen', 'img.ref', 'vid.i2v', 'vid.flf', 'vid.t2v', 'vid.edit'}),
                                (['MOPASS_IMAGE_AUTH'], {'img.gen', 'img.ref'}),
-                               (['MOPASS_VIDEO_AUTH'], {'vid.i2v', 'vid.flf', 'vid.t2v'})]:
+                               (['MOPASS_VIDEO_AUTH'], {'vid.i2v', 'vid.flf', 'vid.t2v', 'vid.edit'})]:
             with self.subTest(keys=keys), patch.dict(os.environ, self.env, clear=True):
                 cat = load_catalog()
                 env = dict.fromkeys(keys, 'dummy')

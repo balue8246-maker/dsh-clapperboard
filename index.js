@@ -16,6 +16,7 @@ import { createTools } from './host/tools.js'
 import { registerSkill } from './host/skill.js'
 import { createPythonRunner } from './host/python.js'
 import { createModels } from './host/models.js'
+import { createTaste } from './host/taste.js'
 import { createTikHub } from './host/tikhub.js'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,6 +32,7 @@ export function start(ctx, config) {
   const pluginRoot = dirname(fileURLToPath(import.meta.url))
   const pythonRunner = createPythonRunner({ skillDir: join(pluginRoot, 'skill') })
   const models = createModels({ runner: pythonRunner, store })
+  const taste = createTaste()
   const hub = createTikHub(ctx)
   const ready = migrateV1(store).catch((error) => {
     console.error('[clapperboard] migration failed:', error)
@@ -55,6 +57,7 @@ export function start(ctx, config) {
         ready,
         runner: pythonRunner,
         models,
+        taste,
         hub,
       })
       const offs = handlers.map((handler) => connection.fetch.register({
@@ -74,7 +77,7 @@ export function start(ctx, config) {
 
   ctx.inject(['tools'], (c) => {
     c.effect(() => {
-      const tools = createTools({ store, getController, ready, models })
+      const tools = createTools({ store, getController, ready, models, taste })
       const offs = tools.map((tool) => c.tools.register(tool))
       return () => {
         for (const off of offs) {

@@ -204,6 +204,12 @@
    "gen": true,
    "workaround": "先出图再图生视频（形式更稳）"
   },
+  "vid.edit": {
+   "owner": {"name": "只改圈里一处", "without": "圈出来的一处要整镜重拍，别处可能跟着变", "gain": "圈哪里就改哪里，别处不动"},
+   "name": "改视频",
+   "gen": true,
+   "workaround": "整镜重拍（circle.md 第 4 节）"
+  },
   "aud.music": {
    "owner": {"name": "配乐", "without": "需要自己提供音乐", "gain": "能按片子的长短和节奏现做一段配乐"},
    "name": "配乐/乐器素材",
@@ -335,6 +341,7 @@
    "suggested": [
     "img.ref",
     "vid.flf",
+    "vid.edit",
     "aud.music"
    ]
   },
@@ -444,7 +451,8 @@
      "caps": [
       "vid.i2v",
       "vid.flf",
-      "vid.t2v"
+      "vid.t2v",
+      "vid.edit"
      ],
      "env": [
       "MOPASS_VIDEO_AUTH",
@@ -456,7 +464,7 @@
      "docs": [
       "https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference"
      ],
-      "note": "DashScope 协议：POST /api/v1/services/aigc/video-generation/video-synthesis（X-DashScope-Async: enable），GET /api/v1/tasks/{id}。2–45 秒、参考图≤50、参考视频≤10（只收 URL）；提示词用「图1」「视频1」指代",
+      "note": "DashScope 协议：POST /api/v1/services/aigc/video-generation/video-synthesis（X-DashScope-Async: enable），GET /api/v1/tasks/{id}。2–45 秒、参考图≤50、参考视频≤10；改视频（vid.edit）收本机 mp4，2–45 秒；提示词用「图1」「视频1」指代",
      "indirect": {
       "aud.music": {
        "subcaps": [

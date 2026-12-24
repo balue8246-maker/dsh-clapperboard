@@ -344,7 +344,7 @@ function noteText(store, filmId, note, shotsDoc = null, context = {}) {
   return lines.join('\n')
 }
 
-export function createTools({ store, getController, ready = Promise.resolve(), models }) {
+export function createTools({ store, getController, ready = Promise.resolve(), models, taste }) {
   const filmTool = {
     name: 'clapperboard_film',
     description: [
@@ -381,6 +381,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         if (bound.folder) lines.push(`folder：${bound.folder}`)
         lines.push(`这部片的所有文件都放进 ${bound.dir || 'dir 指向的子目录'}`)
         lines.push(SKILL_LOCATION)
+        if (taste) lines.push(await taste.forDirector())
         if (abilities) lines.push(abilities)
         await reconcileFilm(store, getController(), bound.id)
         const refs = await collectReferences(store, bound.id)
@@ -390,7 +391,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         } else {
           lines.push('- （还没有）')
         }
-        const taste = await collectTaste(store)
+        const marked = await collectTaste(store)
         lines.push('', '他的口味（最近的多来点、少来点，各最多 20 条）：')
         const formatTaste = (entries, label) => {
           lines.push(`${label}：`)
@@ -403,8 +404,8 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
             lines.push(`- 《${entry.filmTitle}》镜头 ${entry.shot}${desc}：${entry.thumbPath}`)
           }
         }
-        formatTaste(taste.more, '多来点')
-        formatTaste(taste.less, '少来点')
+        formatTaste(marked.more, '多来点')
+        formatTaste(marked.less, '少来点')
         return { text: lines.join('\n') }
       }
       if (a.action === 'list') {
@@ -604,7 +605,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         // Said once for all of them: the script finds each circle from the picture path, so the notes carry no coordinates.
         const circled = notes.filter((note) => note.kind === 'frame' && note.image && Array.isArray(note.strokes) && note.strokes.length)
         if (circled.length) {
-          text += `\n圈过的（${circled.map((note) => note.id).join('、')}）如果只想改圈里那一处：照 ${skillFile('references/circle.md')} 第 4 节整镜重拍，并告诉他原因和可能会跟着变的地方。`
+          text += `\n圈过的（${circled.map((note) => note.id).join('、')}）如果只想改圈里那一处：照 ${skillFile('references/circle.md')} 只改圈里，别处不动。没配能改视频的模型、或脚本说这条路走不通，才照第 4 节整镜重拍，并告诉他原因和可能会跟着变的地方。`
         }
         const cut = await readCut(store, filmId)
         const versions = await store.readVersions(filmId)

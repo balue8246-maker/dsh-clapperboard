@@ -109,6 +109,7 @@ export function mountClient({ storage = new Map(), answers = {}, composer = fake
   env.host_ = { ...composer.host, effect: f => { f?.() }, inject() {}, inputTriggers: { registerSource: () => () => {} } }
   env.t_ = s => lang[s] ?? s
   env.inside('t=window.t_;host=window.host_')
+  env.inside('markStage=()=>()=>{}')   // the name's little show draws and animates; test/wordmark-motion.test.js looks at it
   env.inside('Viewer=()=>div("the-viewer","看片界面")')   // the player needs a real browser; what matters here is that it took the box's place
 
   let root = null, tree = []
