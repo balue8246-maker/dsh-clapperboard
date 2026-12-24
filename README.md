@@ -4,15 +4,57 @@
 
 四张图摆在面前，你一眼就知道「对，就是第二张」。可要是面前只有一个输入框，你会怎么写，才能让 AI 画出那张图？
 
-**Clapperboard 是给拍片爱好者做的 [DeepSeek Harness](https://www.deepseek.com/harness/) 插件。** 你可以挑一张图、拖出一个角度、圈住画面里的一处细节。按下发送，Clapperboard 就把你的选择连同对应的镜头一起交给 AI 导演。
+**Clapperboard 是给拍片爱好者做的 [DeepSeek Harness](https://www.deepseek.com/harness/) 插件。** 专业视频软件帮会拍的人拍得更快，Clapperboard 帮有想法的人先把想法说清楚。你挑一张、圈一处、拖一下，它就把你的意思连同那一镜交给 AI 导演。
 
 <p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/"><strong>▶ 看 43 秒介绍片</strong></a>　 ·　 <a href="https://github.com/balue8246-maker/dsh-clapperboard/releases/latest">下载 Mac 版</a>　 ·　 <a href="docs/INSTALL.md">安装说明</a>　 ·　 <a href="#english">English</a></p>
 
-[![同一个镜头的四张小样，从左到右是墨绘、铅笔、旧照、浓彩。点击看挑画风实录](https://balue8246-maker.github.io/dsh-clapperboard/showcase/wall.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#style)
+## 有想法就够了
 
-**「第二张有点淡，第三张又太黄了。能不能介于这两张之间？」**
+### 1. 喜欢哪条片，就从它学起
 
-可以。把「铅笔」和「旧照」都选上，再发给导演。你不用知道这种画风叫什么。[看这四张小样怎么挑 →](https://balue8246-maker.github.io/dsh-clapperboard/#style)
+把视频丢进框里，点「看它怎么拍的」。它会拆成一段一段，讲清每段是怎么拍的，你再换成自己的内容。
+
+<img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/learn.gif" alt="操作实录，把一条视频丢进输入框，点「看它怎么拍的」，几秒后列出每一段的拍法">
+
+### 2. 叫不出画风，就挑一张
+
+同一个镜头摆出几种小样，点一下就能放大看。「第二张有点淡，第三张又太黄了」，那就两张都选上，让导演拍个中间的。
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#style"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/pick.gif" alt="操作实录，点中一个镜头，从墨绘、铅笔、旧照、浓彩四张小样里挑中铅笔"></a>
+
+### 3. 圈哪里，只改哪里
+
+暂停，圈住桌上的信，说「这封信再亮一点」。哪一版、哪一秒、画面的哪一处，它都替你记着。
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#note"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/point.gif" alt="操作实录，在画面上圈住桌上的信，写下「这封信再亮一点」，发给导演"></a>
+
+改的时候只动你圈的那一处。下面左边是原来的，右边圈住帽子说了句「换成墨绿色」，人在动，别处没变。
+
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.5.0-pre.6/only.gif" alt="同一个镜头的前后对比，左边红帽子，右边墨绿帽子，人物动作和背景一样">
+
+<sub>只改一处要配能改视频的模型，现在接好的是 Mopass 上的 HappyWan，这一镜会整段发给它，可能产生费用。动画镜头试过，实拍还没试。</sub>
+
+### 4. 顺序、长短、机位，用手拖
+
+拖动胶片换顺序，拉住边缘改长短，转一转画面换个角度。不用学剪辑软件，拖完发给导演，它照着你的样子拍。
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#edit"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/cut.gif" alt="操作实录，拖动胶片换镜头顺序，再拉边缘改长短"></a>
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#camera"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/angle.gif" alt="操作实录，转动画面，给这一镜换个角度"></a>
+
+### 5. 字不对，点上去就改
+
+字和界面由代码来画，人和景交给视频模型。所以改几个字，不用重新生成画面。
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#words"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/words.gif" alt="操作实录，点中画面上的字幕，直接改成新的一句"></a>
+
+### 6. 对话里聊的，板子上改的，是同一部片
+
+让 AI 把故事拆成几张卡，你拖一下顺序，它接着你排的往下拍。想说就去对话里说，想指就回板子上指，随时换手。
+
+<a href="https://balue8246-maker.github.io/dsh-clapperboard/#story"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/story.gif" alt="操作实录，拖动故事卡重新排开场，再发给右边对话里的导演"></a>
+
+插件免费开源，片子存在你自己的 Mac 上，模型用你自己的账号。
 
 ## 放映室
 
@@ -24,30 +66,12 @@
 
 这两部片都在 Clapperboard 里回看过。上面那四张小样，试的就是《120% Listening》里人群亮灯的这一镜。
 
-## 「我想让观众比她先看见那封信。」
-
-你知道自己想拍什么，至于怎么拍，可以边看边试。
-
-**先拍什么？** 让 AI 导演把故事拆成几张卡。把「桌上的信」拖到「她走进房间」前面。再看她推门时，你是不是已经在等她发现那封信了？[看怎么排故事](https://balue8246-maker.github.io/dsh-clapperboard/#story)
-
-**从哪儿看？** 想从桌边看过去，让信占满近处的画面？点「换个角度」，拖到你想站的位置，选「用这个角度」。导演就有了你摆好的机位作参考。[看怎么换角度](https://balue8246-maker.github.io/dsh-clapperboard/#camera)
-
-[![真实工作台。左边圈出桌上的信，下面是可以拖动的胶片，右边的导演会话带上了这一帧和「这封信再亮一点」](https://balue8246-maker.github.io/dsh-clapperboard/direct.jpg)](https://balue8246-maker.github.io/dsh-clapperboard/#note)
-
-**「这封信再亮一点。」** 看到这一帧，按暂停，圈住桌上的信。你只管说「这封信」，Clapperboard 会记下哪一版、哪一秒、画面的哪一处。按下发送，导演就能对着带圈的画面看你的意见。
-
-<p align="center"><a href="https://balue8246-maker.github.io/dsh-clapperboard/#note"><img width="560" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/circle.gif" alt="操作实录，在桌面上画圈并写下修改意见"></a></p>
-
-**停多久才刚好？** 拉住胶片边缘，把这一镜剪短一点，放一遍。刚好够看清信封上的日期，就把「我的拼法」发给导演。[看怎么剪镜头](https://balue8246-maker.github.io/dsh-clapperboard/#edit)
-
-等新版回来，点「和上一版比」。哪一版让你一眼就注意到了那封信，又没错过她推门时的表情？选中它，设为定稿。
-
 <details>
-<summary>有喜欢的参考片、一段口播，或一句想改的字幕？</summary>
+<summary>还能做什么？</summary>
 
-- **「我想学它的开头。」** 导入有权使用的参考片，挑出抓住你的那几秒，和导演一起拆开看，再换成自己的素材试拍。
+- **「哪一版更好？」** 新版回来，点「和上一版比」，两版放在一起看，选中的设为定稿。
 - **「说到这个词，才让观众看清信封。」** 选一句口播里只出现一次的词，让特写、字幕和提示音跟着它走。换了录音，可以按新语速重新对齐。
-- **「这句话短一点。」** 在画面上点中那行字幕，直接写下你想换的字。[看改字实录](https://balue8246-maker.github.io/dsh-clapperboard/#words)
+- **「片尾别拖。」** 每部片都要守的要求写进「口味」，导演开工前先读。
 
 </details>
 
@@ -82,7 +106,14 @@
 
 Put four sketches in front of you and you can pick the second one in a heartbeat. What would you type into an empty prompt box to get that sketch in the first place?
 
-Clapperboard is a DeepSeek Harness plugin for people who make films for fun on a Mac. Pick two samples to ask for a look somewhere in between. Drag the camera into place. Pause and circle the letter on the table. Now “a little brighter” is enough. When you hit Send, your AI director knows which frame you mean and where to look. Compare the cuts and choose the one that feels right.
+Clapperboard is a DeepSeek Harness plugin for people who make films for fun on a Mac. Professional tools help people who already know how to shoot go faster. Clapperboard helps people with an idea get it across.
+
+- **Start from a film you like.** Drop in a clip and see how each part was shot, then make it yours.
+- **Can’t name the look? Pick one.** Choose from samples of the same shot, or pick two to ask for something in between.
+- **Circle a spot and only that spot changes.** Say “make the letter a little brighter”. Your AI director knows which frame you mean and where to look. This needs a video editing model. We have tried it on animated shots, not yet on live action.
+- **Drag to reorder, trim or move the camera.** No editing software to learn.
+- **Wrong words? Click and retype.** Code draws the text, so changing a line does not regenerate the picture.
+- **The chat and the board share one film.** Talk to the agent, point on the board, switch whenever you like.
 
 [Watch the demo](https://balue8246-maker.github.io/dsh-clapperboard/) · [The Rig](https://balue8246-maker.github.io/dsh-clapperboard/#rig) · [120% Listening](https://balue8246-maker.github.io/dsh-clapperboard/#listen) · [Download for Mac](https://github.com/balue8246-maker/dsh-clapperboard/releases/latest)
 
