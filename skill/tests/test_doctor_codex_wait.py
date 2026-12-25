@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("doctor", HERE.parent / "scripts" / "doctor.py")
@@ -33,6 +34,18 @@ class CodexStatusWait(unittest.TestCase):
         got, took = run_detect('#!/bin/sh\ncase "$*" in "login --help") echo "status";; "login status") sleep 30;; esac\n')
         self.assertEqual(got.get("codex_login"), "timeout")
         self.assertLess(took, 15)
+
+    def test_hanging_on_the_first_question_times_out_too(self):
+        """有的机器上 codex 连 --help 都不回；以前这一问没有限时，整次自检跟着卡死。"""
+        got, took = run_detect('#!/bin/sh\nexec sleep 30\n')
+        self.assertEqual(got.get("codex_login"), "timeout")
+        self.assertIn("arch", got)
+        self.assertLess(took, 15)
+
+    def test_what_was_found_before_the_limit_is_kept(self):
+        with mock.patch.object(doctor, "detect_script", return_value="echo host=here\nexec sleep 30\n"):
+            got = doctor.detect(None, timeout=1)
+        self.assertEqual((got["host"], got["_where"]), ("here", "本机"))
 
     def test_logged_in_and_not(self):
         got, _ = run_detect('#!/bin/sh\ncase "$*" in "login --help") echo "status";; "login status") exit 0;; esac\n')

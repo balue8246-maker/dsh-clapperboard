@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
     const en = {
       panel:'Clapperboard','片库':'Films','新片':'New film','片名':'Title','找片子':'Search films',
       '确定':'Confirm','取消':'Cancel','改名':'Rename','恢复':'Restore',
+      '工具没下载成，看看网络，再点一次「换个角度」':'The tool did not download. Check the network, then press “Angle” again.','这一帧没准备好，再点一次「换个角度」':'This frame is not ready. Press “Angle” again.','电脑上少装了一样工具，跟导演说一声，让它装好':'A tool is missing on this computer. Ask the director to install it.',
       '更多':'More','关闭':'Close','今天':'Today','昨天':'Yesterday','没成功':'Failed','重试':'Retry',
       '这部片还没有导演，先选一个或新建一个':'This film has no director yet. Choose or create one.','DSH 还没准备好，等几秒再试':'DSH is not ready yet. Try again in a few seconds.','没能放进导演的输入框，再试一次':'Could not add it to the director\'s message box. Try again.',
       '播放':'Play','暂停':'Pause','后退一点':'Back','前进一点':'Forward','上一镜':'Previous shot','下一镜':'Next shot','声音':'Sound','静音':'Mute',
@@ -83,12 +84,13 @@ window.__ModuleLoader__.load({
       ,'这次小样已发或排着，不用再发':'This sample request was sent or queued. No need to send it again.','核对没成功，请稍后再发':'Could not verify delivery. Try again later.'
       ,'刚开始':'just started','已经 {n} 分钟':'{n} min so far','已经 {h} 小时 {n} 分钟':'{h} h {n} min so far','刚才：{say}':'Just now: {say}','第一版可能要等半小时左右':'A first cut can take half an hour or so','去对话里看导演在做什么':'See what the director is doing in the chat'
       ,'导演已经 {n} 分钟没有新动静，可以去对话里看看它在做什么':'Nothing new from the director for {n} min — you can look in the chat to see what it is doing'
-      ,'你有 {n} 条还没发给导演':'{n} not sent to the director yet','{n} 条没发':'{n} not sent','看看':'Show','新的一版好了 · 第 {n} 版':'A new cut is ready · cut {n}'
+      ,'你有 {n} 条还没发给导演':'{n} not sent to the director yet','{n} 件等你回':'{n} waiting','{n} 条没发':'{n} not sent','看看':'Show','新的一版好了 · 第 {n} 版':'A new cut is ready · cut {n}'
       ,'导演回话了：没改成':'The director replied: not changed','导演回话了：有 {n} 条没改成':'The director replied: {n} not changed','导演有 {n} 件事等你回':'The director is waiting on you for {n}','说一句想拍什么，按发送':'Say what you want to film, then press send'
       ,'还没发给导演的':'Not sent yet','这些只是先记下了。按右边输入口的发送，导演才收到。':'These are only noted. The director gets them when you press send in the box on the right.','删掉这条':'Delete this','你写的一段话':'Something you wrote'
       ,'导演没改成':'Not changed','再说一句':'Say more','导演说：':'Director: ','好，知道了':'OK, noted'
       ,'说完按发送，导演做第一版，可能要等半小时左右。做的时候这里会写着做到哪了，做好了片子出现在这里。':'Press send and the director makes a first cut; it can take half an hour or so. While it works, this says how far it has got; the film appears here when it is done.'
       ,'片子':'Films','专注':'Focus','复制':'Duplicate','删除':'Delete','最近删除':'Recently deleted'
+      ,'白模':'White model','把画面揭开，下面是白模，人和镜头都能拖':'Pull the picture open: the white model is underneath, and people and camera can be dragged','你摆过这个镜头的白模':'You moved this shot in the white model','{n} 秒':'{n} s','转身':'Turn','白模和成片的分界':'Between the white model and the film','成片':'Film','放一遍':'Play shot','撤一步':'Undo','还原':'Reset','这台电脑画不出白模':'This computer cannot draw the white model','记下了。发给导演以后，只重拍这一镜':'Noted. Once you send it, only this shot is made again','还没存上，先别刷新':'Not saved yet. Do not reload','再存一次':'Save again','另一页刚摆过，这是最新的样子':'Just moved in another page. This is the latest','停在哪一刻，拖的就是哪一刻':'Where the film stands is the moment you change','只放这一镜':'Plays this shot only','回到导演原来摆的样子':'Back to the way the director had it','把画面盖回去':'Cover it with the film again','拖人、拖手、拖东西都行，拖空的地方是转镜头':'Drag a person, a hand or a thing. Drag empty space to move the camera','这一镜还没有白模':'This shot has no white model yet','已经让导演搭了':'The director has been asked','让导演搭一个':'Ask the director for one','搭白模':'White model','白模没打开':'The white model did not open','盖回去':'Close'
       ,'返回':'Back','画风':'Style','色调':'Color','时间':'Time of day','换个角度':'Angle','多来点':'More','少来点':'Less','回看':'Revisit'
       ,'我的':'Mine','我的拼法':'My cut','秒':'s','开头':'Start','结尾':'End','拍法':'Takes'
       ,'要发的拼法已更新':'Cut updated for sending','拼法还没对上，请重新加入再发':'Cut does not match. Add it again before sending.'
@@ -130,7 +132,7 @@ window.__ModuleLoader__.load({
       ,'你说过：这个镜头少来点':'You said: less like this shot','你给这个镜头挑过小样':'You picked a sample for this shot','导演正在给这个镜头出小样':'The director is making samples for this shot'
       ,'导演出的小样到了，点这个镜头去挑':'Samples are in. Press this shot to choose','这个镜头拍过几种，点开换一种':'This shot has other takes. Open to switch','你给这个镜头换过角度':'You changed the angle of this shot'
       ,'你改过这个镜头里的字':'You changed words in this shot','导演对这个镜头有话，在右上角「导演」里':'The director has something on this shot. See Director, top right','第 {n} 版':'Cut {n}'
-      ,'（最新）':' (latest)','（定稿）':' (final)','。点开：换一版看、拆参考、下载、设为定稿':'. Open to switch cuts, study a video, download, or mark final'
+      ,'（最新）':' (latest)','（定稿）':' (final)','。点开：换一版看、拆参考、设为定稿':'. Open to switch cuts, study a video, or mark final'
       ,'这部片的每一版':'Every cut of this film','导演每改一次就多一版。点一版就看那一版。':'Each round of changes makes a new cut. Press one to watch it.','把正在看的这一版存到电脑上':'Save the cut you are watching to this computer'
       ,'设为定稿':'Mark as final','这一版已经是定稿':'This cut is already final','告诉导演：这一版就是最后一版':'Tell the director this cut is the last one'
       ,'这一版和上一版并排着看':'See this cut and the previous one side by side','你在这一版上圈过、说过的':'What you marked and said on this cut','在画面上圈出要改的地方，再写一句':'Circle what to change on the picture, then write a line'
@@ -145,7 +147,7 @@ window.__ModuleLoader__.load({
       ,'说一句想拍什么':'Say what you want to film'
       ,'导演做出第一版':'The director makes a first cut'
       ,'圈、挑、拖，再按发送':'Circle, choose, drag, then send'
-      ,'在右边的输入口里打字，按发送。':'Type it in the box on the right and press send.','要等一阵。做好了，片子出现在中间。':'It takes a while. When it is done the film appears in the middle.','这些只是先记下，按了发送导演才收到。':'These are only noted; the director gets them when you press send.'
+      ,'在右边的输入口里打字，按发送。':'Type it in the box on the right and press send.','要等一阵。做好了，片子出现在中间。':'It takes a while. When it is done the film appears in the middle.','想挪人、转镜头，点「白模」直接拖。都是先记下，按了发送导演才收到。':'To move someone or turn the camera, press “White model” and drag. It is all only noted until you press send.'
       ,'这台电脑可以做片了':'This computer is ready to make films','稍后再说':'Later','：':': ','，导演做不出画面。':': the director cannot make pictures.'
       ,'楼下新开的咖啡店，暖一点':'A new corner café, warm','这里再亮一点':'Brighter here'
       ,'还有东西没配好，导演可能做不出画面。':'Something is not set up; the director may not be able to make pictures.'
@@ -179,9 +181,9 @@ window.__ModuleLoader__.load({
       ,'让图片动起来':'Image to video','不能把选好的图拍成视频':'Cannot turn chosen pictures into video','指定开头和结尾':'First and last frame','不能指定视频从哪张图变到哪张图':'Cannot set which picture a video starts and ends on'
       ,'只改圈里一处':'Circled area editing','圈出来的一处要整镜重拍，别处可能跟着变':'A circled spot means reshooting the whole shot, and other parts may change too','按文字拍视频':'Text to video','要先准备图片才能拍视频':'Pictures are needed first to make video','配乐':'Music','需要自己提供音乐':'You provide the music','音效':'Sound effects','需要自己提供声音素材':'You provide the sounds'
       ,'配音':'Voice-over','需要自己录旁白':'You record the narration','把语音转成文字':'Speech to text','不能自动听写对白':'Cannot transcribe dialogue'
-      ,'中文字体':'Chinese fonts','Chrome（只在录界面时需要）':'Chrome (only for recording screens)','Blender（做三维画面时用）':'Blender (for 3D pictures)','Codex（也可以用来出图）':'Codex (can also make pictures)'
+      ,'中文字体':'Chinese fonts','Chrome（只在录界面时需要）':'Chrome (only for recording screens)','Codex（也可以用来出图）':'Codex (can also make pictures)'
       ,'到 astral.sh/uv 安装 uv，再重开应用。':'Install uv from astral.sh/uv, then reopen the app.','到 ffmpeg.org 下载并安装完整版。':'Download and install the full build from ffmpeg.org.','请在系统字体册里安装中文字体。':'Install a Chinese font in the system font book.'
-      ,'到 google.com/chrome 安装 Chrome。':'Install Chrome from google.com/chrome.','到 blender.org 安装 Blender。':'Install Blender from blender.org.','到 nodejs.org 安装长期支持版。':'Install the LTS version from nodejs.org.','请安装 Codex 并登录。':'Install Codex and sign in.'
+      ,'到 google.com/chrome 安装 Chrome。':'Install Chrome from google.com/chrome.','到 nodejs.org 安装长期支持版。':'Install the LTS version from nodejs.org.','请安装 Codex 并登录。':'Install Codex and sign in.'
       ,'密钥能用。':'The key works.','对方没接受这把密钥，请检查密钥和权限。':'The service did not accept this key. Check the key and its permissions.','这家不提供免费检查，暂时不能确认密钥能不能用。':'This service has no free check, so the key cannot be confirmed for now.'
       ,'没连上，请检查网络后再试。':'Could not connect. Check the network and try again.','对方暂时没法确认，请稍后再试。':'The service cannot confirm right now. Try again later.'
       ,'回去看片子':'Back to the film','这部片讲什么：导演写的故事，一段一段排在这里':'What this film tells: the director’s story, laid out part by part'
@@ -344,7 +346,10 @@ window.__ModuleLoader__.load({
         no_session:'这部片还没有导演，先选一个或新建一个',
         no_session_api:'DSH 还没准备好，等几秒再试',
         no_workspace_api:'DSH 还没准备好，等几秒再试',
-        composer:'没能放进导演的输入框，再试一次'
+        composer:'没能放进导演的输入框，再试一次',
+        angle_first:'工具没下载成，看看网络，再点一次「换个角度」',
+        angle:'这一帧没准备好，再点一次「换个角度」',
+        angle_tool:'电脑上少装了一样工具，跟导演说一声，让它装好'
       })[err?.code]||'没成功'
     }
     function Notice({err,onClose,retry}){
@@ -1972,6 +1977,82 @@ window.__ModuleLoader__.load({
  .cb-shelf-lifting,.cb-shelf-lifting *{cursor:grabbing!important;user-select:none!important}
 }
 `)
+    // ------------------------------------------------------------------ 高阶功能: what needs a big program of its own
+    // Named by what he gets, never by the program. Off until he turns it on; the size stands there before he presses, so
+    // the press itself is the yes. The host downloads (host/extras.js); this only shows how far it is.
+    const EXTRAS={blender:{name:'产品镜头不走样',what:'瓶子、包装、标签照真实的样子做，标签上的字不会变。',program:'Blender'}}
+    const extrasWords={'高阶功能':'Advanced','产品镜头不走样':'True-to-life product shots','瓶子、包装、标签照真实的样子做，标签上的字不会变。':'Bottles, boxes and labels made to their real shape; the words on a label do not change.',
+      '要下载 {p}，约 {a} 兆，装好占 {b} 兆':'Downloads {p}, about {a} MB; takes {b} MB once installed','用这台电脑上原有的 {p}':'Uses the {p} already on this computer','{p} 已经下好，再打开不用重下':'{p} is here already; turning it on again downloads nothing',
+      '已下载 {a} / {b} 兆，可以先关掉这里':'{a} of {b} MB downloaded. You can close this','下好了，正在装':'Downloaded, installing now','能用了，导演会在合适的镜头里用':'Ready. The director uses it where it fits',
+      '接着下':'Continue','再试一次':'Try again','删掉，腾出 {b} 兆':'Delete, free {b} MB','没改成，再按一次':'Not changed. Press again',
+      '没下完，多半是网络断了。接着下，会从断的地方继续。':'Not finished: the network probably dropped. It goes on from where it stopped.','上次没下完。接着下，会从断的地方继续。':'It was not finished last time. It goes on from where it stopped.',
+      '下回来的文件不对，没有装。再下一次。':'The downloaded file was wrong and was not installed. Download it again.','磁盘放不下，要空出约 1.6 GB。':'Not enough space on the disk: about 1.6 GB is needed.',
+      '装好了，但在这台电脑上打不开。':'Installed, but it does not open on this computer.','只有 M 系列芯片的 Mac 能自动装。':'Only a Mac with an M-series chip can install it by itself.','没装成，再试一次。':'Not installed. Try again.'}
+    Object.assign(en,extrasWords)
+    Object.assign(zh,Object.fromEntries(Object.keys(extrasWords).map(k=>[k,k])))
+    const extrasMB=n=>Math.round(n/1e7)*10
+    // The line under the name: one sentence for where it stands.
+    function extrasLine(x,program){
+      const fill=(s,a)=>t(s).replace('{p}',program).replace('{a}',a).replace('{b}',extrasMB(x.disk))
+      if(x.state==='getting')return x.step==='install'?t('下好了，正在装'):t('已下载 {a} / {b} 兆，可以先关掉这里').replace('{a}',Math.round(x.got/1e6)).replace('{b}',extrasMB(x.size))
+      if(x.state==='stopped')return modelsWord(x.say)
+      if(x.state==='ready')return t('能用了，导演会在合适的镜头里用')
+      return x.own?fill('用这台电脑上原有的 {p}'):x.installed?fill('{p} 已经下好，再打开不用重下'):fill('要下载 {p}，约 {a} 兆，装好占 {b} 兆',extrasMB(x.size))
+    }
+    function Extras(){
+      const [rows,put]=useState(null),[busy,work]=useState(false),[issue,fail]=useState('')
+      const live=useRef(true),getting=!!rows?.some(x=>x.state==='getting')
+      const take=d=>{if(live.current&&Array.isArray(d?.extras))put(d.extras)}
+      useEffect(()=>{live.current=true;request('extras').then(take,()=>{});return ()=>{live.current=false}},[])
+      useEffect(()=>{
+        if(!getting)return
+        const timer=setInterval(()=>request('extras').then(take,()=>{}),1000)
+        return ()=>clearInterval(timer)
+      },[getting])
+      async function press(path,body){
+        if(busy)return
+        work(true);fail('')
+        try{take(await post(path,body))}catch{if(live.current)fail(t('没改成，再按一次'))}
+        if(live.current)work(false)
+      }
+      const known=(rows||[]).filter(x=>EXTRAS[x.id])
+      if(!known.length)return null
+      return group(h('h3',{className:'cb-models-label'},t('高阶功能')),
+        div('cb-models-group',known.map(x=>{
+          const {name,what,program}=EXTRAS[x.id]
+          return h('div',{key:x.id,className:'cb-extra '+x.state},
+            div('cb-extra-words',h('b',{id:'cb-extra-'+x.id},t(name)),h('p',null,t(what)),
+              h('p',{className:'cb-extra-line',role:'status'},extrasLine(x,program)),
+              x.state==='getting'&&h('i',{className:'cb-extra-bar'+(x.step==='install'?' on':''),'aria-hidden':true},h('i',{style:{width:Math.min(100,100*x.got/x.size)+'%'}})),
+              issue&&h('p',{className:'cb-models-issue',role:'alert'},issue),
+              x.state==='stopped'&&x.again!==false&&btn(t(/接着下/.test(x.say)?'接着下':'再试一次'),()=>press('extras.set',{id:x.id,on:true}),'cb-models-act',{disabled:busy}),
+              x.state==='off'&&x.installed&&btn(t('删掉，腾出 {b} 兆').replace('{b}',extrasMB(x.disk)),()=>press('extras.remove',{id:x.id}),'cb-models-act',{disabled:busy})),
+            h('button',{type:'button',role:'switch','aria-checked':x.on,'aria-labelledby':'cb-extra-'+x.id,className:'cb-extra-switch',disabled:busy,onClick:()=>press('extras.set',{id:x.id,on:!x.on})},h('i',{'aria-hidden':true})))
+        })))
+    }
+    STYLES.push(`
+@scope (.cb-page) to (.cb-chat > *){
+ .cb-extra{display:flex;align-items:flex-start;gap:16px;padding:14px 16px}
+ .cb-extra-words{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+ .cb-extra b{font-size:14px;line-height:20px;font-weight:600}
+ .cb-extra p{margin:0;color:var(--sub);font-size:14px;line-height:20px;user-select:text}
+ .cb-extra .cb-extra-line{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+ .cb-extra.ready .cb-extra-line{color:#45E08A}
+ .cb-extra.stopped .cb-extra-line{color:var(--pink)}
+ .cb-extra .cb-models-act{margin-top:8px}
+ .cb-extra-bar{display:block;width:100%;max-width:360px;height:4px;margin-top:8px;border-radius:2px;background:var(--raise-2);overflow:hidden}
+ .cb-extra-bar i{display:block;height:100%;border-radius:2px;background:var(--ink);transition:width .9s linear}
+ /* the switch: 44 high to press, the track inside it */
+ .cb-extra .cb-extra-switch{flex:none;display:grid;place-items:center;width:56px;min-width:56px;height:44px;margin:-12px -6px 0 0;padding:0;border:0;background:none}
+ .cb-extra .cb-extra-switch:hover{background:none}
+ .cb-extra-switch>i{position:relative;display:block;width:44px;height:26px;border-radius:13px;background:var(--raise-2);box-shadow:inset 0 0 0 1px var(--hair);transition:background .16s}
+ .cb-extra-switch>i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:transform .16s}
+ .cb-extra-switch[aria-checked=true]>i{background:#45E08A}
+ .cb-extra-switch[aria-checked=true]>i::after{transform:translateX(18px);background:#0B0B0D}
+ .cb-extra-switch:disabled{opacity:.6}
+ @media(prefers-reduced-motion:reduce){.cb-extra-bar i,.cb-extra-switch>i,.cb-extra-switch>i::after{transition:none}}
+}
+`)
     // ------------------------------------------------------------------ 模型: what the director can make with, and the keys
     // The director draws and films through other companies' models; on a new machine there is no key for any of them and
     // nothing on screen said so. GET models (CONTRACT §7) is read in one place here and shown in three: the dot on the
@@ -2403,10 +2484,13 @@ window.__ModuleLoader__.load({
         div('cb-first-body',div('cb-first-col',
           !list&&(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
             div('cb-models-none',h('i',{className:'cb-models-spin','aria-hidden':true}),span('',t('正在检查这台电脑')))),
+          // The switch asks nothing of the check above: a computer that cannot be checked can still turn it on.
+          !list&&h(Extras),
           list&&group(
             h(ModelsVerdict,{list,focus,fill:id=>seek({id})}),
             h('h3',{className:'cb-models-label'},t('模型服务')),
             div('cb-models-group',data.providers.map(p=>h(ModelsProvider,{key:p.id,p,focus:p.id===focus,sought:sought?.id===p.id?sought:null,denied:abilities.filter(r=>r.via===p.id&&r.state==='denied')}))),
+            h(Extras),
             div('cb-models-group'+(all?' open':''),
               btn(group(h('b',null,t('全部能力和工具')),span('cb-grow'),icon(all?'down':'next')),()=>more(!all),'cb-models-head',{'aria-expanded':all}),
               all&&div('cb-models-all',
@@ -2840,7 +2924,7 @@ window.__ModuleLoader__.load({
           h('ol',{className:'cb-guide-steps'},
             step(1,guideSay(),t('说一句想拍什么'),t('写在中间，按「发给导演」。也可以丢进图片、视频或链接。')),
             step(2,guideMake(),t('导演做出第一版'),t('要等一阵。做好了，片子出现在中间。')),
-            step(3,guideMark(),t('圈、挑、拖，再按发送'),t('这些只是先记下，按了发送导演才收到。'))),
+            step(3,guideMark(),t('圈、挑、拖，再按发送'),t('想挪人、转镜头，点「白模」直接拖。都是先记下，按了发送导演才收到。'))),
           !list?(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
               div('cb-models-none',h('i',{className:'cb-models-spin','aria-hidden':true}),span('',t('正在检查这台电脑')))):
             h('div',{className:'cb-guide-ready'+(list.unsupported?' ask':''),role:'status'},(!ask||list.unsupported)&&modelsMark(ask?'denied':modelsSure(list)),
@@ -2892,8 +2976,8 @@ window.__ModuleLoader__.load({
         firstRun.open=which=>{decided.current=true;which==='models'?setModels(true):which==='taste'?setTaste(true):setGuide(g=>g||'asked')}
         return ()=>{firstRun.open=()=>{}}
       },[])
-      // The first cut is there: say once what to do with it.
-      useEffect(()=>firstTime('first-cut',page=>[...page.querySelectorAll('.cb-view:not(.cb-void) .cb-tools .cb-pen')].find(b=>b.offsetWidth>0)||null,
+      // The first cut is there: say once what to do with it. Not while 白模 is open: he is already changing something, and it waits.
+      useEffect(()=>firstTime('first-cut',page=>page.querySelector('.cb-view [data-act="clay"][aria-pressed="true"]')?null:[...page.querySelectorAll('.cb-view:not(.cb-void) .cb-tools .cb-pen')].find(b=>b.offsetWidth>0)||null,
         t('片子好了。先看一遍；哪里想改，暂停后点「圈一下」。'),{pri:5,up:true}),[])
       function closeGuide(){
         try{localStorage.setItem(GUIDE_KEY,'1')}catch{}
@@ -3143,7 +3227,7 @@ window.__ModuleLoader__.load({
       if(p.kind==='checking')return {text:t('导演还在检查这一版'),acts:[]}
       if(p.kind==='older')return {text:put('你在看第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
       if(p.kind==='cast')return {text:put('导演出了样子给你挑 · {n} 项',{n:p.n}),acts:[{id:'cast',label:t('看看'),main:true}]}
-      if(p.kind==='waiting')return {text:put('导演有 {n} 件事等你回',{n:p.n}),acts:[{id:'lamp',label:t('看看')}]}
+      if(p.kind==='waiting')return {text:put('导演有 {n} 件事等你回',{n:p.n}),short:put('{n} 件等你回',{n:p.n}),acts:[{id:'lamp',label:t('看看')}]}
       if(p.kind==='start')return {text:t('说一句想拍什么，按发送'),acts:[]}
       return null
     }
@@ -3312,15 +3396,18 @@ window.__ModuleLoader__.load({
     // 工具行下面的那一行。位置一直留着（空着也占这一行的高），所以它出现、换话、走掉，画面和胶片都不动。
     // over：还没有片、板子上摆着故事的时候（30-chat.js Void），这一行在板头下面，故事让出这一行的高。那时不说「说一句
     // 想拍什么」（他已经说过了），别的照说：发没发出去、导演做到哪了、你有几条还没发。
-    // 放不下的时候换短句，不截断：先按长句量一次，装不下才换（.cb-turn-tight，样式在下面）；短句也装不下，「看看」先收起。
+    // 放不下的时候换短句，不截断：先按长句量一次，装不下才换（.cb-turn-tight，样式在下面）；短句也装不下，「看看」先收起；
+    // 收起了还装不下（刚换完角度，多出「撤销」），只留「去发送」：几条没发，输入口里看得见。
     function turnFit(pill){
       if(!pill)return
-      pill.classList.remove('cb-turn-tight','cb-turn-least')
+      pill.classList.remove('cb-turn-tight','cb-turn-least','cb-turn-bare')
       // 按小数量：scrollWidth 是取整的，差半个像素也会出省略号。
       const wide=s=>pill.querySelector(s)?.getBoundingClientRect().width||0
       const tight=wide('.cb-turn-long')>wide('.cb-turn-text')+.05
       pill.classList.toggle('cb-turn-tight',tight)
-      pill.classList.toggle('cb-turn-least',tight&&wide('.cb-turn-short')>wide('.cb-turn-say')+.05)
+      const over=()=>wide('.cb-turn-short')>wide('.cb-turn-say')+.05,least=tight&&over()
+      pill.classList.toggle('cb-turn-least',least)
+      pill.classList.toggle('cb-turn-bare',least&&over())
     }
     function TurnFit({long,short}){
       const at=useRef(),fit=()=>turnFit(at.current?.closest('.cb-turn-pill'))
@@ -3398,6 +3485,11 @@ window.__ModuleLoader__.load({
  .cb-turn-pill.cb-turn-tight .cb-turn-act{padding:0 8px}
  .cb-turn-pill.cb-turn-least[data-kind=unsent] .cb-turn-act[aria-expanded]{display:none}
  .cb-turn-pill.cb-turn-least[data-kind=unsent] .cb-turn-main{margin-left:8px}
+ .cb-turn-pill.cb-turn-bare[data-kind=unsent]{padding-left:0}
+ .cb-turn-pill.cb-turn-bare[data-kind=unsent] .cb-turn-say{display:none}
+ .cb-turn-pill.cb-turn-bare[data-kind=unsent] .cb-turn-main{margin-left:0}
+ /* Nothing but 看看 left of it: the lamp above carries the same number. */
+ .cb-turn-pill.cb-turn-least[data-kind=waiting]{display:none}
  .cb-turn-why{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub)}
  /* 有原因跟在后面时，让的是原因，前面那句不截 */
  .cb-turn-pill:has(.cb-turn-why) .cb-turn-text{flex:none}
@@ -3695,7 +3787,7 @@ window.__ModuleLoader__.load({
  .cb-view [data-tip][aria-expanded=true]:not(.cb-split-railbtn)::after{display:none}
  .cb-view .cb-version .cb-version-n{font-weight:600;white-space:nowrap}
  .cb-view .cb-version>.cut::before{content:'· ';color:var(--dim)}
- /* the cuts scroll; 下载 / 设为定稿 stay in sight under them however many cuts there are */
+ /* the cuts scroll; 设为定稿 stays in sight under them however many cuts there are */
  .cb-view .cb-stack.cb-versions{display:flex;flex-direction:column;overflow:hidden}
  .cb-versions>.cb-line,.cb-versions-acts{flex:none}
  .cb-versions-list{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-color:var(--raise-2) transparent}
@@ -4806,7 +4898,7 @@ SOFTWARE.
       return revealChat(sid)
     }
     // ---- Which chip stands for what: this one place. A chip a board puts in carries what it is about in its own ref, its
-    // key (story:<film>, cast:<film>:<card>, ask:<film>:<version>:<shot>:<look>, wall:<film>:<set>, recam:<film>:<version>:<shot>,
+    // key (story:<film>, cast:<film>:<card>, ask:<film>:<version>:<shot>:<look>, wall:<film>:<set>, recam:<film>:<version>:<shot>, clay:<film>:<version>:<shot>,
     // retext:<film>:<version>:<shot>:<line>), so a board that comes back after a remount or another film finds its chip in the
     // composer, never in its own memory. A chip's source (clapperboard-note:<id>) works as a key too. Putting a chip under a
     // key that is there replaces it; a chip that cannot come out stops the change before anything has moved.
@@ -5129,7 +5221,7 @@ SOFTWARE.
     // answer 灯里的回答 | final 定稿 | cut 我的拼法 | story 故事 | ask 要小样。纯函数。
     function thingOf(c){
       const m=/^clapperboard-(note|cut|ask|story|study):(.*)$/.exec(c.source)||[],r=c.r||{},key=String(r.key||''),type=m[1]||'note'
-      const kind=type!=='note'?type:r.final?'final':r.retext?'retext':key.startsWith('recam:')?'recam':key.startsWith('wall:')?'sample':
+      const kind=type!=='note'?type:r.final?'final':r.retext?'retext':key.startsWith('recam:')?'recam':key.startsWith('clay:')?'clay':key.startsWith('wall:')?'sample':
         key.startsWith('cast:')?'card':r.decisionAt||r.q?'answer':r.words==='看的时候在这里点了一下'?'mark':'note'
       return {source:c.source,type,id:m[2]||r.id,kind,film:r.film,chip:c}
     }
@@ -6869,6 +6961,9 @@ SOFTWARE.
       const round=(sfx='')=>[A,S,X].map(s=>s+sfx).join(',')
       STYLES.push(`
  .cb-composer-skin{display:contents}
+ /* the question card stands as wide as the box under it: at the host's own margins this column cuts off its button */
+ .cb-composer-skin [data-question-key]{padding-inline:11px}
+ .cb-composer-skin [data-question-key]>section{max-width:100%}
  ${ROOT}{padding:0 10px 12px 12px}
  .cb-composer-skin [data-content-phase="active"] ${ROOT.slice(18)}>[data-composer-dock]{order:-1;padding:32px 0 8px;flex-wrap:nowrap}
  ${C}{max-width:none;padding-top:10px;gap:2px;border-radius:16px;
@@ -7801,7 +7896,7 @@ SOFTWARE.
               style:{left:c.x+'px',width:c.w+'px',transform:dg.shift(i)}},
               c.s.id&&h('img',{loading:'lazy',alt:'',draggable:false,onDragStart:e=>e.preventDefault(),src:cutThumb(film,v.label,c.s)}),
               c.s.id&&stamp?.(c.s.id),c.s.id&&retextMark(film,v.label,c.s.id),
-              c.s.id&&h(RecamMark,{film,version:v.label,shot:c.s.id}),dg.cell(c,i),takeMark(c))),
+              c.s.id&&h(RecamMark,{film,version:v.label,shot:c.s.id}),c.s.id&&h(ClayMark,{film,version:v.label,shot:c.s.id}),dg.cell(c,i),takeMark(c))),
             cells.filter(c=>c.s.id&&ideaSet.has(c.s.id)).map(c=>h('i',{key:'idea'+c.s.id,className:'cb-idea',role:'img',title:t('导演对这个镜头有话，在右上角的灯里'),'aria-label':t('导演对这个镜头有话，在右上角的灯里'),style:{left:c.x+c.w/2+'px'}})),
             pins?.(xOf),
             skim!=null&&h('i',{className:'cb-skim',style:{left:xOf(skim)+'px'}}),
@@ -9517,7 +9612,7 @@ SOFTWARE.
       tail.then(()=>{if(recamBus.queue.get(key)===tail)recamBus.queue.delete(key)})
       return run
     }
-    function cbRecam(shot){if(shot)recamBus.open?.(shot)}
+    function cbRecam(shot){if(shot){clayBus.close?.();recamBus.open?.(shot)}}
     // Leaving from elsewhere on the board (43-drag.js: a cell lifted to move, a trim handle, the + on its seam): recamBus.leave
     // is the one leave() below, so the white model closes the same way as Esc and a turn not kept leaves nothing.
     function cbRecamLeave(){recamBus.leave?.()}
@@ -9588,13 +9683,14 @@ SOFTWARE.
         try{c.getContext('2d').drawImage(el,0,0,c.width,c.height)}catch{}
       })
       // The depth of this frame: Host answers 202 while it prepares (first: the model is still coming), polled; failed
-      // puts the button back as it was.
+      // puts the button back as it was, and one line says so: a view that only closes looks like a broken button.
       const key=on&&on.n
       useEffect(()=>{
         if(!on)return
         let alive=true,timer
         const params={film,version:label,frame:on.frame},fk=film+'|'+label+'|'+on.frame
-        let retry=recamBus.failed.has(fk)
+        let retry=recamBus.failed.has(fk),first=false
+        const gone=code=>{setOn(null);fail({code:code==='uv_missing'?'angle_tool':first?'angle_first':'angle'})}
         ;(async()=>{
           try{
             const meta=await request('depth.meta',params)
@@ -9615,13 +9711,14 @@ SOFTWARE.
               }
               const s=await r.json().catch(()=>({}))
               if(!alive)return
-              if(s.state!=='preparing'){if(s.state==='failed')recamBus.failed.add(fk);setOn(null);return}
+              if(s.state!=='preparing'){if(s.state==='failed')recamBus.failed.add(fk);gone(s.code);return}
               // The first time, Host is fetching the model (20–35 s): it says so in one sentence (say), shown on the picture.
+              first=!!s.first
               if(s.first)setOn(o=>o&&o.n===on.n&&(!o.first||o.say!==(s.say||''))?{...o,first:true,say:s.say||''}:o)
               await new Promise(go=>{timer=setTimeout(go,1500)})
               if(!alive)return
             }
-          }catch{if(alive)setOn(null)}
+          }catch{if(alive)gone()}
         })()
         return ()=>{alive=false;clearTimeout(timer)}
       },[key])
@@ -10334,6 +10431,1146 @@ SOFTWARE.
   corner-shape:round;background:#FF4F3A;color:var(--white);pointer-events:none;animation:cb-pop 200ms var(--curve)}
  .cb-retext-mark svg{width:14px;height:14px}
  .cb-cell:has(>.cb-retext-mark) .cb-pick-stamps{left:31px}
+`)
+    // skill/scripts/clay/core.mjs and look.mjs, put in by dev/build-client.mjs
+    const Clay={...(()=>{
+// 白模 (clay): one shot as a small stage that can be moved by hand. This file is the only definition of it: the page draws
+// and drags with it, Host checks with it, the director's scripts pose and render with it. No imports, no DOM, no fs.
+// World: metres; x to the right, y away from the opening camera, z up. Angles in degrees. f counts frames from 0 in the shot.
+// Person space for hands and feet: [forward, to her left, up] from the point on the floor under her hips. turn 0 faces -y
+// (toward a camera standing at -y); a growing turn goes counter-clockwise seen from above.
+
+const CLAY_V = 1
+const ID = /^[a-z][a-z0-9_-]{0,31}$/
+const num = (x) => typeof x === 'number' && Number.isFinite(x)
+const vec = (x, n) => Array.isArray(x) && x.length === n && x.every(num)
+const rad = (d) => d * Math.PI / 180
+const deg = (r) => r * 180 / Math.PI
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+const add = (a, b, k = 1) => a.map((x, i) => x + b[i] * k)
+const sub = (a, b) => a.map((x, i) => x - b[i])
+const mul = (a, k) => a.map((x) => x * k)
+const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0)
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const len = (a) => Math.hypot(...a)
+const unit = (a) => { const l = len(a) || 1; return mul(a, 1 / l) }
+const lerp = (a, b, t) => (Array.isArray(a) ? a.map((x, i) => x + (b[i] - x) * t) : a + (b - a) * t)
+const copy = (x) => JSON.parse(JSON.stringify(x))
+const Z = [0, 0, 1]
+
+// ---------------------------------------------------------------- tracks
+// A key names only what changes: a field left out keeps the value of the key before it.
+function filled(keys, first = {}) {
+  let was = { ...first }
+  return [...keys].sort((a, b) => a.f - b.f).map((k) => (was = { ...was, ...k }))
+}
+// Smooth through every key, at rest on the first and the last, never past a key's own value. ease 'line' is constant speed.
+function curve(xs, ys, x, line) {
+  const n = xs.length
+  if (n === 1 || x <= xs[0]) return ys[0]
+  if (x >= xs[n - 1]) return ys[n - 1]
+  let i = 0
+  while (x > xs[i + 1]) i++
+  const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, slope = (j) => (ys[j + 1] - ys[j]) / (xs[j + 1] - xs[j])
+  if (line) return ys[i] + (ys[i + 1] - ys[i]) * t
+  const at = (j) => {
+    if (j === 0 || j === n - 1) return 0
+    const a = slope(j - 1), b = slope(j)
+    return a * b <= 0 ? 0 : 2 * a * b / (a + b)
+  }
+  const m0 = at(i) * h, m1 = at(i + 1) * h, t2 = t * t, t3 = t2 * t
+  return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * ys[i + 1] + (t3 - t2) * m1
+}
+function sample(keys, f, ease) {
+  const xs = keys.map((k) => k.f), out = {}
+  for (const name of Object.keys(keys[0])) {
+    if (name === 'f') continue
+    const v = keys.map((k) => k[name])
+    if (num(v[0])) out[name] = curve(xs, v, f, ease === 'line')
+    else if (Array.isArray(v[0]) && v.every((x) => Array.isArray(x))) out[name] = v[0].map((_, i) => curve(xs, v.map((x) => x[i]), f, ease === 'line'))
+  }
+  return out
+}
+// The two keys around f and how far between them (eased the same way).
+function around(keys, f, ease) {
+  let i = 0
+  while (i < keys.length - 1 && f >= keys[i + 1].f) i++
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)]
+  return { a, b, t: a === b ? 0 : curve([a.f, b.f], [0, 1], f, ease === 'line') }
+}
+
+// ---------------------------------------------------------------- people
+const personFirst = (p) => {
+  const H = p.height || 1.68
+  return { at: [0, 0], turn: 0, lean: 0, side: 0, nod: 0, look: 0, hip: 0.53 * H,
+    lh: [0.03, 0.15 * H, 0.52 * H], rh: [0.03, -0.15 * H, 0.52 * H], lf: [0.02, 0.055 * H, 0.03], rf: [0.02, -0.055 * H, 0.03] }
+}
+const personKeys = (p) => filled(p.keys, personFirst(p))
+const facing = (turn) => { const t = rad(turn); return { fwd: [Math.sin(t), -Math.cos(t), 0], left: [Math.cos(t), Math.sin(t), 0] } }
+const toWorld = (p, l) => { const { fwd, left } = facing(p.turn); return add(add([p.at[0], p.at[1], l[2]], fwd, l[0]), left, l[1]) }
+const toLocal = (p, w) => { const { fwd, left } = facing(p.turn), d = [w[0] - p.at[0], w[1] - p.at[1], 0]; return [dot(d, fwd), dot(d, left), w[2]] }
+
+function personAt(p, f) {
+  const keys = personKeys(p), s = sample(keys, f, p.ease), H = p.height || 1.68
+  // Steps between two places are made here, from the distance covered: nobody has to pose a walk.
+  const { a, b } = around(keys, f, p.ease), way = sub(b.at, a.at), far = len(way)
+  if (p.walk !== false && far > 0.25) {
+    const gone = len(sub(s.at, a.at)), w = clamp(Math.min(gone, far - gone) / 0.22, 0, 1), dir = mul(way, 1 / far)
+    const { fwd, left } = facing(s.turn), d = [dot([...dir, 0], fwd), dot([...dir, 0], left)], ph = gone / (0.78 * H) * Math.PI * 2
+    const step = (k, sign) => { const q = Math.sin(ph) * sign * 0.15 * H * w; s[k] = [s[k][0] + d[0] * q, s[k][1] + d[1] * q, s[k][2] + Math.max(0, Math.cos(ph) * sign) * 0.05 * H * w] }
+    const swing = (k, sign) => { const q = Math.sin(ph) * sign * 0.07 * H * w; s[k] = [s[k][0] + d[0] * q, s[k][1], s[k][2]] }
+    step('lf', 1); step('rf', -1); swing('lh', -1); swing('rh', 1)
+  }
+  return s
+}
+// Two bones from a toward b; the joint bends to the pole side. The end stops where the limb stops.
+function bend(a, b, l1, l2, pole) {
+  let v = sub(b, a), d = len(v)
+  const n = d > 1e-6 ? mul(v, 1 / d) : [0, 0, -1]
+  d = clamp(d, Math.abs(l1 - l2) + 0.004, l1 + l2 - 0.004)
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x))
+  let s = sub(pole, mul(n, dot(pole, n)))
+  s = len(s) > 1e-6 ? unit(s) : unit(cross(n, [0.3, 1, 0.2]))
+  return { joint: add(add(a, n, x), s, h), end: add(a, n, d) }
+}
+function skeleton(p, s) {
+  const H = p.height || 1.68, { fwd, left } = facing(s.turn)
+  const spine = unit(add(add(mul(Z, Math.cos(rad(s.lean)) * Math.cos(rad(s.side))), fwd, Math.sin(rad(s.lean))), left, Math.sin(rad(s.side))))
+  const hip = [s.at[0], s.at[1], s.hip], neck = add(hip, spine, 0.295 * H), head = add(neck, unit(add(spine, Z, 0.6)), 0.105 * H)
+  const chest = add(hip, spine, 0.265 * H), sho = { l: add(chest, left, 0.108 * H), r: add(chest, left, -0.108 * H) }
+  const pit = rad(s.nod + s.lean * 0.6), yaw = rad(s.look), flat = add(mul(fwd, Math.cos(yaw)), left, Math.sin(yaw)), face = unit(add(mul(flat, Math.cos(pit)), Z, -Math.sin(pit)))
+  const arm = (k, sign) => bend(sho[k], toWorld(s, s[k + 'h']), 0.168 * H, 0.168 * H, add(add(mul(Z, -1), fwd, -0.55), left, sign * 0.55))
+  const leg = (k, sign) => { const from = add(hip, left, sign * 0.052 * H); return { from, ...bend(from, toWorld(s, s[k + 'f']), 0.255 * H, 0.25 * H, add(fwd, left, sign * 0.12)) } }
+  return { H, fwd, left, spine, hip, chest, neck, head, face, sho, arm: { l: arm('l', 1), r: arm('r', -1) }, leg: { l: leg('l', 1), r: leg('r', -1) } }
+}
+
+// ---------------------------------------------------------------- matrices (column-major)
+const frame = (x, y, z, o) => [...x, 0, ...y, 0, ...z, 0, ...o, 1]
+function times(a, b) {
+  const o = new Array(16)
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]
+  return o
+}
+const point = (m, p) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r])
+const turned = (o, turn) => { const c = Math.cos(rad(turn)), s = Math.sin(rad(turn)); return frame([c, s, 0], [-s, c, 0], [0, 0, 1], o) }
+const rolled = (rot) => {
+  const [a, b, c] = rot.map(rad), X = frame([1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)], [0, 0, 0])
+  const Y = frame([Math.cos(b), 0, -Math.sin(b)], [0, 1, 0], [Math.sin(b), 0, Math.cos(b)], [0, 0, 0])
+  return times(turned([0, 0, 0], deg(c)), times(Y, X))
+}
+const scaled = (m, s) => m.map((x, i) => (i < 12 ? x * s[i >> 2] : x))
+// A unit rod (radius 1, height 1, along z) laid from a to b.
+function rod(a, b, r) {
+  const d = sub(b, a), l = Math.max(len(d), 1e-4), z = mul(d, 1 / l), x = unit(cross(Math.abs(z[2]) > 0.9 ? [0, 1, 0] : Z, z)), y = cross(z, x)
+  return frame(mul(x, r), mul(y, r), mul(z, l), lerp(a, b, 0.5))
+}
+
+// ---------------------------------------------------------------- the stage at one frame, as solids
+// Solid: { of, part, mesh: 'box' | 'ball' | 'rod', taper, m, tone }. Unit box: side 1; ball: radius 1; rod: radius 1 below and
+// taper above, height 1. Everything that draws or picks starts from this list.
+function shapeOf(p, base) {
+  const own = p.rot ? rolled(p.rot) : turned([0, 0, 0], p.turn || 0), at = p.at || [0, 0, 0], m = times(base, frame(own.slice(0, 3), own.slice(4, 7), own.slice(8, 11), at))
+  if (p.shape === 'box') return { mesh: 'box', m: scaled(m, p.size) }
+  if (p.shape === 'ball') return { mesh: 'ball', m: scaled(m, p.size ? mul(p.size, 0.5) : [p.r, p.r, p.r]) }
+  return { mesh: 'rod', taper: (p.r2 ?? p.r) / (p.r || 1e-3), m: scaled(m, [p.r || 1e-3, p.r || 1e-3, p.h]) }
+}
+const SAME = turned([0, 0, 0], 0)
+function thingAt(scene, id, f, people = null) {
+  const t = scene.things[id], keys = filled(t.keys, { at: [0, 0, 0], turn: 0 })
+  // A key in a hand follows that hand exactly; between a hand and a place, or two hands, the thing travels.
+  const where = (k) => {
+    if (!k.in) return { at: k.at, turn: k.turn }
+    const [who, hand] = k.in.split('.'), p = scene.people[who], s = people?.[who]?.s || personAt(p, f), sk = people?.[who]?.k || skeleton(p, s), { fwd, left } = facing(s.turn), o = k.off || [0.05, 0, 0]
+    return { at: add(add(add(sk.arm[hand[0]].end, fwd, o[0]), left, o[1]), Z, o[2]), turn: k.turn + s.turn }
+  }
+  const raw = [...t.keys].sort((a, b) => a.f - b.f), named = keys.map((k, i) => ({ ...k, in: raw[i].in || (raw[i].at ? null : k.in) }))
+  if (named.every((k) => !k.in)) return sample(keys.map(({ f: g, at, turn }) => ({ f: g, at, turn })), f, t.ease)
+  const { a, b, t: u } = around(named, f, t.ease), p = where(a), q = where(b)
+  return { at: lerp(p.at, q.at, u), turn: p.turn + (q.turn - p.turn) * u, held: u < 0.5 ? a.in : b.in }
+}
+function solids(scene, f) {
+  const out = [], people = {}
+  for (const [i, p] of (scene.room || []).entries()) out.push({ of: null, part: i, tone: p.tone ?? 0.62, ...shapeOf(p, SAME) })
+  for (const [id, p] of Object.entries(scene.people || {})) {
+    const s = personAt(p, f), k = skeleton(p, s), H = k.H, tone = p.tone ?? 0.8, dark = tone * 0.62, put = (part, mesh, m, extra) => out.push({ of: id, part, mesh, m, tone, ...extra })
+    people[id] = { s, k }
+    const ball = (part, at, r, extra) => put(part, 'ball', frame([r, 0, 0], [0, r, 0], [0, 0, r], at), extra)
+    const bone = (part, a, b, r, r2 = r, extra) => put(part, 'rod', rod(a, b, r), { taper: r2 / r, ...extra })
+    // Wide across, thin front to back: from the side she must not look like a barrel.
+    const across = k.left, front = unit(cross(across, k.spine)), oval = (part, at, a, b, c, extra) => put(part, 'ball', frame(mul(across, a * H), mul(front, b * H), mul(k.spine, c * H), at), extra)
+    // Trunk and hips are each one piece, closed by a rounded end: from behind a pile of balls reads as a doll, not as clothes.
+    const slab = (part, a, b, w, d, taper, extra) => { const up = sub(b, a); put(part, 'rod', frame(mul(across, w * H), mul(front, d * H), up, lerp(a, b, 0.5)), { taper, ...extra }) }
+    const waist = add(k.hip, k.spine, 0.105 * H), yoke = add(k.hip, k.spine, 0.245 * H), seat = add(k.hip, k.spine, -0.015 * H)
+    slab('body', waist, yoke, 0.081, 0.056, 1.34); oval('body', yoke, 0.1085, 0.075, 0.037)
+    slab('body', seat, waist, 0.093, 0.064, 0.85); oval('body', seat, 0.093, 0.064, 0.05)
+    bone('neck', add(k.neck, k.spine, -0.03 * H), k.head, 0.031 * H, 0.027 * H)
+    // The head is longer than wide, a nose says where she looks, hair says which side is the back.
+    const x = k.face, y = unit(cross(Z, x)), z = cross(x, y), r = 0.066 * H
+    put('head', 'ball', frame(mul(x, r), mul(y, r * 0.88), mul(z, r * 1.12), k.head)); put('head', 'ball', frame(mul(x, r * 0.98), mul(y, r * 0.99), mul(z, r * 1.0), add(add(k.head, x, -0.012 * H), z, 0.016 * H)), { tone: dark })
+    ball('head', add(k.head, x, r), 0.0105 * H)
+    for (const c of ['l', 'r']) {
+      const a = k.arm[c], g = k.leg[c], toe = add(add(g.end, k.fwd, 0.095 * H), Z, -0.012 * H)
+      ball(c + 'h', k.sho[c], 0.034 * H); bone(c + 'h', k.sho[c], a.joint, 0.034 * H, 0.026 * H); ball(c + 'h', a.joint, 0.0265 * H); bone(c + 'h', a.joint, a.end, 0.026 * H, 0.017 * H)
+      const w = unit(sub(a.end, a.joint)), hx = unit(cross(Math.abs(w[2]) > 0.95 ? k.fwd : Z, w)), hy = cross(w, hx)
+      put(c + 'h', 'ball', frame(mul(hx, 0.022 * H), mul(hy, 0.017 * H), mul(w, 0.04 * H), add(a.end, w, 0.026 * H)))
+      ball(c + 'f', g.from, 0.05 * H, { tone: dark }); bone(c + 'f', g.from, g.joint, 0.05 * H, 0.036 * H, { tone: dark }); ball(c + 'f', g.joint, 0.037 * H, { tone: dark }); bone(c + 'f', g.joint, g.end, 0.035 * H, 0.025 * H, { tone: dark }); bone(c + 'f', g.end, toe, 0.027 * H, 0.022 * H, { tone: dark }); ball(c + 'f', toe, 0.023 * H, { tone: dark })
+    }
+    if (p.wear === 'skirt' || p.wear === 'coat') {
+      const low = [s.at[0], s.at[1], Math.max(0.12, s.hip - (p.wear === 'coat' ? 0.27 : 0.2) * H)]
+      if (s.hip > 0.45 * H) slab('body', low, add(k.hip, k.spine, 0.125 * H), 0.134, 0.096, 0.575)
+    }
+  }
+  for (const id of Object.keys(scene.things || {})) {
+    const t = scene.things[id], w = thingAt(scene, id, f, people), base = turned(w.at, w.turn)
+    for (const [i, p] of t.parts.entries()) out.push({ of: id, part: i, tone: p.tone ?? t.tone ?? 0.8, ...shapeOf(p, base) })
+  }
+  return out
+}
+
+// ---------------------------------------------------------------- camera
+const cameraKeys = (scene) => filled(scene.camera.keys, { at: [0, -4, 1.5], look: [0, 0, 1], lens: 35, roll: 0 })
+const cameraAt = (scene, f) => sample(cameraKeys(scene), f, scene.camera.ease)
+function eye(c) {
+  const w = unit(sub(c.look, c.at)), r0 = unit(Math.abs(w[2]) > 0.999 ? [1, 0, 0] : cross(w, Z)), u0 = cross(r0, w), a = rad(c.roll || 0)
+  return { o: c.at, w, r: add(mul(r0, Math.cos(a)), u0, Math.sin(a)), u: add(mul(r0, -Math.sin(a)), u0, Math.cos(a)), k: (c.lens || 35) / 18 }
+}
+// World -> picture: u, v in 0..1 from the top left corner, z metres in front of the camera.
+function project(c, aspect, p) {
+  const e = eye(c), d = sub(p, e.o), z = dot(d, e.w)
+  return { u: 0.5 + e.k * dot(d, e.r) / z / 2, v: 0.5 - e.k * aspect * dot(d, e.u) / z / 2, z }
+}
+function rayAt(c, aspect, u, v) {
+  const e = eye(c)
+  return { o: e.o, d: unit(add(add(e.w, e.r, (u * 2 - 1) / e.k), e.u, (1 - v * 2) / e.k / aspect)) }
+}
+function viewProj(c, aspect, near = 0.04, far = 120) {
+  const e = eye(c), V = [e.r[0], e.u[0], -e.w[0], 0, e.r[1], e.u[1], -e.w[1], 0, e.r[2], e.u[2], -e.w[2], 0, -dot(e.r, e.o), -dot(e.u, e.o), dot(e.w, e.o), 1]
+  return times([e.k, 0, 0, 0, 0, e.k * aspect, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], V)
+}
+
+// ---------------------------------------------------------------- picking
+function hit(s, ray) {
+  const m = s.m, col = [0, 4, 8].map((i) => m.slice(i, i + 3)), L = col.map((x) => dot(x, x) || 1e-12), rel = sub(ray.o, m.slice(12, 15))
+  const o = col.map((x, i) => dot(rel, x) / L[i]), d = col.map((x, i) => dot(ray.d, x) / L[i])
+  if (s.mesh === 'ball') {
+    const a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1, q = b * b - a * c
+    if (q < 0) return Infinity
+    const t = (-b - Math.sqrt(q)) / a
+    return t > 0 ? t : Infinity
+  }
+  const wide = s.mesh === 'box' ? [0.5, 0.5, 0.5] : [1, 1, 0.5].map((x, i) => (i < 2 ? Math.max(1, s.taper || 1) : x))
+  let a = 0, b = Infinity
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(d[i]) < 1e-9) { if (Math.abs(o[i]) > wide[i]) return Infinity; continue }
+    const p = (-wide[i] - o[i]) / d[i], q = (wide[i] - o[i]) / d[i]
+    a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q))
+  }
+  return a <= b && b > 0 ? a : Infinity
+}
+// What can be taken hold of, with its place in the world: hands, feet, head and the turning point in front of the feet.
+function handles(scene, f) {
+  const out = []
+  for (const [id, p] of Object.entries(scene.people || {})) {
+    const s = personAt(p, f), k = skeleton(p, s), H = k.H
+    out.push({ path: id + '.head', at: k.head }, { path: id + '.lh', at: k.arm.l.end }, { path: id + '.rh', at: k.arm.r.end }, { path: id + '.lf', at: k.leg.l.end }, { path: id + '.rf', at: k.leg.r.end },
+      { path: id + '.turn', at: add([s.at[0], s.at[1], 0.015], k.fwd, 0.34 * H) })
+  }
+  return out
+}
+// What the camera sees: a wall, ceiling or floor that stands between it and what it looks at is left out, so going round the
+// stage never ends behind a wall. Nine rays decide; anything smaller than a wall always stays.
+function seen(scene, f, aspect = 16 / 9, all = solids(scene, f)) {
+  const c = cameraAt(scene, f), far = len(sub(c.look, c.at)) * 0.8, rays = [0.2, 0.5, 0.8].flatMap((u) => [0.2, 0.5, 0.8].map((v) => rayAt(c, aspect, u, v)))
+  return all.filter((s) => {
+    if (s.of || s.mesh !== 'box') return true
+    const side = [0, 4, 8].map((i) => len(s.m.slice(i, i + 3))).sort((a, b) => b - a)
+    return side[1] < 1.2 || rays.filter((r) => hit(s, r) < far).length < 5
+  })
+}
+// The handles he can see: one behind a table or a lamp is not offered, or he would pull her foot by the table top.
+// `keep` is the one he moved last: the hand he has just put behind a bottle stays in reach, so he can correct it.
+function inSight(scene, f, aspect, keep = null) {
+  const o = cameraAt(scene, f).at, all = seen(scene, f, aspect)
+  return handles(scene, f).filter((h) => {
+    if (h.path === keep) return true
+    const d = sub(h.at, o), l = len(d), ray = { o, d: mul(d, 1 / l) }, who = h.path.split('.')[0]
+    return !all.some((s) => s.of !== who && hit(s, ray) < l - 0.03)
+  })
+}
+// The thing or person under a point of the picture; null is empty space (the camera).
+function pick(scene, f, aspect, u, v) {
+  const ray = rayAt(cameraAt(scene, f), aspect, u, v)
+  let best = null, t = Infinity
+  for (const s of seen(scene, f, aspect)) { const d = hit(s, ray); if (d < t) { t = d; best = s } }
+  return best && best.of ? { path: best.of, at: add(ray.o, ray.d, t) } : null
+}
+// Where the line between white model and film first stands: the middle, or the nearest place beside it where it stands on
+// nobody. To the right first, so that the people are on the side he can take hold of.
+function clearOf(scene, f, aspect) {
+  const on = (u) => { for (let v = 0.02; v < 1; v += 0.03) for (const d of [-0.022, 0, 0.022]) if (scene.people?.[pick(scene, f, aspect, u + d, v)?.path]) return true; return false }
+  return [0.5, 0.56, 0.62, 0.68, 0.74, 0.8, 0.44, 0.38, 0.32, 0.26, 0.86].find((u) => !on(u)) ?? 0.5
+}
+
+// ---------------------------------------------------------------- editing: where he stops is what he changes
+const track = (scene, name) => (name === 'camera' ? scene.camera : scene.people?.[name] || scene.things?.[name])
+const nearKey = (scene, f, keys) => { const span = Math.max(3, Math.round(scene.frames * 0.06)); return keys.reduce((b, k) => (Math.abs(k.f - f) <= span && (!b || Math.abs(k.f - f) < Math.abs(b.f - f)) ? k : b), null) }
+// Every moment of the shot that has a pose, as the dots under the picture: the first, the last, and those between.
+function moments(scene) {
+  const span = Math.max(3, Math.round(scene.frames * 0.06)), last = scene.frames - 1, all = new Set([0, last])
+  for (const t of [scene.camera, ...Object.values(scene.people || {}), ...Object.values(scene.things || {})]) for (const k of t.keys) if (k.f > span && k.f < last - span) all.add(k.f)
+  return [...all].sort((a, b) => a - b).reduce((o, f) => (o.length && f - o.at(-1) < span && f !== last ? o : [...o, f]), [])
+}
+// Change one track at f. Something posed once is changed for the whole shot; something that moves is changed at this moment:
+// the key near f, or a new one there, which starts from the pose it already had. What it was doing around then comes along:
+// where she stands is one place for as long as she stands there (moving only the last key would have her skid across the
+// floor in its last frames), and a hand or a head gets the time a hand needs. What he set himself at another moment holds.
+const REST = { at: 0.35, turn: 25 }, REACH = 0.7
+function carry(scene, name, t, k, full, patch) {
+  const i = t.keys.indexOf(k), span = Math.max(3, Math.round(scene.frames * 0.06)), person = !!scene.people?.[name]
+  for (const n of Object.keys(patch)) {
+    const from = full[i][n], to = patch[n], vec = Array.isArray(to)
+    if (from === undefined || from === null || vec !== Array.isArray(from)) continue
+    const path = name + (n === 'at' ? '' : n === 'look' || n === 'lean' ? '.head' : '.' + n), his = (scene.his || []).filter((x) => x.path === path).map((x) => x.f)
+    const kept = (j) => his.some((f) => Math.abs(f - t.keys[j].f) <= span && Math.abs(f - k.f) > span), gap = (a, b) => (vec ? len(sub(a, b)) : Math.abs(a - b))
+    for (const step of [-1, 1]) {
+      const run = []
+      let stop = null
+      for (let j = i + step; j >= 0 && j < t.keys.length; j += step) {
+        const near = full[j - step], secs = Math.abs(t.keys[j].f - t.keys[j - step].f) / scene.fps
+        if (full[j][n] === undefined || t.keys[j].in) break
+        if (kept(j)) { stop = t.keys[j].f; break }
+        if (REST[n] ? gap(full[j][n], near[n]) / Math.max(secs, 1e-3) > REST[n] : !person || Math.abs(t.keys[j].f - k.f) >= REACH * scene.fps) break
+        run.push(j)
+      }
+      for (const j of run) {
+        const d = Math.abs(t.keys[j].f - k.f), w = stop !== null ? 1 - d / Math.abs(stop - k.f) : REST[n] ? 1 : 1 - d / (REACH * scene.fps)
+        t.keys[j][n] = vec ? full[j][n].map((x, q) => x + (to[q] - from[q]) * w) : full[j][n] + (to - from) * w
+      }
+      // The first one past the run that leaned on a value keeps the value it had.
+      const past = step > 0 && t.keys[i + run.length + 1]
+      if (past && past[n] === undefined && full[i + run.length + 1][n] !== undefined && !(n === 'at' && past.in)) past[n] = full[i + run.length + 1][n]
+    }
+  }
+}
+function change(scene, name, f, patch) {
+  const next = copy(scene), t = track(next, name)
+  t.keys.sort((a, b) => a.f - b.f)
+  let k = t.keys.length === 1 ? t.keys[0] : nearKey(scene, f, t.keys)
+  const edge = scene.frames - 1
+  if (!k) {
+    const now = name === 'camera' ? cameraAt(scene, f) : scene.people?.[name] ? sample(personKeys(t), f, t.ease) : (({ at, turn }) => ({ at, turn }))(thingAt(scene, name, f))
+    k = { f: clamp(Math.round(f), 0, edge), ...now }
+    t.keys.push(k); t.keys.sort((a, b) => a.f - b.f)
+  }
+  const full = filled(t.keys, name === 'camera' ? { at: [0, -4, 1.5], look: [0, 0, 1], lens: 35, roll: 0 } : scene.people?.[name] ? personFirst(t) : { at: [0, 0, 0], turn: 0 })
+  // The camera is meant to travel: only the keys after this one that leaned on its values keep them.
+  if (name === 'camera') { const i = t.keys.indexOf(k), after = t.keys[i + 1]; if (after) for (const n of Object.keys(patch)) if (after[n] === undefined && full[i + 1][n] !== undefined) after[n] = full[i + 1][n] }
+  else if (!k.in) carry(scene, name, t, k, full, patch)
+  if (patch.at && k.in) { delete k.in; delete k.off }
+  Object.assign(k, patch)
+  return { scene: next, f: k.f }
+}
+// A track posed once gets a second pose, so that it can move: the end stays as it is, the beginning is his to change.
+function split(scene, name, f) {
+  const t = track(scene, name)
+  if (t.keys.length > 1) return scene
+  const next = copy(scene), n = track(next, name), other = f < scene.frames / 2 ? scene.frames - 1 : 0
+  n.keys = [{ ...n.keys[0], f: 0 }, { ...n.keys[0], f: other || scene.frames - 1 }]
+  return next
+}
+const plane = (ray, n, p) => { const k = dot(ray.d, n), t = Math.abs(k) < 1e-6 ? -1 : dot(sub(p, ray.o), n) / k; return t > 0 && t < 60 ? add(ray.o, ray.d, t) : null }
+// The top of whatever stands under a point: a thing dragged off the table goes to the floor, onto a shelf it stays on it.
+function ground(scene, f, id, x, y, from, all = solids(scene, f)) {
+  const ray = { o: [x, y, from], d: [0, 0, -1] }
+  let z = 0
+  for (const s of all) if (s.of !== id && !(s.of && scene.people?.[s.of])) { const t = hit(s, ray); if (t < Infinity) z = Math.max(z, from - t) }
+  return z
+}
+// Where the foot of what he holds comes to stand. It is the foot that moves with his hand, over the floor or table it stands
+// on: a point high up is level with the camera, where a hair's breadth on the screen would be metres into the distance.
+function footing(h, u, v) {
+  const { cam: c, aspect, base } = h, b = project(c, aspect, base), du = u - h.u, dv = v - h.v, far = len(sub(base, c.at))
+  if (b.z < 0.1) { const g = plane(rayAt(c, aspect, u, v), Z, h.point); return g && add(g, h.off) }
+  const to = { u: b.u + du, v: b.v + dv }, g = plane(rayAt(c, aspect, to.u, to.v), Z, base), d = g ? len(sub(g, c.at)) : Infinity
+  // Towards the horizon it only goes sideways.
+  return g && d < far * 2.5 && d > far * 0.3 ? g : add(base, unit([eye(c).r[0], eye(c).r[1], 0]), du * 2 * b.z / eye(c).k)
+}
+// The place nearest to `to` that is still all right, starting from one that is: along an edge it slides instead of sticking.
+function nearest(from, to, ok) {
+  let at = [from[0], from[1]], lo = 0, hi = 1
+  const off = (p) => Math.hypot(p[0] - to[0], p[1] - to[1]), go = (m) => [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m]
+  for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ok(go(m))) lo = m; else hi = m }
+  at = go(lo)
+  for (let step = 0.32, n = 0; step > 0.004 && n < 60; n++) {
+    let best = null
+    for (let a = 0; a < 16; a++) { const p = [at[0] + step * Math.cos(a * Math.PI / 8), at[1] + step * Math.sin(a * Math.PI / 8)]; if (off(p) < off(best || at) - 1e-4 && ok(p)) best = p }
+    if (best) at = best; else step /= 2
+  }
+  return at
+}
+const around5 = (r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]
+// Something as big as a table, a wall or a tree where a person would stand.
+const bulky = (scene, f) => solids(scene, f).filter((s) => !(s.of && scene.people?.[s.of]) && Math.max(len(s.m.slice(0, 3)), len(s.m.slice(4, 7))) * (s.mesh === 'box' ? 1 : 2) >= 0.35)
+const inWay = (all, x, y) => all.some((s) => hit(s, { o: [x, y, 1.2], d: [0, 0, -1] }) <= 0.6)
+// Nothing of it can be seen any more: behind something, or out of the picture.
+function unseen(scene, f, aspect, id) {
+  const c = cameraAt(scene, f), all = seen(scene, f, aspect), points = scene.people?.[id] ? handles(scene, f).filter((x) => x.path.startsWith(id + '.') && !x.path.endsWith('.turn')).map((x) => x.at) : all.filter((s) => s.of === id).map((s) => s.m.slice(12, 15))
+  return points.length > 0 && points.every((p) => {
+    const q = project(c, aspect, p), d = sub(p, c.at), l = len(d), ray = { o: c.at, d: mul(d, 1 / l) }
+    return q.z < 0.05 || q.u < 0 || q.u > 1 || q.v < 0 || q.v > 1 || all.some((s) => s.of !== id && hit(s, ray) < l - 0.03)
+  })
+}
+// He never loses what he holds: where it would vanish it stays at the last place he could see it.
+const keep = (h, id, next) => { if (unseen(next.scene, h.f, h.aspect, id)) return h.last || null; h.last = next; return next }
+function grab(scene, f, aspect, path, u, v, at = null) {
+  const c = cameraAt(scene, f), ray = rayAt(c, aspect, u, v), [who, part] = path.split('.'), h = { path, f, aspect, u, v, scene, cam: c }
+  if (part && part !== 'turn') { const p = handles(scene, f).find((x) => x.path === path).at; h.point = p; h.normal = eye(c).w; h.off = sub(p, plane(ray, h.normal, p) || p) }
+  else if (path !== 'camera') { const t = scene.people?.[who] ? [...personAt(scene.people[who], f).at, 0] : thingAt(scene, who, f).at, z = at ? at[2] : t[2], g = plane(ray, Z, [0, 0, z]); h.point = [0, 0, z]; h.base = t; h.off = g ? sub(t, g) : [0, 0, 0] }
+  return h
+}
+// Moves what is held to where the hand is now. Always from the scene at the moment of taking hold, so nothing adds up.
+function pull(h, u, v) {
+  const { scene, f, aspect, cam: c } = h, ray = rayAt(c, aspect, u, v), [who, part] = h.path.split('.'), dx = u - h.u, dy = v - h.v
+  if (h.path === 'camera') return change(scene, 'camera', f, { at: orbit(c, -dx * 200, dy * 110) })
+  const p = scene.people?.[who]
+  if (p && !part) {
+    let q = footing(h, u, v)
+    if (!q) return null
+    // She does not stand inside the table: she stops at its edge, and comes out on the other side when his hand does.
+    // (With as much room as she had before he took her: she may be leaning on it already.)
+    const big = bulky(scene, f), free = (r) => (x) => !around5(r).some(([a, b]) => inWay(big, x[0] + a, x[1] + b)), room = [0.16, 0.08, 0.01].find((r) => free(r)(h.base))
+    if (room && !free(room)(q)) q = nearest(h.base, q, free(room))
+    return keep(h, who, change(scene, who, f, { at: [q[0], q[1]] }))
+  }
+  if (part === 'turn') { const g = plane(ray, Z, [0, 0, 0]), s = personAt(p, f); if (!g) return null; let a = deg(Math.atan2(g[0] - s.at[0], -(g[1] - s.at[1]))); a += Math.round((s.turn - a) / 360) * 360; return change(scene, who, f, { turn: a }) }
+  if (part === 'head') { const s = sample(personKeys(p), f, p.ease), side = Math.sign(dot(eye(c).r, facing(s.turn).left)) || 1; return change(scene, who, f, { look: clamp(s.look + dx * 260 * side, -85, 85), lean: clamp(s.lean + dy * 150, -20, 75) }) }
+  if (part) {
+    const g = plane(ray, h.normal, h.point)
+    if (!g) return null
+    const q = add(g, h.off), s = sample(personKeys(p), f, p.ease), patch = {}
+    q[2] = Math.max(q[2], 0.03)
+    // Out of reach: she leans in for it before the arm gives up.
+    if (part[1] === 'h') { const reach = 0.33 * (p.height || 1.68), far = (lean) => len(sub(q, skeleton(p, { ...s, lean }).sho[part[0]])); let best = s.lean; if (far(best) > reach) for (let l = s.lean; l <= 60; l += 2) { if (far(l) < far(best) - 1e-3) best = l; if (far(best) <= reach) break } if (best !== s.lean) patch.lean = best }
+    return change(scene, who, f, { ...patch, [part]: toLocal(s, q) })
+  }
+  let q = footing(h, u, v)
+  if (!q) return null
+  const all = solids(scene, f), top = (x) => ground(scene, f, who, x[0], x[1], h.base[2] + 0.45, all), put = (x, z) => keep(h, who, change(scene, who, f, { at: [x[0], x[1], z] }))
+  if (scene.things[who].hang) return put(q, h.base[2])
+  // On a table it slides as far as the edge and waits there. Pulled well past the edge it goes down to the floor he points at.
+  const on = (x) => top(x) > h.base[2] - 0.02
+  if (!on(q) && on(h.base)) {
+    const edge = nearest(h.base, q, (x) => around5(0.07).every(([a, b]) => on([x[0] + a, x[1] + b])) || Math.hypot(x[0] - h.base[0], x[1] - h.base[1]) < 0.02)
+    const b = project(c, aspect, h.base), e1 = project(c, aspect, [...edge, h.base[2]]), to = { u: b.u + dx, v: b.v + dy }
+    if (Math.hypot(to.u - e1.u, (to.v - e1.v) / aspect) < 0.12) return put(edge, h.base[2])
+    const down = rayAt(c, aspect, to.u, to.v), t = Math.min(...seen(scene, f, aspect).filter((s) => s.of !== who && !(s.of && scene.people?.[s.of])).map((s) => hit(s, down))), p1 = t < 60 ? add(down.o, down.d, t) : null
+    if (!p1 || Math.abs(ground(scene, f, who, p1[0], p1[1], p1[2] + 0.05, all) - p1[2]) > 0.03) return put(edge, h.base[2])
+    return put(p1, p1[2])
+  }
+  return put(q, top(q))
+}
+function orbit(c, right, up) {
+  const d = sub(c.at, c.look), r = len(d), th = Math.atan2(d[1], d[0]) + rad(right), ph = clamp(Math.asin(clamp(d[2] / r, -1, 1)) + rad(up), rad(-12), rad(86))
+  return [c.look[0] + r * Math.cos(ph) * Math.cos(th), c.look[1] + r * Math.cos(ph) * Math.sin(th), Math.max(0.08, c.look[2] + r * Math.sin(ph))]
+}
+const nearer = (scene, f, k) => { const c = cameraAt(scene, f), d = sub(c.at, c.look); return change(scene, 'camera', f, { at: add(c.look, unit(d), clamp(len(d) * k, 0.25, 40)) }) }
+function slide(scene, f, aspect, dx, dy) {
+  const c = cameraAt(scene, f), e = eye(c), z = len(sub(c.at, c.look)), m = add(mul(e.r, -dx * 2 * z / e.k), e.u, dy * 2 * z / e.k / aspect)
+  return change(scene, 'camera', f, { at: add(c.at, m), look: add(c.look, m) })
+}
+
+// ---------------------------------------------------------------- what he changed by hand
+const FIELDS = { '': ['at'], turn: ['turn'], head: ['look', 'lean'], lh: ['lh'], rh: ['rh'], lf: ['lf'], rf: ['rf'], camera: ['at', 'look', 'lens'] }
+const valueOf = (scene, path, f) => {
+  const [who, part = ''] = path.split('.')
+  if (who === 'camera') { const c = cameraAt(scene, f); return { at: c.at, look: c.look, lens: c.lens } }
+  if (scene.people?.[who]) { const s = sample(personKeys(scene.people[who]), f, scene.people[who].ease); return Object.fromEntries(FIELDS[part].map((k) => [k, s[k]])) }
+  if (scene.things?.[who]) return part === 'turn' ? { turn: thingAt(scene, who, f).turn } : { at: thingAt(scene, who, f).at }
+  return null
+}
+// (+ 0: a hair under the floor rounds to minus zero, which is not the 0 that comes back from a file.)
+const round = (x) => (Array.isArray(x) ? x.map(round) : +x.toFixed(4) + 0)
+// Remember a finished drag in the scene itself: his. A later drag of the same thing at the same moment takes its place.
+function remember(scene, path, f) {
+  const next = copy(scene), v = valueOf(next, path, f), span = Math.max(3, Math.round(scene.frames * 0.06)), once = track(scene, path.split('.')[0]).keys.length === 1
+  next.his = [...(next.his || []).filter((x) => x.path !== path || !(once || Math.abs(x.f - f) <= span)), { path, f, v }]
+  // An earlier one can be moved along by this drag (she leaned for her cup): what counts is how it stands now.
+  next.his = next.his.map((x) => ({ ...x, v: Object.fromEntries(Object.entries(valueOf(next, x.path, x.f) || x.v).map(([k, y]) => [k, round(y)])) }))
+  return next
+}
+// How wide the picture is, in metres, at a thing's distance: near a perfume bottle three centimetres is a long way.
+const across = (scene, f, p) => { const e = eye(cameraAt(scene, f)); return 2 * Math.max(0.05, Math.abs(dot(sub(p, e.o), e.w))) / e.k }
+// Everything he set by hand that a new version of the scene no longer has. Empty means all of it is still there.
+function lost(his, scene) {
+  const near = (k, a, b, slack) => (k === 'turn' || k === 'look' && num(a) || k === 'lean' ? Math.abs(((a - b) % 360 + 540) % 360 - 180) <= 5 : k === 'lens' ? Math.abs(a - b) <= 2 : len(sub(a, b)) <= slack)
+  return (his || []).filter((x) => {
+    const f = Math.min(x.f, scene.frames - 1), v = valueOf(scene, x.path, f), who = x.path.split('.')[0]
+    if (!v) return true
+    const at = who === 'camera' ? v.look : scene.people?.[who] ? [...personAt(scene.people[who], f).at, 1] : thingAt(scene, who, f).at, slack = Math.min(0.06, 0.02 * across(scene, f, at))
+    return Object.entries(x.v).some(([k, a]) => v[k] === undefined || !near(k, a, v[k], slack))
+  })
+}
+const PART = { head: '头', turn: '身子', lh: '左手', rh: '右手', lf: '左脚', rf: '右脚' }
+// What is under his hand, in his words: 她, 她的左手.
+const called = (scene, path) => { const [who, part] = path.split('.'); return nameOf(scene, who) + (part ? '的' + PART[part] : '') }
+const nameOf = (scene, who) => (who === 'camera' ? '镜头' : track(scene, who)?.name || who)
+// Does a change made at f hold from the first frame to the last? Someone who stands still is moved for the whole shot, wherever
+// the film stood when he dragged her, and the words have to say so.
+const throughout = (was, now, path, f) => {
+  const by = (g) => { const a = valueOf(was, path, g), b = valueOf(now, path, g); return Object.keys(b).flatMap((k) => sub([b[k]].flat(), [a[k]].flat())) }
+  const d = by(f), size = dot(d, d)
+  return size > 0 && [0, now.frames - 1].every((g) => dot(by(g), d) >= 0.6 * size)
+}
+// His changes in plain words, as seen in the picture: 「她」往左挪了一些；镜头往右绕、近了一点。
+function say(was, now) {
+  const seen = new Map(), out = new Map()
+  for (const x of now.his || []) if (!(was.his || []).some((y) => JSON.stringify(y) === JSON.stringify(x))) seen.set(x.path + '@' + x.f, x)
+  for (const { path, f } of seen.values()) {
+    const [who, part] = path.split('.'), a = valueOf(was, path, f), b = valueOf(now, path, f), name = nameOf(now, who), end = f === 0 ? '开头' : f >= now.frames - 1 ? '结尾' : '', only = [...seen.values()].filter((x) => x.path === path).length === 1, when = track(now, who).keys.length > 1 ? (only && a && b && throughout(was, now, path, f) ? '从头到尾' : end) || `第 ${(f / now.fps).toFixed(1)} 秒` : ''
+    if (!a || !b) continue
+    const c = cameraAt(was, f), e = eye(c), how = []
+    const much = (x, small, big) => (x > big ? '很多' : x > small ? '一些' : '一点')
+    if (who === 'camera') {
+      const p = sub(a.at, a.look), q = sub(b.at, b.look), turn = ((deg(Math.atan2(q[1], q[0]) - Math.atan2(p[1], p[0])) % 360) + 540) % 360 - 180, rise = deg(Math.asin(q[2] / len(q)) - Math.asin(p[2] / len(p))), near = len(q) / len(p)
+      if (Math.abs(turn) > 2) how.push((turn > 0 ? '往右绕' : '往左绕') + much(Math.abs(turn), 12, 45))
+      if (Math.abs(rise) > 2) how.push((rise > 0 ? '抬高' : '放低') + much(Math.abs(rise), 8, 25))
+      if (near < 0.97 || near > 1.03) how.push((near < 1 ? '推近' : '拉远') + much(Math.abs(near - 1), 0.12, 0.4))
+      const s = len(sub(a.look, b.look)) / across(was, f, a.look)
+      if (s > 0.02) how.push('平移了' + much(s, 0.08, 0.3))
+    } else if (part === 'turn') { const t = ((b.turn - a.turn) % 360 + 540) % 360 - 180; if (Math.abs(t) > 2) how.push('转了' + much(Math.abs(t), 15, 60)) }
+    else if (part === 'head') { if (Math.abs(b.look - a.look) > 2) how.push('转了' + much(Math.abs(b.look - a.look), 12, 40)); if (Math.abs(b.lean - a.lean) > 2) how.push(b.lean > a.lean ? '弯下去' + much(b.lean - a.lean, 10, 30) : '直起来' + much(a.lean - b.lean, 10, 30)) }
+    else {
+      const k = part || 'at', full = (v) => (v.length === 2 ? [...v, 0] : v), P = now.people?.[who], w = (scene, v) => (part ? toWorld(sample(personKeys(scene.people[who]), f, P.ease), v[k]) : full(v.at)), d = sub(w(was, a), w(now, b)).map((x) => -x), x = dot(d, e.r), depth = unit([e.w[0], e.w[1], 1e-6]), y = dot(d, depth), W = across(was, f, part ? toWorld(sample(personKeys(was.people[who]), f, P.ease), a[k]) : full(a.at)), least = Math.min(0.03, 0.012 * W)
+      if (Math.abs(x) > least) how.push((x > 0 ? '往右' : '往左') + '挪了' + much(Math.abs(x) / W, 0.05, 0.2))
+      if (Math.abs(y) > least * 1.6 && Math.abs(y) > Math.abs(x) * 0.4) how.push((y > 0 ? '往里' : '往外') + '挪了' + much(Math.abs(y) / W, 0.08, 0.3))
+      if (Math.abs(d[2]) > least) how.push((d[2] > 0 ? '抬高' : '放低') + much(Math.abs(d[2]) / W, 0.05, 0.2))
+    }
+    // One sentence a moment: 结尾，她往左挪了一些，镜头往右绕一些.
+    if (how.length) out.set(when, [...(out.get(when) || []), name + (part ? '的' + PART[part] : '') + how.join('、')])
+  }
+  return [...out].map(([when, all]) => (when ? when + '，' : '') + all.join('，'))
+}
+
+// How a hand, a foot or a head he set by hand stands, in words for a video model: it reads 「抬到脸那么高」 better than it reads a
+// grey figure. Told as it stands, not as it was changed: the model never saw how it was. Empty when there is nothing worth a word.
+function stands(scene, path, f) {
+  const [who, part] = path.split('.'), p = scene.people?.[who]
+  if (!p || !part || part === 'turn') return ''
+  const s = personAt(p, f), k = skeleton(p, s), H = k.H, name = nameOf(scene, who) + '的'
+  if (part === 'head') {
+    const how = [s.lean > 45 ? '上身深深弯下去' : s.lean > 18 ? '上身往前弯' : '', s.nod > 15 ? '低着头' : s.nod < -15 ? '仰着头' : '', Math.abs(s.look) > 15 ? `脸转向自己的${s.look > 0 ? '左' : '右'}边` : ''].filter(Boolean)
+    return how.length ? nameOf(scene, who) + how.join('，') : ''
+  }
+  const limb = (part[1] === 'h' ? k.arm : k.leg)[part[0]].end, z = limb[2]
+  if (part[1] === 'f') return z > 0.12 * H ? name + PART[part] + (z > 0.3 * H ? '高高抬起' : '抬离地面') : ''
+  const l = toLocal(s, limb), side = part === 'lh' ? l[1] : -l[1], face = len(sub(limb, k.head)), chest = (k.chest[2] + k.hip[2]) / 2
+  const high = z > k.head[2] + 0.1 * H ? '举过头顶' : z > k.head[2] - 0.07 * H ? '抬到脸那么高' : z > k.chest[2] - 0.05 * H ? '抬到肩膀那么高' : z > chest ? '在胸口那么高' : z > k.hip[2] - 0.05 * H ? '在腰那么高' : '垂在腰下面'
+  const way = face < 0.17 * H ? '贴近脸' : l[0] < -0.08 * H ? '放在身后' : l[0] > 0.24 * H ? '往身前伸出去' : side > 0.26 * H ? `往自己的${part === 'lh' ? '左' : '右'}边伸开` : side < -0.04 * H ? '横过身前' : ''
+  return name + PART[part] + high + (way && '，' + way)
+}
+
+// ---------------------------------------------------------------- checking a scene someone wrote
+function problems(scene) {
+  const bad = [], say1 = (x) => { if (bad.length < 12) bad.push(x) }
+  if (!scene || typeof scene !== 'object' || Array.isArray(scene)) return ['白模要是一个 JSON 对象']
+  if (scene.v !== CLAY_V) say1(`v 要写 ${CLAY_V}`)
+  if (!Number.isInteger(scene.frames) || scene.frames < 1 || scene.frames > 1440) say1('frames 要是 1 到 1440 的整数')
+  if (!num(scene.fps) || scene.fps < 1 || scene.fps > 120) say1('fps 要是 1 到 120 的数')
+  if (scene.size !== undefined && !(vec(scene.size, 2) && scene.size.every((x) => x >= 16 && x <= 8192))) say1('size 要是 [宽, 高]')
+  const keys = (at, t, fields, allow = () => false) => {
+    if (!t || !Array.isArray(t.keys) || !t.keys.length || t.keys.length > 400) return say1(`${at} 要有 keys，1 到 400 个`)
+    if (t.ease !== undefined && t.ease !== 'line' && t.ease !== 'smooth') say1(`${at} 的 ease 只认 smooth、line`)
+    const used = new Set()
+    for (const [i, k] of t.keys.entries()) {
+      if (!k || !Number.isInteger(k.f) || k.f < 0 || k.f >= scene.frames) { say1(`${at} 第 ${i + 1} 个 key 的 f 要是 0 到 ${scene.frames - 1} 的整数`); continue }
+      if (used.has(k.f)) say1(`${at} 在第 ${k.f} 帧有两个 key`)
+      used.add(k.f)
+      for (const [n, v] of Object.entries(k)) {
+        if (n === 'f' || allow(n, v)) continue
+        const want = fields[n]
+        if (want === undefined) say1(`${at} 不认识 ${n}，只认 ${Object.keys(fields).join('、')}`)
+        else if (want === 1 ? !num(v) : !vec(v, want)) say1(`${at} 第 ${k.f} 帧的 ${n} 要是${want === 1 ? '一个数' : ` ${want} 个数`}`)
+        else if ((want === 1 ? [v] : v).some((x) => Math.abs(x) > 1000)) say1(`${at} 第 ${k.f} 帧的 ${n} 太大，单位是米和度`)
+      }
+    }
+  }
+  const parts = (at, list) => {
+    if (!Array.isArray(list) || list.length > 600) return say1(`${at} 要是 600 个以内的列表`)
+    for (const [i, p] of list.entries()) {
+      const n = `${at} 第 ${i + 1} 件`
+      if (!p || !['box', 'cyl', 'ball'].includes(p.shape)) { say1(`${n} 的 shape 只认 box、cyl、ball`); continue }
+      if (p.at !== undefined && !vec(p.at, 3)) say1(`${n} 的 at 要是 3 个数`)
+      if (p.rot !== undefined && !vec(p.rot, 3)) say1(`${n} 的 rot 要是 3 个数`)
+      if (p.shape === 'box' && !(vec(p.size, 3) && p.size.every((x) => x > 0))) say1(`${n} 的 size 要是 3 个大于 0 的数`)
+      if (p.shape === 'cyl' && !(num(p.r) && p.r >= 0 && num(p.h) && p.h > 0 && (p.r2 === undefined || num(p.r2) && p.r2 >= 0))) say1(`${n} 要有 r 和 h`)
+      if (p.shape === 'ball' && !(num(p.r) && p.r > 0 || vec(p.size, 3))) say1(`${n} 要有 r`)
+      if (p.tone !== undefined && !(num(p.tone) && p.tone >= 0 && p.tone <= 1)) say1(`${n} 的 tone 要在 0 到 1 之间`)
+    }
+  }
+  keys('camera', scene.camera, { at: 3, look: 3, lens: 1, roll: 1 })
+  for (const k of Array.isArray(scene.camera?.keys) ? scene.camera.keys : []) if (k?.lens !== undefined && !(k.lens >= 8 && k.lens <= 400)) say1('camera 的 lens 要在 8 到 400 之间')
+  parts('room', scene.room || [])
+  const names = new Set(['camera'])
+  for (const kind of ['people', 'things']) {
+    const all = scene[kind] || {}
+    if (typeof all !== 'object' || Array.isArray(all) || Object.keys(all).length > (kind === 'people' ? 12 : 60)) { say1(`${kind} 要是一个对象，别太多`); continue }
+    for (const [id, x] of Object.entries(all)) {
+      if (!ID.test(id)) say1(`${id} 要用小写字母开头，只用字母、数字、-、_`)
+      if (names.has(id)) say1(`${id} 重名了`)
+      names.add(id)
+      if (typeof x?.name !== 'string' || !x.name.trim() || x.name.length > 12) say1(`${id} 要有 name，12 个字以内，用他会说的叫法`)
+      if (kind === 'people') { if (x?.height !== undefined && !(x.height >= 0.4 && x.height <= 3)) say1(`${id} 的 height 要在 0.4 到 3 米之间`); keys(id, x, { at: 2, turn: 1, lean: 1, side: 1, nod: 1, look: 1, hip: 1, lh: 3, rh: 3, lf: 3, rf: 3 }) }
+      else { parts(id + '.parts', x?.parts); keys(id, x, { at: 3, turn: 1, off: 3 }, (n, v) => n === 'in' && typeof v === 'string' && /^[a-z][a-z0-9_-]*\.(lh|rh)$/.test(v) && !!scene.people?.[v.split('.')[0]]) }
+    }
+  }
+  if (scene.his !== undefined && !(Array.isArray(scene.his) && scene.his.length <= 500 && scene.his.every((x) => x && typeof x.path === 'string' && Number.isInteger(x.f) && x.f >= 0 && x.v && typeof x.v === 'object'
+    && Object.values(x.v).every((v) => num(v) || Array.isArray(v) && v.length <= 3 && v.every(num))))) say1('his 是他亲手摆过的记录，原样带着，不要改')
+  if (!Object.keys(scene.people || {}).length && !Object.keys(scene.things || {}).length) say1('至少要有一个人或一样能拖的东西')
+  return bad
+}
+return {CLAY_V,filled,sample,personKeys,facing,personAt,skeleton,times,thingAt,solids,cameraKeys,cameraAt,eye,project,rayAt,viewProj,handles,seen,inSight,pick,clearOf,nearKey,moments,change,split,ground,grab,pull,orbit,nearer,slide,remember,lost,called,nameOf,say,stands,problems}
+})(),...(()=>{
+// How the white model looks: unit shapes and one light, shared by the page (WebGL) and the renderer (render.mjs), so what
+// he drags is what the clip shows. No imports, no DOM.
+
+// Each: p positions, n normals, i triangles. A rod's upper end is narrowed by its taper where it is drawn (see core solids).
+const ball = () => {
+  const p = [], i = [], A = 24, B = 14
+  for (let b = 0; b <= B; b++) for (let a = 0; a <= A; a++) { const t = b / B * Math.PI, q = a / A * Math.PI * 2; p.push(Math.sin(t) * Math.cos(q), Math.sin(t) * Math.sin(q), Math.cos(t)) }
+  for (let b = 0; b < B; b++) for (let a = 0; a < A; a++) { const o = b * (A + 1) + a, u = o + A + 1; if (b) i.push(o, u, o + 1); if (b < B - 1) i.push(o + 1, u, u + 1) }
+  return { p, n: p, i }
+}
+const rod = () => {
+  const p = [], n = [], i = [], A = 24
+  for (const z of [-0.5, 0.5]) for (let a = 0; a <= A; a++) { const q = a / A * Math.PI * 2; p.push(Math.cos(q), Math.sin(q), z); n.push(Math.cos(q), Math.sin(q), 0) }
+  for (let a = 0; a < A; a++) i.push(a, a + 1, a + A + 1, a + 1, a + A + 2, a + A + 1)
+  for (const z of [-0.5, 0.5]) {
+    const o = p.length / 3
+    p.push(0, 0, z); n.push(0, 0, Math.sign(z))
+    for (let a = 0; a <= A; a++) { const q = a / A * Math.PI * 2; p.push(Math.cos(q), Math.sin(q), z); n.push(0, 0, Math.sign(z)) }
+    for (let a = 1; a <= A; a++) i.push(o, ...(z > 0 ? [o + a, o + a + 1] : [o + a + 1, o + a]))
+  }
+  return { p, n, i }
+}
+const box = () => {
+  const p = [], n = [], i = []
+  for (const k of [0, 1, 2]) for (const s of [-1, 1]) {
+    const o = p.length / 3, u = (k + 1) % 3, v = (k + 2) % 3
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = [0, 0, 0], m = [0, 0, 0]; q[k] = s / 2; q[u] = a / 2; q[v] = b / 2; m[k] = s; p.push(...q); n.push(...m) }
+    i.push(...(s > 0 ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2]))
+  }
+  return { p, n, i }
+}
+const SHAPES = { ball: ball(), rod: rod(), box: box() }
+
+// One light from the upper left, toward the opening camera; sky from above. Grey stays grey: the model that puts the skin
+// on must not find a colour here.
+const L = Math.hypot(-0.42, -0.62, 0.9)
+const LIGHT = { dir: [-0.42 / L, -0.62 / L, 0.9 / L], sky: 0.44, floor: 0.27, sun: 0.62, back: [0.9, 0.78], haze: 0.05, pale: 0.42 }
+// White, whatever greys the scene was written in: they only tell one thing from the next.
+const paleOf = (tone) => LIGHT.pale + (0.97 - LIGHT.pale) * tone
+
+// The light's own view over the whole shot, so shadows do not swim: up to where people, things and the camera's look go.
+function lightView(scene) {
+  const at = []
+  for (const x of [...Object.values(scene.people || {}), ...Object.values(scene.things || {})]) for (const k of x.keys) if (k.at) at.push([k.at[0], k.at[1], k.at[2] || 0.8])
+  for (const k of scene.camera.keys) if (k.look) at.push(k.look)
+  if (!at.length) at.push([0, 0, 1])
+  const mid = [0, 1, 2].map((i) => (Math.min(...at.map((p) => p[i])) + Math.max(...at.map((p) => p[i]))) / 2)
+  const r = Math.min(9, Math.max(2.6, 2 + Math.max(...at.map((p) => Math.hypot(...p.map((x, i) => x - mid[i]))))))
+  const w = LIGHT.dir, x0 = [-w[1], w[0], 0], l = Math.hypot(...x0), x = x0.map((v) => v / l), y = [w[1] * x[2] - w[2] * x[1], w[2] * x[0] - w[0] * x[2], w[0] * x[1] - w[1] * x[0]]
+  const d = (a) => a.reduce((s, v, i) => s + v * mid[i], 0), D = 20
+  // x, y: -1..1 over r; z: -1 near the light, 1 far. Column-major.
+  return [x[0] / r, y[0] / r, -w[0] / D, 0, x[1] / r, y[1] / r, -w[1] / D, 0, x[2] / r, y[2] / r, -w[2] / D, 0, -d(x) / r, -d(y) / r, d(w) / D, 1]
+}
+return {SHAPES,LIGHT,paleOf,lightView}
+})()}
+    // ------------------------------------------------------------------ 白模: the drawing
+    // The same solids, light and shadow as skill/scripts/clay/render.mjs, on the graphics card: what he drags here is what
+    // the clip shows. Every shape is drawn once for all its places (three calls for the shadow, three for the picture).
+    const CLAY_VS=`#version 300 es
+in vec3 aPos;in vec3 aNor;in mat4 iM;in vec2 iK;uniform mat4 uVP;out vec3 vP;out vec3 vN;out float vT;
+void main(){vec3 p=aPos,n=aNor;if(iK.y>=0.){if(p.z>0.)p.xy*=iK.y;if(n.z==0.)n.z=1.-iK.y;}
+vec4 w=iM*vec4(p,1.);vec3 d=vec3(dot(iM[0].xyz,iM[0].xyz),dot(iM[1].xyz,iM[1].xyz),dot(iM[2].xyz,iM[2].xyz));
+vP=w.xyz;vN=mat3(iM)*(n/max(d,vec3(1e-12)));vT=iK.x;gl_Position=uVP*w;}`
+    const CLAY_FS=`#version 300 es
+precision highp float;precision highp sampler2DShadow;
+in vec3 vP;in vec3 vN;in float vT;uniform sampler2DShadow uS;uniform mat4 uLV;uniform vec3 uL;uniform vec4 uI;uniform vec3 uB;out vec4 o;
+void main(){vec3 n=normalize(vN);float z=1./gl_FragCoord.w,nl=dot(n,uL),lit=0.;
+if(nl>0.){vec3 q=(uLV*vec4(vP+n*.018,1.)).xyz*.5+.5;q.z-=.0006;
+if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))lit=1.;
+else for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)lit+=texture(uS,vec3(q.xy+vec2(i,j)/1024.,q.z))/9.;}
+float v=vT*(uI.x+uI.y*(n.z*.5+.5)+uI.z*max(0.,nl)*lit),e=mix(uB.x,uB.y,1.-gl_FragCoord.y/uB.z),f=1.-exp(-uI.w*max(0.,z-5.));
+o=vec4(vec3(pow(min(1.,mix(v,e,f)),1./1.12)),1.);}`
+    const CLAY_DARK='#version 300 es\nprecision highp float;void main(){}'
+    // null: this machine has no WebGL2, and the caller says so.
+    function clayGL(canvas){
+      const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true})
+      if(!gl)return null
+      const program=fs=>{
+        const p=gl.createProgram()
+        for(const [type,src] of [[gl.VERTEX_SHADER,CLAY_VS],[gl.FRAGMENT_SHADER,fs]]){
+          const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(p,s)
+        }
+        ;['aPos','aNor','iM'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.bindAttribLocation(p,6,'iK')
+        gl.linkProgram(p)
+        return gl.getProgramParameter(p,gl.LINK_STATUS)?p:null
+      }
+      const show=program(CLAY_FS),dark=program(CLAY_DARK)
+      if(!show||!dark)return null
+      const shapes=Object.entries(Clay.SHAPES).map(([mesh,s])=>{
+        const vao=gl.createVertexArray(),buffer=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);if(data)gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b}
+        gl.bindVertexArray(vao)
+        buffer(s.p);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)
+        buffer(s.n);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0)
+        const each=buffer()
+        for(let i=0;i<5;i++){gl.enableVertexAttribArray(2+i);gl.vertexAttribPointer(2+i,i<4?4:2,gl.FLOAT,false,72,i*16);gl.vertexAttribDivisor(2+i,1)}
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(s.i),gl.STATIC_DRAW)
+        return {mesh,vao,each,count:s.i.length,n:0}
+      })
+      gl.bindVertexArray(null)
+      const tex=gl.createTexture(),fbo=gl.createFramebuffer(),S=1024
+      gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,S,S)
+      for(const [k,x] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]])gl.texParameteri(gl.TEXTURE_2D,k,x)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+      const at=(p,n)=>gl.getUniformLocation(p,n),u={vp:at(show,'uVP'),lv:at(show,'uLV'),l:at(show,'uL'),i:at(show,'uI'),b:at(show,'uB'),s:at(show,'uS'),dark:at(dark,'uVP')}
+      gl.enable(gl.DEPTH_TEST)
+      const run=()=>{for(const s of shapes)if(s.n){gl.bindVertexArray(s.vao);gl.drawElementsInstanced(gl.TRIANGLES,s.count,gl.UNSIGNED_SHORT,0,s.n)}}
+      return {
+        draw(scene,f){
+          const W=canvas.width,H=canvas.height,list=Clay.seen(scene,f,W/H),LV=new Float32Array(Clay.lightView(scene)),{dir,floor,sky,sun,haze,back}=Clay.LIGHT
+          for(const s of shapes){
+            const mine=list.filter(x=>x.mesh===s.mesh),a=new Float32Array(mine.length*18)
+            mine.forEach((x,i)=>{a.set(x.m,i*18);a[i*18+16]=Clay.paleOf(x.tone);a[i*18+17]=s.mesh==='rod'?x.taper??1:-1})
+            s.n=mine.length;gl.bindBuffer(gl.ARRAY_BUFFER,s.each);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW)
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT)
+          gl.useProgram(dark);gl.uniformMatrix4fv(u.dark,false,LV);run()
+          gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+          gl.useProgram(show);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.s,0)
+          gl.uniformMatrix4fv(u.vp,false,new Float32Array(Clay.viewProj(Clay.cameraAt(scene,f),W/H)));gl.uniformMatrix4fv(u.lv,false,LV)
+          gl.uniform3fv(u.l,dir);gl.uniform4f(u.i,floor,sky,sun,haze);gl.uniform3f(u.b,back[0],back[1],H);run()
+          gl.bindVertexArray(null)
+        },
+        drop(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
+      }
+    }
+    // Behind the stage: the same sky as the clip's, from top to bottom.
+    const claySky='linear-gradient('+Clay.LIGHT.back.map(v=>{const g=Math.round(255*Math.pow(v,1/1.12));return 'rgb('+g+' '+g+' '+g+')'}).join(',')+')'
+    // ------------------------------------------------------------------ 白模: under the film
+    // 白模 by the pen pulls the film open along a line: on its left the white model of the same frame, on its right the film.
+    // Both go together when it plays. He takes hold of whatever he sees, on either side: a person, a hand, a head, a thing;
+    // empty space is the camera. The line gives way as soon as something moves. Where the film stands is the moment he
+    // changes. Letting go keeps it: one draft for the shot on this cut, one chip, always the latest. Nothing is asked.
+    Object.assign(paths,{doll:'M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM12 8v7M5 12l7-2 7 2M8 22l4-7 4 7'})
+    const clayBus={close:null,marks:new Set(),seen:new Set()}
+    const CLAY_ASK='给这一镜搭一个白模，我想自己摆'
+    const clayKey=(film,label,shot)=>'clay:'+film+':'+label+':'+shot
+    // What did not go through goes again after 1, 3 and 8 seconds, then waits for him. The composer (busy sending) is only looked at.
+    const CLAY_AGAIN=[1000,3000,8000],CLAY_LOOK=500,CLAY_LOOKS=240,CLAY_LATE=24,CLAY_LOOSE=[800]
+    // Two poses that show the same, whatever each remembers of who set it.
+    const clayAlike=(a,b)=>pollSame(JSON.parse(JSON.stringify({...a,his:0})),{...b,his:0})
+    // Host's answer about a shot. A pose that only says 「as delivered」 is the delivered one.
+    function clayHas(r){
+      const mine=r.draft||r.sent
+      return {base:r.scene,scene:mine&&!clayAlike(mine.scene,r.scene)?mine.scene:r.scene,note:r.draft?.note||null,had:[r.sent?.note.id,r.draft?.note.id].filter(Boolean)}
+    }
+    // What he moved between two poses, put on top of a third. Null when that cannot be: a step taken back leaves nothing to
+    // put there, and what he held may be gone.
+    function clayOver(was,now,top){
+      const old=was.his||[],his=now.his||[],find=(all,x)=>all.find(y=>y.path===x.path&&y.f===x.f)
+      const fresh=his.filter(x=>!pollSame(find(old,x)?.v,x.v))
+      if(!fresh.length||old.some(x=>!find(his,x)&&!fresh.some(y=>y.path===x.path)))return null
+      for(const x of fresh){
+        const [who,part='']=x.path.split('.'),had=find(old,x)?.v
+        if(who!=='camera'&&!top.people?.[who]&&!top.things?.[who])return null
+        // The camera is one look: taken whole. Of anything else only what this drag changed.
+        const v=had&&who!=='camera'?Object.fromEntries(Object.entries(x.v).filter(([n,y])=>!pollSame(had[n],y))):{...x.v}
+        // A hand that reached further took her back along.
+        if(/^[lr]h$/.test(part)){
+          const [a,b]=[was,now].map(z=>Clay.sample(Clay.personKeys(z.people[who]),x.f,z.people[who].ease).lean)
+          if(a!==b)v.lean=b
+        }
+        const r=Clay.change(top,who,x.f,v)
+        top=Clay.remember(r.scene,x.path,r.f)
+      }
+      return top
+    }
+    // A cell whose shot he has moved in the white model on this cut.
+    function ClayMark({film,version,shot}){
+      const [,tick]=useState(0)
+      useEffect(()=>{const f=()=>tick(n=>n+1);clayBus.seen.add(f);return ()=>{clayBus.seen.delete(f)}},[])
+      return clayBus.marks.has(film+'|'+version+'|'+shot)?h('span',{className:'cb-recam-mark',role:'img',title:t('你摆过这个镜头的白模'),'aria-label':t('你摆过这个镜头的白模')},icon('doll')):null
+    }
+    // The seconds of a pose, for the row: 开头, 1.6 秒, 结尾. More than five poses: only the two ends.
+    function clayTimes(scene){
+      const all=Clay.moments(scene),last=scene.frames-1,few=all.length>5?[0,last]:all
+      return few.map(f=>({f,name:f===0?t('开头'):f===last?t('结尾'):t('{n} 秒').replace('{n}',(f/scene.fps).toFixed(1))}))
+    }
+    function useClay({film,v,shot,frame,playing,sid,notes,refresh,fail,seek,stop,play,blocked,enter,size}){
+      const label=v.label,key=shot?film+'|'+label+'|'+shot.id:''
+      const [on,setOn]=useState(false),[line,setLine]=useState(0),[hot,setHot]=useState(null),[who,setWho]=useState(null)
+      const [,tick]=React.useReducer(n=>n+1,0)
+      // One entry a shot and cut: base (as delivered), scene (as it stands), pose (as he last let go of it), saved (the pose Host has),
+      // steps (to go back), note (his draft at Host), had (every note of his here this page has held).
+      const book=useRef(new Map()).current,live=useRef({}),canvas=useRef(),layer=useRef(),solo=useRef(null)
+      const e=book.get(key),scene=on&&shot?.clay?e?.scene:null,f=shot?limit(frame-shot.start,0,(scene?.frames||1)-1):0,aspect=size[0]/size[1]
+      const close=()=>{setOn(false);setLine(0);setHot(null);live.current.held=null}
+      clayBus.close=on?close:null
+      const open=()=>{if(on)return close();cbRecamLeave();enter();setOn(true)}
+      useEffect(()=>()=>{clayBus.close=null},[])
+      useEffect(()=>{if(on&&blocked)close()},[on,blocked])
+      const marks=new Set((notes||[]).filter(n=>n.kind==='clay'&&n.state!=='passed'&&n.shot?.id).map(n=>film+'|'+n.version+'|'+n.shot.id))
+      useEffect(()=>{
+        if(marks.size===clayBus.marks.size&&[...marks].every(k=>clayBus.marks.has(k)))return
+        clayBus.marks=marks;clayBus.seen.forEach(x=>x())
+      })
+      useEffect(()=>{
+        const had=book.get(key)
+        if(!on||!shot?.clay||live.current.held||had&&(had.busy||had.table===v.table))return
+        // Handed in again under the same version: what he sees stays up until the new one is here, and is left alone when it is the same.
+        if(had)had.table=v.table
+        else book.set(key,{table:v.table})
+        request('clay',{film,version:label,shot:shot.id}).then(r=>{
+          if(had?.base&&pollSame(had.base,r.scene))return
+          if(had&&(had.busy||holding())){had.table=null;return}
+          // Something of his is still on its way: it goes on top of the new one instead of under it.
+          if(had?.at&&had.pose!==had.saved){renew(had,r);return save(had)}
+          const now=clayHas(r)
+          book.set(key,{...now,pose:now.scene,saved:now.scene,steps:[],tried:[],table:v.table})
+        },error=>{if(!had?.scene)book.set(key,{error,table:v.table})}).finally(tick)
+      },[on,key,shot?.clay,e,v.table,!!live.current.held,!!e?.busy])
+      // The line comes in to the middle (or beside whoever stands there), so the first thing he sees is one picture in its two layers; a shot he has already
+      // moved no longer agrees with the film and opens whole.
+      useEffect(()=>{
+        if(!scene)return
+        const id=requestAnimationFrame(()=>setLine(x=>{
+          if(x)return x
+          live.current.put=e.scene===e.base?Clay.clearOf(scene,f,aspect):0
+          return live.current.put||1
+        }))
+        return ()=>cancelAnimationFrame(id)
+      },[!!scene,key])
+      // Until he moves the line himself it steps aside for whoever stands there at the moment he stops on.
+      useEffect(()=>{
+        if(!scene||playing)return
+        const id=setTimeout(()=>setLine(x=>x&&x===live.current.put?live.current.put=Clay.clearOf(scene,f,aspect):x),120)
+        return ()=>clearTimeout(id)
+      },[f,playing,!!scene])
+      // The drawing. The canvas is made once; its size follows the picture's.
+      useLayoutEffect(()=>{
+        const c=canvas.current,L=live.current
+        if(!c)return
+        L.gl=clayGL(c);L.none=!L.gl
+        const fit=()=>{const d=Math.min(2,devicePixelRatio||1);c.width=Math.max(2,Math.round(c.clientWidth*d));c.height=Math.max(2,Math.round(c.clientHeight*d));L.paint?.()}
+        fit()
+        const watch=new ResizeObserver(fit);watch.observe(c)
+        if(L.none)tick()
+        return ()=>{watch.disconnect();L.gl?.drop();L.gl=null}
+      },[!!scene])
+      useLayoutEffect(()=>{const L=live.current;L.paint=()=>{if(L.gl&&scene)L.gl.draw(scene,f)};L.paint()},[scene,f,!!canvas.current])
+      // 放一遍: this shot alone, then it stands on its last frame.
+      useEffect(()=>{
+        if(!playing){if(solo.current?.went)solo.current=null;return}
+        const s=solo.current
+        if(!s)return
+        s.went=true
+        if(frame>=s.end-1){solo.current=null;stop();seek(s.end-1)}
+      },[playing,frame])
+      function again(){solo.current={end:shot.end};seek(shot.start);requestAnimationFrame(()=>requestAnimationFrame(play))}
+      // ---- keeping: one question at a time for a shot, always with the pose as he last let go of it. 记下了 is said only once Host
+      // has that very pose. What fails goes again by itself; when that does not help either, the picture says so and waits for him.
+      const holding=()=>!!(live.current.held||live.current.near)
+      async function forget(x,k){
+        if(!x.note)return
+        await withdraw(sid,k,()=>post('note.update',{film:x.at.film,note:x.note.id,delete:true}).catch(err=>{
+          // It went out in the meantime: asked again, there is now something to take back.
+          if(err.code==='already_sent')x.more=true
+          else if(err.code!=='note_not_found')throw err
+        }))
+        x.note=null
+      }
+      // Another page of his has kept a newer pose: that one is taken, with what he moved here since on top.
+      function renew(x,r){
+        const now=clayHas(r),base=pollSame(x.base,now.base)?x.base:now.base,top=now.scene===now.base?base:now.scene
+        // Or it is this page's own, and only the answer got lost.
+        const own=x.tried.find(z=>clayAlike(z,top))
+        if(own)x.saved=own
+        else{
+          const mine=x.pose===x.saved?top:x.pose===x.base?null:clayOver(x.saved,x.pose,top)
+          Object.assign(x,{saved:top,pose:mine||top,scene:mine||top,steps:mine&&mine!==top?[top]:[],theirs:!mine})
+        }
+        Object.assign(x,{base,note:now.note,put:now.note,had:[...x.had,...now.had],tried:[],newer:false})
+      }
+      async function hand(x){
+        const {k,film,label,shot,frame,fps}=x.at
+        if(sid&&!chipFree(sid,k)||x.newer&&holding())throw chipStuck()
+        if(x.newer){
+          const r=await request('clay',{film,version:label,shot:shot.id})
+          if(holding())throw chipStuck()
+          renew(x,r)
+        }
+        const pose=x.pose
+        if(pose!==x.saved||x.tried.length)try{
+          x.tried.push(pose)
+          const {note}=await post('clay',{film,version:label,shot:shot.id,frame,scene:pose,draft:x.note?.id||null,
+            sent:x.had.filter(n=>n!==x.note?.id||chipSentOff('clapperboard-note:'+n))})
+          Object.assign(x,{note,put:note,saved:pose,tried:[]});x.had.push(note.id)
+        }catch(err){
+          // Without a code nobody knows whether Host kept it.
+          if(err.code)x.tried.pop()
+          if(['clay_newer','stale'].includes(err.code)){
+            x.newer=true
+            if(x.tries++<CLAY_AGAIN.length){x.more=true;return}
+          }
+          if(err.code!=='clay_unchanged')throw err
+          await forget(x,k)
+          x.put=null
+          if(!x.more)Object.assign(x,{saved:pose,tried:[]})
+        }
+        if(sid&&x.put)putChip(sid,k,{...noteRef(film,x.put,{caption:shot.caption,fps,size}),key:k},t('白模'))
+        x.put=null
+      }
+      live.current.save=save
+      async function save(x){
+        clearTimeout(x.timer)
+        if(x.busy){x.more=true;return}
+        x.busy=true;tick()
+        let err=null
+        try{do{x.more=false;await hand(x)}while(x.more)}catch(e){err=e}
+        x.busy=false
+        if(err&&x.more)return save(x)
+        if(err){
+          const waits=err.message==='composer',ms=waits?x.looks++<CLAY_LOOKS&&CLAY_LOOK:CLAY_AGAIN[x.tries++]
+          if(ms)x.timer=setTimeout(()=>live.current.save(x),ms)
+          if((!ms||waits&&x.looks>CLAY_LATE)&&!x.stuck){
+            x.stuck=true
+            if(live.current.up!==x)fail(err)
+          }
+        }else x.stuck=false
+        tick()
+        if(!err)try{await refresh()}catch(e){fail(e)}
+      }
+      function keep(x){
+        Object.assign(x,{pose:x.scene,theirs:false,tries:0,looks:0,at:{k:clayKey(film,label,shot.id),film,label,shot,frame,fps:v.fps}})
+        tick();save(x)
+      }
+      function put(next,path,at){
+        const x=book.get(key)
+        x.steps=[...x.steps,x.scene].slice(-60);x.scene=path?Clay.remember(next,path,at):next
+        keep(x)
+      }
+      function back(){const x=book.get(key);if(!x?.steps.length)return;x.scene=x.steps.at(-1);x.steps=x.steps.slice(0,-1);keep(x)}
+      // What he sees is what goes out with his next message: a pose of his that is still unsent is in this page's box too, also when
+      // he moved it before the film had a director, or on another page. One he took out by hand stays out.
+      const out=useRef(new Set()).current
+      useEffect(()=>{
+        if(!sid)return
+        let n=0,off=false,id=0
+        const loose=()=>(notes||[]).filter(x=>x.kind==='clay'&&x.state==='draft'&&x.version===label&&x.shot?.id&&!out.has(x.id)
+          &&!chipIn(sid,'clapperboard-note:'+x.id)&&!chipSentOff('clapperboard-note:'+x.id))
+        async function look(){
+          const left=loose()
+          if(!left.length)return
+          if(left.some(x=>!chipFree(sid,clayKey(film,label,x.shot.id))||book.get(film+'|'+label+'|'+x.shot.id)?.busy)){if(++n<20)id=setTimeout(look,500);return}
+          for(const x of left){
+            // The list may be old: it went out, or was moved again, on the other page.
+            const now=await request('clay',{film,version:label,shot:x.shot.id}).catch(()=>null)
+            const k=clayKey(film,label,x.shot.id)
+            if(off)return
+            if(now?.draft?.note.id!==x.id||!loose().includes(x)||!chipFree(sid,k))continue
+            try{putChip(sid,k,{...noteRef(film,x,{caption:x.shot.id===shot?.id?shot.caption:'',fps:v.fps,size}),key:k},t('白模'))}catch(err){console.warn('[clapperboard] clay chip',err)}
+          }
+          tick()
+        }
+        id=setTimeout(look,CLAY_LOOSE[0])
+        return ()=>{off=true;clearTimeout(id)}
+      },[sid,film,label,notes])
+      // Moved on another page while this one stands open: the picture follows, unless he has something in his hand here.
+      useEffect(()=>{
+        const x=book.get(key),idle=()=>book.get(key)===x&&!x.busy&&!holding()&&x.pose===x.saved
+        if(!on||!x?.scene||!idle())return
+        const theirs=(notes||[]).find(n=>n.kind==='clay'&&n.state==='draft'&&n.version===label&&n.shot?.id===shot.id)
+        if(!theirs||x.had.includes(theirs.id))return
+        request('clay',{film,version:label,shot:shot.id}).then(r=>{if(idle()){renew(x,r);tick()}},()=>{})
+      },[on,key,notes,!!e?.busy])
+      // The chip taken out by hand is the same as going back to what was delivered; brought back, the pose is there again.
+      useThings(ev=>{
+        if(ev.film!==film||!['gone','back','purged'].includes(ev.type))return
+        const ids=(ev.items||[]).filter(i=>i.type==='note').map(i=>i.id)
+        ids.forEach(i=>ev.type==='back'?out.delete(i):out.add(i))
+        for(const [k,x] of book)if(ids.includes(x.note?.id)||ids.includes(x.was)){
+          if(ev.type==='gone'&&!x.busy){clearTimeout(x.timer);Object.assign(x,{was:x.note?.id,note:null,kept:{scene:x.saved,pose:x.saved,saved:x.saved,steps:x.steps},scene:x.base,pose:x.base,saved:x.base,steps:[],tried:[],put:null,stuck:false})}
+          if(ev.type==='back'&&x.kept){Object.assign(x,x.kept,{note:{id:x.was},kept:null})}
+          tick()
+        }
+      })
+      useEffect(()=>{
+        if(!on)return
+        const undo=ev=>{
+          if(ev.key.toLowerCase()!=='z'||!(ev.metaKey||ev.ctrlKey)||ev.shiftKey||ev.altKey||ev.target.closest?.('input,textarea,[contenteditable]')||!book.get(key)?.steps?.length)return
+          ev.preventDefault();ev.stopPropagation();back()
+        }
+        document.addEventListener('keydown',undo,true)
+        return ()=>document.removeEventListener('keydown',undo,true)
+      })
+      // ---- his hand
+      const inHand=live.current.held?.path,dots=scene?(inHand?Clay.handles(scene,f).filter(x=>x.path===inHand):Clay.inSight(scene,f,aspect,book.get(key)?.last)).map(x=>({...x,...Clay.project(Clay.cameraAt(scene,f),aspect,x.at)})).filter(x=>x.z>.1&&x.u>0&&x.u<1&&x.v>0&&x.v<1):[]
+      const people=Object.keys(scene?.people||{}),lead=who&&people.includes(who)?who:people[0]
+      const spot=ev=>{const r=layer.current.getBoundingClientRect();return {u:(ev.clientX-r.left)/r.width,v:(ev.clientY-r.top)/r.height,w:r.width,h:r.height}}
+      function find(ev){
+        // In a wide shot she is small: her dots reach less far, or there would be no body left to take hold of.
+        const p=spot(ev),me=scene.people?.[lead],cam=me&&Clay.cameraAt(scene,f),foot=me&&Clay.personAt(me,f).at,tall=me?Math.abs(Clay.project(cam,aspect,[...foot,0]).v-Clay.project(cam,aspect,[...foot,1.65]).v)*p.h:1e3
+        const near=Math.min(ev.pointerType==='touch'?28:17,Math.max(7,tall*.08))
+        let best=null,d=near
+        for(const x of dots)if(x.path.split('.')[0]===lead){const q=Math.hypot((x.u-p.u)*p.w,(x.v-p.v)*p.h);if(q<d){d=q;best=x}}
+        if(best)return {path:best.path}
+        return Clay.pick(scene,f,aspect,p.u,p.v)||{path:'camera'}
+      }
+      function down(ev){
+        if(!scene||ev.defaultPrevented||ev.target.closest('button'))return
+        if(playing)stop()
+        ev.preventDefault()
+        layer.current.closest('.cb-view')?.focus({preventScroll:true})
+        ev.currentTarget.setPointerCapture?.(ev.pointerId)
+        const got=find(ev),p=spot(ev),pan=ev.button===2||ev.button===1||ev.shiftKey
+        live.current.held={...got,path:pan?'camera':got.path,pan,x:ev.clientX,y:ev.clientY,p,scene,f,grab:pan?null:Clay.grab(scene,f,aspect,got.path,p.u,p.v,got.at||null)}
+        setHot(pan?null:got.path)
+      }
+      function move(ev){
+        const g=live.current.held
+        if(!scene)return
+        if(!g){if(ev.pointerType!=='touch'){const x=playing||ev.target.closest('.cb-clay-line svg')||spot(ev).u>line?null:find(ev).path;if(x!==hot){setHot(x);const one=x?.split('.')[0];if(people.includes(one))setWho(one)}}return}
+        if(!g.moved&&Math.hypot(ev.clientX-g.x,ev.clientY-g.y)<4)return
+        const p=spot(ev),r=g.pan?Clay.slide(g.scene,g.f,aspect,p.u-g.p.u,p.v-g.p.v):Clay.pull(g.grab,p.u,p.v)
+        if(!r)return
+        g.moved=true;g.at=r.f;g.next=r.scene
+        if(line!==1)setLine(1)
+        book.get(key).scene=r.scene;tick()
+      }
+      function up(ev){
+        const g=live.current.held
+        live.current.held=null
+        if(!g||!scene)return
+        // The name says what he is about to take: once let go it steps aside until his hand moves again.
+        if(g.moved)setHot(null)
+        const one=g.path.split('.')[0]
+        if(people.includes(one))setWho(one)
+        if(!g.moved)return tick()
+        book.get(key).scene=g.scene
+        if(ev.type==='pointercancel')return tick()
+        book.get(key).last=g.path
+        put(g.next,g.path,g.at)
+      }
+      // The wheel and a pinch bring the camera nearer; it counts as one step once the hand rests.
+      useEffect(()=>{
+        const el=layer.current,L=live.current
+        if(!el||!scene)return
+        const wheel=ev=>{
+          ev.preventDefault()
+          if(L.held)return
+          if(playing)stop()
+          const x=book.get(key)
+          L.near??={from:x.scene,k:1}
+          L.near.k=limit(L.near.k*Math.exp(ev.deltaY*(ev.ctrlKey?.01:.0015)),.15,6)
+          const r=Clay.nearer(L.near.from,f,L.near.k)
+          x.scene=r.scene;setLine(1);tick()
+          clearTimeout(L.rest)
+          L.rest=setTimeout(()=>{const from=L.near.from;L.near=null;x.scene=from;put(r.scene,'camera',r.f)},420)
+        }
+        el.addEventListener('wheel',wheel,{passive:false})
+        return ()=>el.removeEventListener('wheel',wheel)
+      })
+      // ---- a shot with no white model: one press asks the director for it.
+      const asked=on&&shot&&!shot.clay&&(notes||[]).find(n=>n.version===label&&n.shot?.id===shot.id&&n.comment===CLAY_ASK&&n.state!=='passed')
+      async function ask(){
+        try{
+          const {note}=await post('note',{film,kind:'frame',version:label,frame,comment:CLAY_ASK})
+          if(sid)insertChip(sid,noteRef(film,note,{caption:shot.caption,fps:v.fps,size}),t('搭白模'))
+          await refresh()
+        }catch(err){fail(err)}
+      }
+      const button=btn(group(icon('doll'),t('白模')),open,on?'cb-on':'',{'data-act':'clay','aria-pressed':on,'data-tip':t('把画面揭开，下面是白模，人和镜头都能拖'),'data-tip-at':'right'})
+      live.current.up=on&&e||null
+      if(!on||!shot)return {on,button,close,row:null,layer:null}
+      const changed=!!e?.scene&&e.scene!==e.base,held=live.current.held,moving=!!held?.moved,at=held?.path||hot,part=at&&dots.find(x=>x.path===at),times=scene&&clayTimes(scene)
+      const nearest=times&&times.reduce((a,b)=>Math.abs(b.f-f)<Math.abs(a.f-f)?b:a)
+      const tag=part||(at&&at!=='camera'&&scene&&!at.includes('.')&&(()=>{const x=scene.people?.[at]?dots.find(d=>d.path===at+'.head'):Clay.project(Clay.cameraAt(scene,f),aspect,Clay.thingAt(scene,at,f).at);return x&&{...x,path:at}})())
+      const split=ev=>{
+        // A dot or a person on the line is his before the line is; the round handle is always the line.
+        if(!ev.target.closest('svg')&&people.includes(find(ev).path.split('.')[0]))return
+        ev.preventDefault();ev.stopPropagation();setHot(null)
+        const el=ev.currentTarget
+        el.setPointerCapture?.(ev.pointerId);el.focus?.({preventScroll:true})
+        const go=m=>{live.current.pulling=true;setLine(limit(spot(m).u,0,1))},end=()=>{live.current.pulling=false;el.removeEventListener('pointermove',go);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);tick()}
+        el.addEventListener('pointermove',go);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)
+      }
+      const view=scene&&h('div',{ref:layer,className:'cb-clay'+(live.current.pulling?' pulling':'')+(at&&at!=='camera'?' on-thing':'')+(at&&people.includes(at.split('.')[0])?' on-one':'')+(held?' held':''),
+          onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,onPointerLeave:()=>{if(!live.current.held)setHot(null)},onContextMenu:ev=>ev.preventDefault()},
+        h('div',{className:'cb-clay-under','aria-hidden':true,style:{clipPath:'inset(0 '+(100-line*100)+'% 0 0)'}},
+          h('canvas',{ref:canvas,style:{background:claySky}})),
+        // Over the line, not under it: on the film's side there is nothing to see but the film.
+        !playing&&dots.filter(x=>x.path.split('.')[0]===lead&&x.u<=line+.004).map(x=>h('i',{key:x.path,className:'cb-clay-dot'+(x.path.endsWith('.turn')?' turn':'')+(x.path===at?' at':''),style:{left:x.u*100+'%',top:x.v*100+'%'}},x.path.endsWith('.turn')&&icon('undo'))),
+        !playing&&tag&&h('span',{className:'cb-clay-tag','aria-hidden':true,style:{left:limit(tag.u*100,6,94)+'%',top:limit(tag.v*100,12,96)+'%'}},tag.path.endsWith('.turn')?t('转身'):Clay.called(scene,tag.path)),
+        h('div',{className:'cb-clay-line'+(line>.97?' end':line<.03?' start':''),style:{left:line*100+'%'},role:'slider',tabIndex:0,'aria-label':t('白模和成片的分界'),'aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':Math.round(line*100),
+          onPointerDown:split,onKeyDown:ev=>{const d={ArrowLeft:-.05,ArrowRight:.05}[ev.key];if(d){ev.preventDefault();ev.stopPropagation();setLine(x=>limit(x+d,0,1))}}},icon('swap'),
+          line>.14&&line<.97&&span('cb-clay-side l',t('白模')),line>.03&&line<.86&&span('cb-clay-side r',t('成片'))),
+        // One sentence at a time: what to do before his first drag, what comes of it after the first on this shot.
+        !moving&&!playing&&(live.current.none?h('p',{className:'cb-clay-say',role:'status'},t('这台电脑画不出白模')):
+          e.stuck?h('div',{className:'cb-clay-say ask',role:'status'},span('',t('还没存上，先别刷新')),btn(t('再存一次'),()=>{e.tries=CLAY_AGAIN.length-1;e.looks=0;save(e)},'',{disabled:e.busy})):
+          e.theirs?h('p',{className:'cb-clay-say',role:'status'},t('另一页刚摆过，这是最新的样子')):
+          changed&&e.steps.length===1&&e.note&&!e.put&&e.saved===e.scene?h('p',{className:'cb-clay-say',role:'status'},t('记下了。发给导演以后，只重拍这一镜')):
+          !changed&&![...book.values()].some(x=>x.steps?.length||x.note)&&h('p',{className:'cb-clay-say'},t('拖人、拖手、拖东西都行，拖空的地方是转镜头'))))
+      // His tools stay under the picture, where the picked shot's are: nothing lies over what he drags.
+      const row=div('cb-tools cb-pick-row cb-pick-in cb-clay-row',h('div',{className:'cb-pick-bar'},
+        scene&&div('cb-group',times.map(x=>btn(x.name,()=>seek(shot.start+x.f),x===nearest&&Math.abs(x.f-f)<=Math.max(3,scene.frames*.06)?'cb-on':'',{key:x.f,'aria-pressed':x===nearest&&x.f===f,'data-tip':t('停在哪一刻，拖的就是哪一刻')}))),
+        scene&&div('cb-group',btn(group(icon('filmFile'),span('cb-clay-word',t('放一遍'))),again,'',{'aria-label':t('放一遍'),'data-tip':t('只放这一镜')})),
+        scene&&(changed||!!e.steps.length)&&div('cb-group',btn(group(icon('undo'),span('cb-clay-word',t('撤一步'))),back,'',{disabled:!e.steps.length,'aria-label':t('撤一步')}),btn(t('还原'),()=>put(e.base),'',{disabled:!changed,'data-tip':t('回到导演原来摆的样子')})),
+        btn(icon('close'),close,'cb-tool cb-pick-x',{'aria-label':t('盖回去'),'data-tip':t('把画面盖回去')})))
+      const none=!shot.clay&&!playing&&h('div',{className:'cb-clay-none'},
+        asked?group(span('',t('这一镜还没有白模')),sid&&chipIn(sid,'clapperboard-note:'+asked.id)?h(SaidQueued,{stay:true}):span('',t('已经让导演搭了'))):
+        group(span('',t('这一镜还没有白模')),btn(t('让导演搭一个'),ask,'cb-primary')))
+      const failed=shot.clay&&e?.error&&h('div',{className:'cb-clay-none'},span('',t('白模没打开')),btn(t('重试'),()=>{book.delete(key);tick()}))
+      return {on,button,close,row,layer:view||none||failed||null}
+    }
+    STYLES.push(`
+ .cb-view .cb-clay{position:absolute;inset:0;z-index:4;cursor:grab;touch-action:none;overflow:hidden}
+ .cb-view .cb-clay.on-thing{cursor:pointer}
+ .cb-view .cb-clay.held{cursor:grabbing}
+ .cb-view .cb-clay-under{position:absolute;inset:0;transition:clip-path 460ms cubic-bezier(.3,.8,.3,1);pointer-events:none}
+ .cb-view .cb-clay-under canvas{position:absolute;inset:0;width:100%;height:100%}
+ .cb-view .cb-clay-line{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;z-index:2;display:grid;place-items:center;cursor:ew-resize;touch-action:none;outline:none;transition:left 460ms cubic-bezier(.3,.8,.3,1)}
+ .cb-view .cb-clay.pulling .cb-clay-under,.cb-view .cb-clay.pulling .cb-clay-line{transition:none}
+ .cb-view .cb-clay.on-one .cb-clay-line{cursor:inherit}
+ .cb-view .cb-clay.on-one .cb-clay-line svg{cursor:ew-resize}
+ .cb-view .cb-clay-line::before{content:'';position:absolute;top:0;bottom:0;left:7px;width:2px;background:var(--ink);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+ .cb-view .cb-clay-line svg{position:relative;flex:none;width:44px;height:44px;margin:0 -14px;padding:13px;border-radius:50%;background:var(--ink);color:var(--stage);box-shadow:0 2px 8px rgba(0,0,0,.45);transition:translate 240ms var(--curve)}
+ .cb-view .cb-clay-line:focus-visible svg{outline:3px solid var(--blue)}
+ .cb-view .cb-clay-line.end svg{translate:-24px 0}
+ .cb-view .cb-clay-line.start svg{translate:24px 0}
+ .cb-view .cb-clay-side{position:absolute;top:calc(50% + 28px);padding:0 10px;border-radius:999px;background:var(--stage);color:var(--ink);font-size:13px;line-height:24px;white-space:nowrap;pointer-events:none;animation:cb-recam-in 240ms 300ms both}
+ .cb-view .cb-clay-side.l{right:14px}
+ .cb-view .cb-clay-side.r{left:14px}
+ .cb-view .cb-clay-dot{position:absolute;z-index:3;pointer-events:none;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);border:2px solid var(--white);box-shadow:0 1px 4px rgba(0,0,0,.4);transition:scale 140ms var(--curve)}
+ .cb-view .cb-clay-dot.at{scale:1.5}
+ .cb-view .cb-clay-dot.turn{display:grid;place-items:center;width:24px;height:24px;margin:-12px 0 0 -12px;background:var(--white);border:0;color:var(--accent)}
+ .cb-view .cb-clay-dot.turn svg{width:15px;height:15px}
+ .cb-view .cb-clay-dot.turn.at{scale:1.25}
+ .cb-view .cb-clay-tag{position:absolute;z-index:1;translate:-50% calc(-100% - 16px);padding:0 10px;border-radius:999px;background:var(--stage);color:var(--ink);font-size:13px;line-height:24px;white-space:nowrap;pointer-events:none}
+ .cb-view .cb-clay-say,.cb-view .cb-clay-none{position:absolute;z-index:3;left:16px;right:16px;bottom:44px;width:fit-content;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;
+  border-radius:16px;background:var(--raise);color:var(--ink);font-size:14px;line-height:20px;text-align:center;text-wrap:pretty;animation:cb-arrive 240ms var(--curve)}
+ .cb-view .cb-clay-say{pointer-events:none}
+ .cb-view .cb-clay-say.ask{padding:8px 8px 8px 16px;pointer-events:auto;cursor:default}
+ .cb-view .cb-clay-none{z-index:4;padding:8px 8px 8px 16px}
+ .cb-view:has(.cb-clay) .cb-saids{opacity:0}
+ @container (width < 1000px){
+  .cb-view .cb-under:has(>.cb-clay-row)>.cb-tools:not(.cb-pick-in)>.cb-group>[data-act="clay"]{display:flex}
+  .cb-view .cb-clay-word{display:none}
+  .cb-view .cb-clay-row .cb-pick-bar>.cb-group>button>svg{display:block}
+ }
+ @media (prefers-reduced-motion:reduce){.cb-view .cb-clay-under,.cb-view .cb-clay-line{transition:none}}
 `)
     // Before and after, one shot at a time: each side plays only its own take of the shot under the playhead. The shorter
     // take rests on its last frame, a little dimmed; while playing, this cut waits there until the old take is done.
@@ -11837,7 +13074,10 @@ SOFTWARE.
       const [spots,setSpots]=useState(['','']),[glanced,setGlanced]=useState(null)
       const v=versions.find(item=>item.label===label)
       const base=versions.find(item=>item.label===v.base)||versions[versions.indexOf(v)-1]
-      const {data:timeline,error:shotError,reload}=useLoad('shots',{film:id,version:label})
+      const {data:timeline,error:shotError,reload,reloadSame}=useLoad('shots',{film:id,version:label})
+      // The director can hand in a white model or new words under the same version: its shot list is then read again.
+      const listed=useRef(null)
+      useEffect(()=>{const was=listed.current;listed.current=[label,v.table];if(was&&was[0]===label&&was[1]!==v.table)reloadSame()},[label,v.table])
       const shots=timeline?.shots||[],shot=shots.find(s=>s.start<=frame&&s.end>frame)
       const video=useRef(),root=useRef(),pad=useRef()
       const [landed,setLanded]=useState(null)
@@ -11872,6 +13112,9 @@ SOFTWARE.
       const writing=useRef(false)
       writing.current=!!(lines.length||text)
       const ct=useCut({id,v,label,shots,sid,setOffer,fail,seek:seekWhenFree,data,muted,showChat,frame,playing,stop,go:()=>toggle(),unpick:pk.off,blocked:compareOn||drawing||!!lines.length})
+      // 白模 under the film (57-clay.js).
+      const clay=useClay({film:id,v,shot,frame,playing,sid,notes,refresh,fail,seek,stop,play:()=>toggle(),size,
+        blocked:compareOn||drawing||!!lines.length||ct.on||!!pk.cover||missing||!v.video,enter:()=>{split(false);quit();setMenu(false);showNotes(false)}})
       // Who is up on this board, for 「一屏只说一件事」 (21-say.js): the versions, 意见, a picked shot's row or the cut.
       const who=useAsking()
       useSayUp('versions',menu);useSayUp('notes',history);useSayUp('wall',pk.on||ct.on)
@@ -11968,6 +13211,7 @@ SOFTWARE.
           else if(lines.length)drop()
           else if(drawing)quit()
           else if(compare)reset()
+          else if(clay.on)clay.close()
           else if(pk.on)pk.off()
           else if(big.on)big.toggle()
           else return
@@ -12116,6 +13360,11 @@ SOFTWARE.
             putChip(sid,'recam:'+id+':'+nv.label+':'+n.shot.id,recamRef(id,nv.label,n,{caption:at?.caption,fps:nv.fps}),t('换个角度'))
             return added()
           }
+          if(n.kind==='clay'&&n.shot){
+            const k=clayKey(id,nv.label,n.shot.id)
+            putChip(sid,k,{...noteRef(id,n,{caption:at?.caption,fps:nv.fps,size}),key:k},t('白模'))
+            return added()
+          }
           // Explicitly adding a bare bookmark from the list is different from jumping to it on the strip.
           if(n.kind==='mark'&&!n.comment&&Number.isFinite(n.frame)){
             const s=shots.find(x=>x.start<=n.frame&&x.end>n.frame)
@@ -12209,7 +13458,7 @@ SOFTWARE.
       const finalTag=item=>film.final===item.label&&span('cb-final-tag'+(finalSent?'':' unsent'),t(finalSent?'定稿':'定稿 · 还没发'))
       const versionTip=nth(v)+(film.final===label?' · '+t(finalSent?'定稿':'定稿 · 还没发'):'')+' · '+stamp(v.at)
       const versionButton=btn(group(span('cb-version-cover',h(Cover,{film,label}),film.final===label&&finalSent&&span('cb-final-tag',t('定稿'))),span('cb-version-n',nth(v)),cut(stamp(v.at)),icon('down')),
-        ()=>{showNotes(false);setMenu(!menu)},'cb-version',{'aria-expanded':menu,...tipOf(versionTip,'right'),'aria-label':versionTip+t('。点开：换一版看、拆参考、下载、设为定稿')})
+        ()=>{showNotes(false);setMenu(!menu)},'cb-version',{'aria-expanded':menu,...tipOf(versionTip,'right'),'aria-label':versionTip+t('。点开：换一版看、拆参考、设为定稿')})
       const cover=shots[Math.min(3,shots.length-1)]
       // 「设为定稿」下面那句：跟着定稿那条现在真到哪了走（30-chat.js thingLive），条被删了就回到原来那句。
       const finalChip=sid?chipAt(sid,'final:'+id):null,finalAt=thingLive(sid,{source:finalChip?.r?.version===label?finalChip.source:finalTold&&finalTold.label===label?finalTold.source:''})
@@ -12227,8 +13476,6 @@ SOFTWARE.
           v.series?.pages?.length>0&&btn(group(icon('right'),div('cb-copy',h('b',null,t('看图文')+' · '+v.series.pages.length))),()=>{
             stop();setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
           },'cb-versions-act',{disabled:!!lines.length||drawing||ct.on}),
-          v.video&&h('a',{className:'cb-versions-act',href:url('video',{film:id,version:label,download:1,name:nth(v)}),download:true,title:t('把正在看的这一版存到电脑上')},icon('download'),
-            div('cb-copy',h('b',null,t('下载')))),
           // Already the final cut and the director knows: nothing left to press here (Host has no way to take it back).
           sid&&!(film.final===label&&finalSent)&&btn(group(icon('check'),div('cb-copy',h('b',null,t('设为定稿')),
               t(finalAt==='unsent'||finalAt==='queued'?saidLive(finalAt):film.final===label?'这一版已经是定稿':saidLive(finalAt)||'告诉导演：这一版就是最后一版'))),()=>run(async()=>{
@@ -12258,6 +13505,7 @@ SOFTWARE.
       const actions=group(
         div('cb-tools',div('cb-group',
           sid&&btn(group(icon('pen'),t('圈一下')),()=>{if(pk.on)pk.off();if(tipHub.state.cur==='first-cut')tipDo({type:'dismiss',key:'first-cut'});annotate()},drawing?'cb-on cb-pen':'cb-pen',{'aria-pressed':drawing,'data-tip':t(drawing?'在画面上圈出要改的地方，再写一句':'在画面上圈出要改的地方，写一句给导演'),'data-tip-at':'right'}),
+          !!v.video&&!missing&&clay.button,
           canCompare&&btn(group(icon('compare'),t('和上一版比')),()=>{if(pk.on)pk.off();quit();split(!compareOn)},compareOn?'cb-on':'',{'data-tip':t('这一版和上一版并排着看'),disabled:!!lines.length}),
           !!here.length&&btn(group(icon('chat'),t('意见')),()=>{stop();setMenu(false);showNotes(!history)},history?'cb-on':'',{'aria-expanded':history,'data-tip':t('你在这一版上圈过、说过的')})),
           // 拆参考 lives with the versions (the menu on the version button): one place, and this row stays short.
@@ -12265,8 +13513,10 @@ SOFTWARE.
           v.voice===true&&!studyBlocked&&!pk.on&&!offer&&btn(t('改口播和画面'),editVoice,'cb-series-open'),
           v.series?.pages?.length>0&&!drawing&&!lines.length&&!ct.on&&btn(t('视频和图文'),()=>{
             stop();showNotes(false);setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
-          },'cb-series-open'),undoPill),
-        pk.on&&pk.row())
+          },'cb-series-open'),undoPill,
+          // One place for it, always in sight: it saves the cut he is looking at (switching cuts is in the version menu).
+          v.video&&!missing&&h('a',{className:'cb-save',href:url('video',{film:id,version:label,download:1,name:nth(v)}),download:true,'aria-label':t('下载'),'data-tip':t('把正在看的这一版存到电脑上'),'data-tip-at':'left'},icon('download'),h('span',null,t('下载')))),
+        clay.on?clay.row:pk.on&&pk.row())
       const spot=spotOf(lines,size)
       const phrases=spot?[spot.y>70||spot.x<12||spot.x>88?'被切掉了':/字幕|标题|字样/.test(shot?.caption)?'字太小':'挡住了',
         shot&&shot.end-shot.start<=48?'太快':'太暗','不要这个']:[]
@@ -12281,12 +13531,12 @@ SOFTWARE.
         ct.layer,
         (missing||!v.video)?div('cb-error',t('成片不在了')):
         compareOn?h(Compare,{film:id,base,video,playing,shots,v,hold,stop,close:()=>split(false)}):
-        group(pk.cover,ct.plain&&h(Recam,{film:id,v,shot,frame,pk,playing,video:ready&&shownFrame===frame?video:{current:null},sid,notes,setOffer,refresh,fail}),!!shown.length&&h(Said,{marks:shown,size}),
+        group(pk.cover,ct.plain&&h(Recam,{film:id,v,shot,frame,pk,playing,video:ready&&shownFrame===frame?video:{current:null},sid,notes,setOffer,refresh,fail}),clay.layer,!!shown.length&&h(Said,{marks:shown,size}),
           inking?ready&&shownFrame===frame&&h(Ink,{size,lines,stroke}):h('button',{className:'cb-stop','aria-label':t(playing?'暂停':'播放'),onClick:()=>pk.press()||toggle()}),
           inking&&!!lines.length&&h(Write,{key:lines.length,strokes:lines,size,area:pad,phrases,text,edit:write,leave,
             undo:()=>{drop();root.current.focus({preventScroll:true})}}),
           !pk.cover&&ct.plain&&h(Retext,{id,v,label,shot,frame:ready?shownFrame:-1,playing,sid,video,notes,refresh,reload,fail,setOffer,tellAdded,off:inking||!!lines.length})),
-          issue&&!lines.length&&!drawing&&div('cb-say',issue),
+          issue&&!lines.length&&!drawing&&!clay.on&&div('cb-say',issue),
           // 「不行，我来圈」 just pressed: the pen is on, the picture says what to do with it.
           inking&&!!aim&&!aim.fromMark&&!lines.length&&div('cb-say cb-say-redo',t('圈出哪里不行，写一句'))))
       const panel=pk.wall
@@ -12828,6 +14078,11 @@ SOFTWARE.
  .cb-tools{min-height:44px;gap:8px;padding:0 16px;font-size:var(--f-text)}
  .cb-tools button{flex:none}
  .cb-tools>.cut{color:var(--sub);text-align:right}
+ .cb-view .cb-save{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:44px;padding:0 14px;border-radius:var(--r-full);color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}
+ .cb-view .cb-save:hover{background:var(--raise)}
+ .cb-view .cb-save:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+ .cb-save svg{flex:none;width:20px;height:20px}
+ @container (width < 580px){.cb-view .cb-save{width:44px;padding:0}.cb-save>span{display:none}}
  /* One look for the thing to press next, everywhere on the page: solid ink with the ground's colour for its words. Blue
     says only "this one is on / chosen"; it is never a button's fill. */
  .cb-primary,.cb-primary:hover{height:44px!important;min-width:90px!important;padding:0 20px!important;border:0!important;border-radius:var(--r-full)!important;

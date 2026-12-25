@@ -279,13 +279,13 @@ def load_plan(edl_arg: str, score_continuous: bool = False) -> dict:
                     f"base.timeline 镜头 {sid} 的帧范围 [{st}, {en}) 超出底版成片帧数"
                     f"（{b_video.name} 只有 {b_vinfo['frames']} 帧）"
                 )
-            if sid in b_map:
-                raise CtvError(f"base.timeline 里镜头号 {sid} 重复")
             shot = {"id": sid, "start": st, "end": en, "frames": en - st, "ui": s.get("ui") is True}
             b_shots.append(shot)
-            b_map[sid] = shot
+            # He split this shot in an earlier cut: both parts carry its number. The first one stands for its colour.
+            if sid not in b_map:
+                b_map[sid] = shot
+                b_index[sid] = len(b_shots) - 1
             b_order.append(sid)
-            b_index[sid] = len(b_shots) - 1
         base_cfg = {
             "version": b_ver,
             "video": b_video,

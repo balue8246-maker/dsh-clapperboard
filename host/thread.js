@@ -194,6 +194,15 @@ export async function deliveredChips(store, controller, filmId, reconciled) {
 export async function reconcileFilm(store, controller, filmId) {
   if (!isId(filmId)) return { ok: false, changed: false }
   return store.withFilmLock(filmId, async () => {
+    const { commit, notes, cut, ...result } = await planReconcileUnlocked(store, controller, filmId)
+    if (commit) await commit()
+    return result
+  })
+}
+
+// A delivery needs the actual sent notes and cut for its checks. Don't advance even the scan cursor if it refuses.
+export async function planReconcileUnlocked(store, controller, filmId) {
+    const writes = [], plan = {}
     const film = await store.getFilm(filmId)
     if (!film || !film.session || !film.session.id) return { ok: false, changed: false }
     const sessionId = film.session.id
@@ -247,7 +256,8 @@ export async function reconcileFilm(store, controller, filmId) {
         notesChanged = true
       }
       if (notesChanged) {
-        await store.writeNotes(filmId, notes)
+        plan.notes = notes
+        writes.push(() => store.writeNotes(filmId, notes))
         changed = true
       }
     }
@@ -259,7 +269,8 @@ export async function reconcileFilm(store, controller, filmId) {
         cut.sentAt = atOf(hit)
         cut.sentSeq = hit.seq
         cut.updatedAt = nowIso()
-        await writeCut(store, filmId, cut)
+        plan.cut = cut
+        writes.push(() => writeCut(store, filmId, cut))
         changed = true
       }
     }
@@ -270,18 +281,17 @@ export async function reconcileFilm(store, controller, filmId) {
         doc.arrangement.state = 'sent'
         doc.arrangement.sentAt = atOf(hit)
         doc.arrangement.sentSeq = hit.seq
-        await writeStoryDoc(store, filmId, doc)
+        writes.push(() => writeStoryDoc(store, filmId, doc))
         changed = true
       }
     }
-    if (changed) await store.touchFilm(filmId)
+    if (changed) writes.push(() => store.touchFilm(filmId))
 
     const cursor = Math.max(lastSeq, Number.isFinite(read.cursor) ? read.cursor : lastSeq)
     if (!sameSession || saved.lastSeq !== cursor || delivered.size !== before.length) {
-      await writeScan(store, filmId, sessionId, cursor, [...delivered].slice(-300))
+      writes.push(() => writeScan(store, filmId, sessionId, cursor, [...delivered].slice(-300)))
     }
-    return { ok: true, changed, cursor }
-  })
+    return { ...plan, ok: true, changed, cursor, commit: async () => { for (const write of writes) await write() } }
 }
 
 /**

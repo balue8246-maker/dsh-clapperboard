@@ -17,6 +17,8 @@ import { readCut } from './cut.js'
 import { readShelf } from './shelf.js'
 import { addSampleWall, listSamples } from './samples.js'
 import { cameraNotePaths } from './recam.js'
+import { clayLines } from './clay.js'
+import { layerLines } from './layers.js'
 import { setStatus } from './status.js'
 import { noteTool, toolSay } from './work.js'
 import { addStory, readStoryDoc, storyArrangementText } from './story.js'
@@ -328,6 +330,7 @@ function noteText(store, filmId, note, shotsDoc = null, context = {}) {
     lines.push(`  这条是对你在 ${ack.version} 说的「${ack.say}」${shots}回的「不行」：他认为那一处还没改对，照这条原话和带圈图接着改那一处。`)
   }
   if (note.kind === 'decision') lines.push(`  决定：${JSON.stringify(note.decision)}`)
+  if (note.kind === 'clay') lines.push(...clayLines(store, filmId, note))
   if (note.kind === 'camera') {
     const paths = cameraNotePaths(store, filmId, note)
     lines.push(`  机位：${JSON.stringify(note.camera)}`)
@@ -344,28 +347,30 @@ function noteText(store, filmId, note, shotsDoc = null, context = {}) {
   return lines.join('\n')
 }
 
-export function createTools({ store, getController, ready = Promise.resolve(), models, taste }) {
+export function createTools({ store, getController, ready = Promise.resolve(), models, extras, taste }) {
   const filmTool = {
     name: 'clapperboard_film',
     description: [
       'Clapperboard film library. Call with no arguments to get the film bound to the calling session: its title and the absolute subdirectory under the Clapperboard folder where all files for this film must go.',
       'action=list returns every film id, title, bound director session, latest version and note counts.',
+      'action=layers reads one version from the idea down: the brief, then for each shot its line, the picture it was filmed after and its white model, with the file each is in. Read it before remaking a shot or taking over a film.',
       'action=register adds a film (title, dir, optional id, optional session); if id already exists it only updates title / dir / session.',
       'Session defaults to the session calling this tool.',
     ].join(' '),
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'register'], description: 'Omit to get the film bound to the calling session.' },
+        action: { type: 'string', enum: ['list', 'register', 'layers'], description: 'Omit to get the film bound to the calling session.' },
         title: { type: 'string', description: 'register: film title.' },
         dir: { type: 'string', description: 'register: absolute path of the director working directory (may be empty).' },
-        id: { type: 'string', description: 'register: optional film id (lowercase letters, digits, . _ -).' },
+        id: { type: 'string', description: 'register: optional film id (lowercase letters, digits, . _ -). layers: film id; omit for the bound film.' },
+        version: { type: 'string', description: 'layers: version label; omit for the latest.' },
         session: { type: 'string', description: 'register: director session id; omit to bind the calling session.' },
       },
       additionalProperties: false,
     },
     output,
-    isConcurrencySafe: (args) => !args || !args.action || args.action === 'list',
+    isConcurrencySafe: (args) => !args || !args.action || args.action === 'list' || args.action === 'layers',
     async execute(args, exec) {
       await ready
       const a = args || {}
@@ -383,6 +388,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         lines.push(SKILL_LOCATION)
         if (taste) lines.push(await taste.forDirector())
         if (abilities) lines.push(abilities)
+        if (extras) lines.push(await extras.forDirector())
         await reconcileFilm(store, getController(), bound.id)
         const refs = await collectReferences(store, bound.id)
         lines.push('', '认可过的画面（后面每一镜都拿这些当参考）：')
@@ -418,6 +424,15 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
             return `- ${film.id}：${film.title}｜导演 ${director}｜最新 ${latest}｜待改 ${film.counts.sent} · 等你看 ${film.counts.review} · 过了 ${film.counts.passed}`
           }).join('\n'),
         }
+      }
+      if (a.action === 'layers') {
+        const film = a.id ? await store.getFilm(String(a.id)) : await filmBoundToSession(store, exec)
+        if (!film) return { text: a.id ? `没有这部片：${a.id}。用 clapperboard_film list 看真实片子 id。` : NO_BOUND_FILM }
+        const labels = (await store.readVersions(film.id)).filter((version) => version?.video).map((version) => String(version.label))
+        const label = a.version ? String(a.version) : labels.at(-1)
+        if (!label) return { text: '这部片还没有交过版本，想法在 dir 里的 BRIEF.md。' }
+        if (!labels.includes(label)) return { text: `没有 ${label} 这一版，现有：${labels.join('、')}。` }
+        return { text: (await layerLines(store, film, label)).join('\n') }
       }
       if (a.action === 'register') {
         const controller = getController()
@@ -490,6 +505,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
     name: 'clapperboard_publish',
     description: [
       'Deliver one version of a registered Clapperboard film from a delivery JSON file (produced by the codetovideo deliver step).',
+      'Include clay as a map from shot id to scene JSON path, relative to the delivery file or absolute.',
       'Validates the video and shot table (frame counts within 1), copies the share cut into Clapperboard media, writes the shot table and version, and records each answers[] reply back onto its note.',
       'Same label with a different file is rejected: use a new version label. Missing video on a migrated version is the one exception that may be backfilled.',
       'film is optional when this session is the film\'s bound director session; film in the delivery JSON may also be omitted then.',
@@ -526,6 +542,11 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
       if (result.answers) summary += `；回了 ${result.answers} 条批注`
       summary += '。'
       if (result.checking) summary += '这一版标着「导演还在检查」：现在接着检查；检查完没有要改的，用同一个版本号、同一个成片带上检查结果再交一次，标记就去掉；有要改的，改好交下一版并说明改了什么。'
+      // Without a white model he can only talk about a shot; said here because this is the moment there is time to make one.
+      const shots = (await store.readShots(result.film, result.label).catch(() => null))?.shots || []
+      const acted = shots.some((shot) => shot.clay) ? [] : shots.filter((shot) => shot.motion === 'model').map((shot) => shot.id)
+      if (acted.length) summary += `\n这一版还没有白模，他只能看，不能动手摆。先做这一步，再做别的：${acted.join('、')} 里有人走动或有运镜的，照 ${skillFile('references/clay.md')}「给一镜搭白模」的三条命令补上，用 deliver.py --clay-only 同一个版本号交，片子不变（写法见 ${skillFile('references/first-cut.md')} 第 3 节）。脸部特写和产品微距不用补，算不出来的先放下。`
+      if (result.unnamed?.length) summary += `\n${result.unnamed.join('、')} 照哪张图拍的没认出来，素材剪过或合成过，对不上生成记录。在剪辑表这一镜里写 picture（那张分镜图或首帧图的路径），用同一个版本号、同一个成片再交一次，以后改这一镜才找得到长相。只凭文字拍的不用管。`
       let delivered = null
       try { delivered = (await store.readVersions(result.film)).find((version) => version && version.label === result.label) } catch { /* the reminder is only a courtesy */ }
       return { text: withReminder(summary, versionWords(delivered)) }

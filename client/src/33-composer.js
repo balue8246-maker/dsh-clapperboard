@@ -105,6 +105,9 @@
       const round=(sfx='')=>[A,S,X].map(s=>s+sfx).join(',')
       STYLES.push(`
  .cb-composer-skin{display:contents}
+ /* the question card stands as wide as the box under it: at the host's own margins this column cuts off its button */
+ .cb-composer-skin [data-question-key]{padding-inline:11px}
+ .cb-composer-skin [data-question-key]>section{max-width:100%}
  ${ROOT}{padding:0 10px 12px 12px}
  .cb-composer-skin [data-content-phase="active"] ${ROOT.slice(18)}>[data-composer-dock]{order:-1;padding:32px 0 8px;flex-wrap:nowrap}
  ${C}{max-width:none;padding-top:10px;gap:2px;border-radius:16px;

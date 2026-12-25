@@ -34,7 +34,7 @@ STORE = (ROOT / "host" / "store.js").read_text(encoding="utf-8")
 TOP_FIELDS = {"fps", "size", "kind", "black", "print", "lens", "shots", "audio"}
 SHOT_FIELDS = {
     "id", "src", "kind", "in", "frames", "motion", "ui", "caption", "texts",
-    "speed", "push", "fit", "seq_fps", "layers", "form", "note",
+    "speed", "push", "fit", "seq_fps", "layers", "form", "note", "picture",
 }
 
 

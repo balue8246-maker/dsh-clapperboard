@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.11,<3.15"
 # dependencies = ["onnxruntime", "numpy", "pillow"]
 # ///
 """depth.py — 从一张画面估深度，输出 16 位深度 PNG（白模/重投影用）。

@@ -270,5 +270,13 @@ https://www.apache.org/licenses/LICENSE-2.0
 The depth feature downloads the ONNX conversion at runtime. No model weights
 are included in this distribution.
 
+YOLOX-tiny HumanArt and RTMPose-m Halpe26 (OpenMMLab MMPose) — Apache License 2.0
+https://github.com/open-mmlab/mmpose
+https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose
+https://www.apache.org/licenses/LICENSE-2.0
+
+Placing people in a white model downloads these two ONNX models at runtime. No
+model weights are included in this distribution.
+
 External tools such as FFmpeg and ffprobe, Python dependencies and services
 used with Clapperboard remain subject to their respective licenses or terms.

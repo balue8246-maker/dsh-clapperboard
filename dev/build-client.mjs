@@ -9,7 +9,20 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const src = join(root, 'client', 'src')
-export const built = () => readdirSync(src).filter((f) => f.endsWith('.js')).sort().map((f) => readFileSync(join(src, f), 'utf8')).join('')
+// The white model has one definition, the skill's (it runs there without the page): it is put in here whole, between
+// 54 and 56, each file in a scope of its own.
+const clay = () => {
+  const part = (f) => {
+    const s = readFileSync(join(root, 'skill', 'scripts', 'clay', f), 'utf8'), names = [...s.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1])
+    if (/^import /m.test(s)) throw Error(f + ' must not import: it runs in the page')
+    return '(()=>{\n' + s.replace(/^export /gm, '') + 'return {' + names.join(',') + '}\n})()'
+  }
+  return '    // skill/scripts/clay/core.mjs and look.mjs, put in by dev/build-client.mjs\n    const Clay={...' + part('core.mjs') + ',...' + part('look.mjs') + '}\n'
+}
+// [name, text] of every part, in order.
+export const parts = () => [...readdirSync(src).filter((f) => f.endsWith('.js')).map((f) => [f, readFileSync(join(src, f), 'utf8')]), ['55-clay.js', clay()]]
+  .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+export const built = () => parts().map((x) => x[1]).join('')
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = built()

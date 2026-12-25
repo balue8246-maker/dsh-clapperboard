@@ -204,7 +204,7 @@
           h('ol',{className:'cb-guide-steps'},
             step(1,guideSay(),t('说一句想拍什么'),t('写在中间，按「发给导演」。也可以丢进图片、视频或链接。')),
             step(2,guideMake(),t('导演做出第一版'),t('要等一阵。做好了，片子出现在中间。')),
-            step(3,guideMark(),t('圈、挑、拖，再按发送'),t('这些只是先记下，按了发送导演才收到。'))),
+            step(3,guideMark(),t('圈、挑、拖，再按发送'),t('想挪人、转镜头，点「白模」直接拖。都是先记下，按了发送导演才收到。'))),
           !list?(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
               div('cb-models-none',h('i',{className:'cb-models-spin','aria-hidden':true}),span('',t('正在检查这台电脑')))):
             h('div',{className:'cb-guide-ready'+(list.unsupported?' ask':''),role:'status'},(!ask||list.unsupported)&&modelsMark(ask?'denied':modelsSure(list)),
@@ -256,8 +256,8 @@
         firstRun.open=which=>{decided.current=true;which==='models'?setModels(true):which==='taste'?setTaste(true):setGuide(g=>g||'asked')}
         return ()=>{firstRun.open=()=>{}}
       },[])
-      // The first cut is there: say once what to do with it.
-      useEffect(()=>firstTime('first-cut',page=>[...page.querySelectorAll('.cb-view:not(.cb-void) .cb-tools .cb-pen')].find(b=>b.offsetWidth>0)||null,
+      // The first cut is there: say once what to do with it. Not while 白模 is open: he is already changing something, and it waits.
+      useEffect(()=>firstTime('first-cut',page=>page.querySelector('.cb-view [data-act="clay"][aria-pressed="true"]')?null:[...page.querySelectorAll('.cb-view:not(.cb-void) .cb-tools .cb-pen')].find(b=>b.offsetWidth>0)||null,
         t('片子好了。先看一遍；哪里想改，暂停后点「圈一下」。'),{pri:5,up:true}),[])
       function closeGuide(){
         try{localStorage.setItem(GUIDE_KEY,'1')}catch{}

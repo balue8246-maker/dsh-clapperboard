@@ -2,10 +2,10 @@
 // through t(), so it is not looked at here.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { parts as built } from '../dev/build-client.mjs'
 
-const dir = new URL('../client/src/', import.meta.url), HAN = /\p{Script=Han}/u
-const parts = readdirSync(dir).filter(f => f.endsWith('.js')).sort().map(f => [f, readFileSync(new URL(f, dir), 'utf8')])
+const HAN = /\p{Script=Han}/u
+const parts = built()
 
 // The dictionary as the page has it: the built parts run, up to the last table, with nothing behind them.
 function dictionary() {

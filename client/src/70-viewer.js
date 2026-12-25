@@ -94,7 +94,10 @@
       const [spots,setSpots]=useState(['','']),[glanced,setGlanced]=useState(null)
       const v=versions.find(item=>item.label===label)
       const base=versions.find(item=>item.label===v.base)||versions[versions.indexOf(v)-1]
-      const {data:timeline,error:shotError,reload}=useLoad('shots',{film:id,version:label})
+      const {data:timeline,error:shotError,reload,reloadSame}=useLoad('shots',{film:id,version:label})
+      // The director can hand in a white model or new words under the same version: its shot list is then read again.
+      const listed=useRef(null)
+      useEffect(()=>{const was=listed.current;listed.current=[label,v.table];if(was&&was[0]===label&&was[1]!==v.table)reloadSame()},[label,v.table])
       const shots=timeline?.shots||[],shot=shots.find(s=>s.start<=frame&&s.end>frame)
       const video=useRef(),root=useRef(),pad=useRef()
       const [landed,setLanded]=useState(null)
@@ -129,6 +132,9 @@
       const writing=useRef(false)
       writing.current=!!(lines.length||text)
       const ct=useCut({id,v,label,shots,sid,setOffer,fail,seek:seekWhenFree,data,muted,showChat,frame,playing,stop,go:()=>toggle(),unpick:pk.off,blocked:compareOn||drawing||!!lines.length})
+      // 白模 under the film (57-clay.js).
+      const clay=useClay({film:id,v,shot,frame,playing,sid,notes,refresh,fail,seek,stop,play:()=>toggle(),size,
+        blocked:compareOn||drawing||!!lines.length||ct.on||!!pk.cover||missing||!v.video,enter:()=>{split(false);quit();setMenu(false);showNotes(false)}})
       // Who is up on this board, for 「一屏只说一件事」 (21-say.js): the versions, 意见, a picked shot's row or the cut.
       const who=useAsking()
       useSayUp('versions',menu);useSayUp('notes',history);useSayUp('wall',pk.on||ct.on)
@@ -225,6 +231,7 @@
           else if(lines.length)drop()
           else if(drawing)quit()
           else if(compare)reset()
+          else if(clay.on)clay.close()
           else if(pk.on)pk.off()
           else if(big.on)big.toggle()
           else return
@@ -373,6 +380,11 @@
             putChip(sid,'recam:'+id+':'+nv.label+':'+n.shot.id,recamRef(id,nv.label,n,{caption:at?.caption,fps:nv.fps}),t('换个角度'))
             return added()
           }
+          if(n.kind==='clay'&&n.shot){
+            const k=clayKey(id,nv.label,n.shot.id)
+            putChip(sid,k,{...noteRef(id,n,{caption:at?.caption,fps:nv.fps,size}),key:k},t('白模'))
+            return added()
+          }
           // Explicitly adding a bare bookmark from the list is different from jumping to it on the strip.
           if(n.kind==='mark'&&!n.comment&&Number.isFinite(n.frame)){
             const s=shots.find(x=>x.start<=n.frame&&x.end>n.frame)
@@ -466,7 +478,7 @@
       const finalTag=item=>film.final===item.label&&span('cb-final-tag'+(finalSent?'':' unsent'),t(finalSent?'定稿':'定稿 · 还没发'))
       const versionTip=nth(v)+(film.final===label?' · '+t(finalSent?'定稿':'定稿 · 还没发'):'')+' · '+stamp(v.at)
       const versionButton=btn(group(span('cb-version-cover',h(Cover,{film,label}),film.final===label&&finalSent&&span('cb-final-tag',t('定稿'))),span('cb-version-n',nth(v)),cut(stamp(v.at)),icon('down')),
-        ()=>{showNotes(false);setMenu(!menu)},'cb-version',{'aria-expanded':menu,...tipOf(versionTip,'right'),'aria-label':versionTip+t('。点开：换一版看、拆参考、下载、设为定稿')})
+        ()=>{showNotes(false);setMenu(!menu)},'cb-version',{'aria-expanded':menu,...tipOf(versionTip,'right'),'aria-label':versionTip+t('。点开：换一版看、拆参考、设为定稿')})
       const cover=shots[Math.min(3,shots.length-1)]
       // 「设为定稿」下面那句：跟着定稿那条现在真到哪了走（30-chat.js thingLive），条被删了就回到原来那句。
       const finalChip=sid?chipAt(sid,'final:'+id):null,finalAt=thingLive(sid,{source:finalChip?.r?.version===label?finalChip.source:finalTold&&finalTold.label===label?finalTold.source:''})
@@ -484,8 +496,6 @@
           v.series?.pages?.length>0&&btn(group(icon('right'),div('cb-copy',h('b',null,t('看图文')+' · '+v.series.pages.length))),()=>{
             stop();setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
           },'cb-versions-act',{disabled:!!lines.length||drawing||ct.on}),
-          v.video&&h('a',{className:'cb-versions-act',href:url('video',{film:id,version:label,download:1,name:nth(v)}),download:true,title:t('把正在看的这一版存到电脑上')},icon('download'),
-            div('cb-copy',h('b',null,t('下载')))),
           // Already the final cut and the director knows: nothing left to press here (Host has no way to take it back).
           sid&&!(film.final===label&&finalSent)&&btn(group(icon('check'),div('cb-copy',h('b',null,t('设为定稿')),
               t(finalAt==='unsent'||finalAt==='queued'?saidLive(finalAt):film.final===label?'这一版已经是定稿':saidLive(finalAt)||'告诉导演：这一版就是最后一版'))),()=>run(async()=>{
@@ -515,6 +525,7 @@
       const actions=group(
         div('cb-tools',div('cb-group',
           sid&&btn(group(icon('pen'),t('圈一下')),()=>{if(pk.on)pk.off();if(tipHub.state.cur==='first-cut')tipDo({type:'dismiss',key:'first-cut'});annotate()},drawing?'cb-on cb-pen':'cb-pen',{'aria-pressed':drawing,'data-tip':t(drawing?'在画面上圈出要改的地方，再写一句':'在画面上圈出要改的地方，写一句给导演'),'data-tip-at':'right'}),
+          !!v.video&&!missing&&clay.button,
           canCompare&&btn(group(icon('compare'),t('和上一版比')),()=>{if(pk.on)pk.off();quit();split(!compareOn)},compareOn?'cb-on':'',{'data-tip':t('这一版和上一版并排着看'),disabled:!!lines.length}),
           !!here.length&&btn(group(icon('chat'),t('意见')),()=>{stop();setMenu(false);showNotes(!history)},history?'cb-on':'',{'aria-expanded':history,'data-tip':t('你在这一版上圈过、说过的')})),
           // 拆参考 lives with the versions (the menu on the version button): one place, and this row stays short.
@@ -522,8 +533,10 @@
           v.voice===true&&!studyBlocked&&!pk.on&&!offer&&btn(t('改口播和画面'),editVoice,'cb-series-open'),
           v.series?.pages?.length>0&&!drawing&&!lines.length&&!ct.on&&btn(t('视频和图文'),()=>{
             stop();showNotes(false);setMenu(false);showAlbum({label,index:Math.max(0,v.series.pages.findIndex(p=>p.id===shot?.id))})
-          },'cb-series-open'),undoPill),
-        pk.on&&pk.row())
+          },'cb-series-open'),undoPill,
+          // One place for it, always in sight: it saves the cut he is looking at (switching cuts is in the version menu).
+          v.video&&!missing&&h('a',{className:'cb-save',href:url('video',{film:id,version:label,download:1,name:nth(v)}),download:true,'aria-label':t('下载'),'data-tip':t('把正在看的这一版存到电脑上'),'data-tip-at':'left'},icon('download'),h('span',null,t('下载')))),
+        clay.on?clay.row:pk.on&&pk.row())
       const spot=spotOf(lines,size)
       const phrases=spot?[spot.y>70||spot.x<12||spot.x>88?'被切掉了':/字幕|标题|字样/.test(shot?.caption)?'字太小':'挡住了',
         shot&&shot.end-shot.start<=48?'太快':'太暗','不要这个']:[]
@@ -538,12 +551,12 @@
         ct.layer,
         (missing||!v.video)?div('cb-error',t('成片不在了')):
         compareOn?h(Compare,{film:id,base,video,playing,shots,v,hold,stop,close:()=>split(false)}):
-        group(pk.cover,ct.plain&&h(Recam,{film:id,v,shot,frame,pk,playing,video:ready&&shownFrame===frame?video:{current:null},sid,notes,setOffer,refresh,fail}),!!shown.length&&h(Said,{marks:shown,size}),
+        group(pk.cover,ct.plain&&h(Recam,{film:id,v,shot,frame,pk,playing,video:ready&&shownFrame===frame?video:{current:null},sid,notes,setOffer,refresh,fail}),clay.layer,!!shown.length&&h(Said,{marks:shown,size}),
           inking?ready&&shownFrame===frame&&h(Ink,{size,lines,stroke}):h('button',{className:'cb-stop','aria-label':t(playing?'暂停':'播放'),onClick:()=>pk.press()||toggle()}),
           inking&&!!lines.length&&h(Write,{key:lines.length,strokes:lines,size,area:pad,phrases,text,edit:write,leave,
             undo:()=>{drop();root.current.focus({preventScroll:true})}}),
           !pk.cover&&ct.plain&&h(Retext,{id,v,label,shot,frame:ready?shownFrame:-1,playing,sid,video,notes,refresh,reload,fail,setOffer,tellAdded,off:inking||!!lines.length})),
-          issue&&!lines.length&&!drawing&&div('cb-say',issue),
+          issue&&!lines.length&&!drawing&&!clay.on&&div('cb-say',issue),
           // 「不行，我来圈」 just pressed: the pen is on, the picture says what to do with it.
           inking&&!!aim&&!aim.fromMark&&!lines.length&&div('cb-say cb-say-redo',t('圈出哪里不行，写一句'))))
       const panel=pk.wall

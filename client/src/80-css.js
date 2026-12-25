@@ -393,6 +393,11 @@
  .cb-tools{min-height:44px;gap:8px;padding:0 16px;font-size:var(--f-text)}
  .cb-tools button{flex:none}
  .cb-tools>.cut{color:var(--sub);text-align:right}
+ .cb-view .cb-save{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:44px;padding:0 14px;border-radius:var(--r-full);color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}
+ .cb-view .cb-save:hover{background:var(--raise)}
+ .cb-view .cb-save:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+ .cb-save svg{flex:none;width:20px;height:20px}
+ @container (width < 580px){.cb-view .cb-save{width:44px;padding:0}.cb-save>span{display:none}}
  /* One look for the thing to press next, everywhere on the page: solid ink with the ground's colour for its words. Blue
     says only "this one is on / chosen"; it is never a button's fill. */
  .cb-primary,.cb-primary:hover{height:44px!important;min-width:90px!important;padding:0 20px!important;border:0!important;border-radius:var(--r-full)!important;

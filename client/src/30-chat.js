@@ -112,7 +112,7 @@ SOFTWARE.
       return revealChat(sid)
     }
     // ---- Which chip stands for what: this one place. A chip a board puts in carries what it is about in its own ref, its
-    // key (story:<film>, cast:<film>:<card>, ask:<film>:<version>:<shot>:<look>, wall:<film>:<set>, recam:<film>:<version>:<shot>,
+    // key (story:<film>, cast:<film>:<card>, ask:<film>:<version>:<shot>:<look>, wall:<film>:<set>, recam:<film>:<version>:<shot>, clay:<film>:<version>:<shot>,
     // retext:<film>:<version>:<shot>:<line>), so a board that comes back after a remount or another film finds its chip in the
     // composer, never in its own memory. A chip's source (clapperboard-note:<id>) works as a key too. Putting a chip under a
     // key that is there replaces it; a chip that cannot come out stops the change before anything has moved.
@@ -435,7 +435,7 @@ SOFTWARE.
     // answer 灯里的回答 | final 定稿 | cut 我的拼法 | story 故事 | ask 要小样。纯函数。
     function thingOf(c){
       const m=/^clapperboard-(note|cut|ask|story|study):(.*)$/.exec(c.source)||[],r=c.r||{},key=String(r.key||''),type=m[1]||'note'
-      const kind=type!=='note'?type:r.final?'final':r.retext?'retext':key.startsWith('recam:')?'recam':key.startsWith('wall:')?'sample':
+      const kind=type!=='note'?type:r.final?'final':r.retext?'retext':key.startsWith('recam:')?'recam':key.startsWith('clay:')?'clay':key.startsWith('wall:')?'sample':
         key.startsWith('cast:')?'card':r.decisionAt||r.q?'answer':r.words==='看的时候在这里点了一下'?'mark':'note'
       return {source:c.source,type,id:m[2]||r.id,kind,film:r.film,chip:c}
     }

@@ -3,6 +3,7 @@ import { mkdir, readFile, realpath, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { isId, newFilmId, nowIso, textNoteWords } from './store.js'
 import { cameraNotePaths } from './recam.js'
+import { clayLines } from './clay.js'
 import { observeSession } from './work.js'
 
 export function sessionControllerFrom(ctx) {
@@ -203,6 +204,7 @@ export function composeMessage(store, film, versions, notes) {
       if (note.image) line = withImageLine(line, store, film.id, note.image)
       if (follow && follow.image) line = withImageLine(line, store, film.id, follow.image)
       lines.push(line)
+      if (note.kind === 'clay') lines.push(...clayLines(store, film.id, note))
       if (note.kind === 'camera') {
         const paths = cameraNotePaths(store, film.id, note)
         lines.push(`   机位：${JSON.stringify(note.camera)}`)

@@ -1,0 +1,7 @@
+{
+  "body": {"shape":"square", "width":7, "depth":4, "height":8, "bevel":0.36, "material":"glass", "color":"#e3f3fa", "liquid":"#cd803d"},
+  "cap": {"radius":1.7, "height":2, "material":"metal", "color":"#383b38"},
+  "stage":"plain", "background":"#c6b7a6", "light":"clean",
+  "start":[-12,6,46.5], "end":[10,4,42.5], "spin":0,
+  "size":[1280,720], "fps":24, "frames":96
+}

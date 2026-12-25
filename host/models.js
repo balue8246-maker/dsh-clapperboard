@@ -15,7 +15,6 @@ const local = [
   ['ffmpeg', 'ffmpeg', '到 ffmpeg.org 下载并安装完整版。', 'local.ffmpeg'],
   ['text', '中文字体', '请在系统字体册里安装中文字体。', 'local.text'],
   ['chrome', 'Chrome（只在录界面时需要）', '到 google.com/chrome 安装 Chrome。'],
-  ['blender', 'Blender（做三维画面时用）', '到 blender.org 安装 Blender。', 'local.blender'],
   ['node', 'Node.js', '到 nodejs.org 安装长期支持版。', 'local.node'],
   ['codex', 'Codex（也可以用来出图）', '请安装 Codex 并登录。', 'local.codex'],
 ]

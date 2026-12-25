@@ -1,0 +1,6 @@
+{
+  "body": {"shape":"can", "radius":3.3, "height":12, "material":"metal", "color":"#eb9355"},
+  "stage":"plain", "background":"#c6b7a6", "light":"side",
+  "start":[0,6,55], "end":[0,4,51], "spin":15,
+  "size":[1280,720], "fps":24, "frames":96
+}

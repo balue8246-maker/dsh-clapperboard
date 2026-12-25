@@ -26,7 +26,7 @@
 | `local.ffmpeg` | 解码、编码、响度 | 有没有 drawtext、libass | 文字一律用 PIL 画 |
 | `local.python` | 全部脚本 | uv，或带 numpy、opencv、pillow、librosa 的 Python | 必配 |
 | `local.text` | 画中文字 | 系统里要有 CJK 字体 | 必配 |
-| `local.blender` | 3D 镜头 | 只用脚本建场景 | 片子里没有 3D 镜头就不需要 |
+| `local.blender` | 产品镜头不走样、3D 镜头 | 照 `references/product.md`；由负责人在「模型」→「高阶功能」里打开，自动下载，导演不自己装 | 片子里没有标签、瓶形不能错的镜头就不需要 |
 | `local.node` | HTML、Canvas 动效层，HyperFrames | — | 用 Python 画 |
 
 ## 片型决定哪些必配

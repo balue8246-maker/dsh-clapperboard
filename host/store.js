@@ -291,6 +291,12 @@ export function createStore({
     }
   }
 
+  // Changes whenever this version's shot list is written again: a white model or new words can come in under the same label.
+  async function shotsStamp(id, label) {
+    if (!isId(id) || !isId(label)) return 0
+    try { return Math.round((await stat(shotsPath(id, label))).mtimeMs) } catch { return 0 }
+  }
+
   async function writeShots(id, label, shots) {
     await atomicWrite(shotsPath(id, label), JSON.stringify(shots, null, 2) + '\n')
   }
@@ -370,6 +376,8 @@ export function createStore({
           await copyFileIfExists(mediaPath(sourceId, label), join(tempDir, 'media', `${label}.mp4`))
           await copyFileIfExists(shotsPath(sourceId, label), join(tempDir, 'shots', `${label}.json`))
           await copyTreeIfExists(thumbsDir(sourceId, label), join(tempDir, 'thumbs', label))
+          await copyTreeIfExists(join(filmDir(sourceId), 'clay', label), join(tempDir, 'clay', label))
+          await (await import('./layers.js')).copyLayers(filmDir(sourceId), tempDir, label)
           const key = latest.series?.key
           if (typeof key === 'string' && /^[a-f0-9-]{36}$/.test(key)) {
             await copyTreeIfExists(join(filmDir(sourceId), 'series', key), join(tempDir, 'series', key))
@@ -457,6 +465,13 @@ export function createStore({
       }
       return { film }
     }))
+  }
+
+  // A note's picture goes with the note. The picture of a white model he moved has the model itself beside it.
+  async function dropImage(filmId, image) {
+    const path = imageAbs(filmId, image)
+    await unlink(path).catch(() => {})
+    if (/^clay\/edit\/[^/]+\.png$/.test(image)) await unlink(path.replace(/png$/, 'json')).catch(() => {})
   }
 
   async function purgeFilm(id) {
@@ -717,7 +732,7 @@ export function createStore({
           notes[index] = note
           await writeNotes(filmId, notes)
           for (const entry of removed) {
-            if (entry && entry.image) await unlink(imageAbs(filmId, entry.image)).catch(() => {})
+            if (entry && entry.image) await dropImage(filmId, entry.image)
           }
           await touchFilm(filmId)
           return { note: noteWithImagePaths(filmId, note), trimmed: removed.length }
@@ -729,9 +744,9 @@ export function createStore({
         // it would have cleared is then what there was before this cleanup existed.
         await clearSamplePickForDeletedNote(storeSelf, filmId, noteId, gone).catch(() => {})
         await clearCardLocksForDeletedNote(storeSelf, filmId, noteId, notes).catch(() => {})
-        if (gone.image) await unlink(imageAbs(filmId, gone.image)).catch(() => {})
+        if (gone.image) await dropImage(filmId, gone.image)
         for (const entry of gone.thread || []) {
-          if (entry && entry.image) await unlink(imageAbs(filmId, entry.image)).catch(() => {})
+          if (entry && entry.image) await dropImage(filmId, entry.image)
         }
         if (gone.kind === 'decision' && gone.decision && gone.decision.final !== undefined) {
           const previous = [...notes].reverse().find((item) => item && item.kind === 'decision'
@@ -911,7 +926,7 @@ export function createStore({
     }
     for (const record of records) {
       for (const image of trashImages(record)) {
-        if (!used.has(image)) await unlink(imageAbs(filmId, image)).catch(() => {})
+        if (!used.has(image)) await dropImage(filmId, image)
       }
     }
   }
@@ -1063,7 +1078,7 @@ export function createStore({
         if (decision && decision.final === undefined && decision.id !== undefined && notes.some(n =>
           n && n.kind === 'decision' && n.decision && n.decision.final === undefined
           && n.decision.version === decision.version && n.decision.id === decision.id && newer(n))) return { error: 'trash_changed' }
-        if (old.kind === 'camera' && old.shot && notes.some(n => n && n.kind === 'camera' && n.version === old.version
+        if (['camera', 'clay'].includes(old.kind) && old.shot && notes.some(n => n && n.kind === old.kind && n.version === old.version
           && n.shot && String(n.shot.id) === String(old.shot.id) && newer(n))) return { error: 'trash_changed' }
         for (const [changes, read] of [[record.samples, readSamples], [record.cards, readCards]]) {
           if (!Array.isArray(changes) || !changes.length) continue
@@ -1523,6 +1538,7 @@ export function createStore({
     mediaPath,
     thumbsDir,
     imageAbs,
+    dropImage,
     listFilms,
     getFilm,
     readVersions,
@@ -1530,6 +1546,7 @@ export function createStore({
     readNotes,
     writeNotes,
     readShots,
+    shotsStamp,
     writeShots,
     writeImageRaw,
     touchFilm,

@@ -154,7 +154,7 @@
       if(p.kind==='checking')return {text:t('导演还在检查这一版'),acts:[]}
       if(p.kind==='older')return {text:put('你在看第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
       if(p.kind==='cast')return {text:put('导演出了样子给你挑 · {n} 项',{n:p.n}),acts:[{id:'cast',label:t('看看'),main:true}]}
-      if(p.kind==='waiting')return {text:put('导演有 {n} 件事等你回',{n:p.n}),acts:[{id:'lamp',label:t('看看')}]}
+      if(p.kind==='waiting')return {text:put('导演有 {n} 件事等你回',{n:p.n}),short:put('{n} 件等你回',{n:p.n}),acts:[{id:'lamp',label:t('看看')}]}
       if(p.kind==='start')return {text:t('说一句想拍什么，按发送'),acts:[]}
       return null
     }
@@ -323,15 +323,18 @@
     // 工具行下面的那一行。位置一直留着（空着也占这一行的高），所以它出现、换话、走掉，画面和胶片都不动。
     // over：还没有片、板子上摆着故事的时候（30-chat.js Void），这一行在板头下面，故事让出这一行的高。那时不说「说一句
     // 想拍什么」（他已经说过了），别的照说：发没发出去、导演做到哪了、你有几条还没发。
-    // 放不下的时候换短句，不截断：先按长句量一次，装不下才换（.cb-turn-tight，样式在下面）；短句也装不下，「看看」先收起。
+    // 放不下的时候换短句，不截断：先按长句量一次，装不下才换（.cb-turn-tight，样式在下面）；短句也装不下，「看看」先收起；
+    // 收起了还装不下（刚换完角度，多出「撤销」），只留「去发送」：几条没发，输入口里看得见。
     function turnFit(pill){
       if(!pill)return
-      pill.classList.remove('cb-turn-tight','cb-turn-least')
+      pill.classList.remove('cb-turn-tight','cb-turn-least','cb-turn-bare')
       // 按小数量：scrollWidth 是取整的，差半个像素也会出省略号。
       const wide=s=>pill.querySelector(s)?.getBoundingClientRect().width||0
       const tight=wide('.cb-turn-long')>wide('.cb-turn-text')+.05
       pill.classList.toggle('cb-turn-tight',tight)
-      pill.classList.toggle('cb-turn-least',tight&&wide('.cb-turn-short')>wide('.cb-turn-say')+.05)
+      const over=()=>wide('.cb-turn-short')>wide('.cb-turn-say')+.05,least=tight&&over()
+      pill.classList.toggle('cb-turn-least',least)
+      pill.classList.toggle('cb-turn-bare',least&&over())
     }
     function TurnFit({long,short}){
       const at=useRef(),fit=()=>turnFit(at.current?.closest('.cb-turn-pill'))
@@ -409,6 +412,11 @@
  .cb-turn-pill.cb-turn-tight .cb-turn-act{padding:0 8px}
  .cb-turn-pill.cb-turn-least[data-kind=unsent] .cb-turn-act[aria-expanded]{display:none}
  .cb-turn-pill.cb-turn-least[data-kind=unsent] .cb-turn-main{margin-left:8px}
+ .cb-turn-pill.cb-turn-bare[data-kind=unsent]{padding-left:0}
+ .cb-turn-pill.cb-turn-bare[data-kind=unsent] .cb-turn-say{display:none}
+ .cb-turn-pill.cb-turn-bare[data-kind=unsent] .cb-turn-main{margin-left:0}
+ /* Nothing but 看看 left of it: the lamp above carries the same number. */
+ .cb-turn-pill.cb-turn-least[data-kind=waiting]{display:none}
  .cb-turn-why{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub)}
  /* 有原因跟在后面时，让的是原因，前面那句不截 */
  .cb-turn-pill:has(.cb-turn-why) .cb-turn-text{flex:none}

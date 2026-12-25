@@ -367,6 +367,24 @@ class SpliceTest(unittest.TestCase):
         self.assertIsNotNone(j["base_original"])
         self.assertIn("L_diff", j["base_original"])
 
+    def test_a_shot_he_split_before_can_be_cut_again(self):
+        base = self.dir / "base.mp4"
+        write_video(base, solid_frames([(200, 60, 60)] * 6 + [(60, 200, 60)] * 6 + [(200, 60, 60)] * 6))
+        take = self.dir / "take.mp4"
+        write_video(take, solid_frames([(150, 90, 60)] * 6))
+        spec = self.make_base(base, [{"id": "a", "start": 0, "end": 6}, {"id": "b", "start": 6, "end": 12}, {"id": "a", "start": 12, "end": 18}])
+        edl = self.base_edl([
+            {"id": "a", "src": str(base), "in": 0, "out": 6, "from": "v28"},
+            {"id": "a", "src": str(take), "in": 0, "out": 6, "from": "v29"},
+            {"id": "b", "src": str(base), "in": 6, "out": 12, "from": "v28"},
+        ], base=spec)
+        path = self.dir / "edl.json"
+        self.write_json(path, edl)
+        out = self.dir / "out.mp4"
+        rc, _, err = self.run_splice(["--edl", str(path), "--out", str(out), "--timeline-out", str(self.dir / "t.json")])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual([(s["id"], s["end"] - s["start"]) for s in json.loads((self.dir / "t.json").read_text("utf-8"))["shots"]], [("a", 6), ("a", 6), ("b", 6)])
+
     def test_color_match_reference_from_match(self):
         base_video = self.dir / "base.mp4"
         write_video(base_video, [pattern_frame(64, 36, i, base=(120, 120, 120)) for i in range(8)])

@@ -732,6 +732,12 @@ def main(argv=None) -> int:
     # ---- 不动 / 刀长
     shot_local: list[dict] = []
     d_promo = None
+    # 产品镜头（product_shot.py 拍的真立体）慢推、慢转都成立：它那几段不按「不动」算，别的镜照旧。
+    product = np.zeros(max(0, n - 1), bool)
+    for sh in shots:
+        if sh.get("motion") == "product":
+            product[max(0, int(sh["start"])):max(0, min(n, int(sh["end"])) - 1)] = True
+
     if is_ui_film and not shots:
         for name in ("最长不动", "不动占比", "界面镜"):
             item(None, name, "没量：没有能用的镜头表，分不出镜头（见「镜头表」一项）")
@@ -747,6 +753,7 @@ def main(argv=None) -> int:
                 m = _mask_ui_still(d_slice, preset["ui_area"], hold_ui)
             else:
                 m = still_mask(d_slice, a.still_thr, hold_old)
+            m = m & ~product[st:en - 1]
             global_still[st:en - 1] = m
             stats = _shot_stats(st, en, m, vfps)
             stats.update({"shot": sh, "use_ui": use_ui})
@@ -805,6 +812,9 @@ def main(argv=None) -> int:
         else:
             d_promo, vfps = still_diffs(p)
             still = still_mask(d_promo, a.still_thr, hold_old)
+        still = still & ~product[:len(still)]
+        if is_story:
+            bare = bare & ~product[:len(bare)]
         best, bs, cur, cs = 0, 0, 0, 0
         for i, m in enumerate(still & ~known_black[:len(still)] if known_black.any() else still):
             cur = cur + 1 if m else 0
@@ -832,16 +842,18 @@ def main(argv=None) -> int:
         for sh in shots:
             st, en = max(0, int(sh["start"])), min(n, int(sh["end"]))
             m = (still[st:en - 1] & ~known_black[st:en - 1] if is_story
-                 else still_mask(d_promo[st:en - 1], a.still_thr, hold_old))
+                 else still_mask(d_promo[st:en - 1], a.still_thr, hold_old)) & ~product[st:en - 1]
             stats = _shot_stats(st, en, m, vfps)
             stats.update({"shot": sh, "use_ui": False})
             shot_local.append(stats)
 
     if tl and tl.get("shots"):
         tf = float(tl.get("fps", a.fps))
-        lens = np.array([(s["end"] - s["start"]) / tf for s in tl["shots"]])
-        med = float(np.median(lens))
-        if cfg["max_median_shot"] is None:
+        lens = np.array([(s["end"] - s["start"]) / tf for s in tl["shots"] if s.get("motion") != "product"])
+        med = float(np.median(lens)) if len(lens) else 0.0
+        if not len(lens):
+            item(None, "刀长", "整片都是产品镜头，长短不限，不判")
+        elif cfg["max_median_shot"] is None:
             not_applicable("刀长", f"中位 {med:.2f}s、最长 {lens.max():.2f}s、共 {len(lens)} 刀（讲故事的片子不看刀长，也没有单镜上限）")
         else:
             item(med <= cfg["max_median_shot"], "刀长",
@@ -850,8 +862,8 @@ def main(argv=None) -> int:
             not_applicable("刀长变化", "讲故事的片子不看镜头长短错没错开")
             if any(sh["ui"] for sh in shots):
                 not_applicable("界面镜", "标了 ui:true 的镜在这类片子里和别的镜一样量；主要演界面的片子，剪辑表写 \"kind\": \"ui\"")
-        elif is_ui_film and len(lens) < 2:
-            item(None, "刀长变化", f"只有 {len(lens)} 刀，不定刀长变化（界面片单片不判）")
+        elif not len(lens) or is_ui_film and len(lens) < 2:
+            item(None, "刀长变化", f"只有 {len(lens)} 刀，不定刀长变化（界面片单片不判）" if len(lens) else "整片都是产品镜头，不判")
         else:
             vals, cnts = np.unique(np.round(lens * tf).astype(int), return_counts=True)
             top = float(cnts.max() / len(lens))

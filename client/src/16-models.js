@@ -429,10 +429,13 @@
         div('cb-first-body',div('cb-first-col',
           !list&&(error?div('cb-models-none',span('',t('没查到这台电脑的情况。')),btn(t('再查一次'),()=>{modelsPut(undefined);modelsLoad()},'cb-models-act')):
             div('cb-models-none',h('i',{className:'cb-models-spin','aria-hidden':true}),span('',t('正在检查这台电脑')))),
+          // The switch asks nothing of the check above: a computer that cannot be checked can still turn it on.
+          !list&&h(Extras),
           list&&group(
             h(ModelsVerdict,{list,focus,fill:id=>seek({id})}),
             h('h3',{className:'cb-models-label'},t('模型服务')),
             div('cb-models-group',data.providers.map(p=>h(ModelsProvider,{key:p.id,p,focus:p.id===focus,sought:sought?.id===p.id?sought:null,denied:abilities.filter(r=>r.via===p.id&&r.state==='denied')}))),
+            h(Extras),
             div('cb-models-group'+(all?' open':''),
               btn(group(h('b',null,t('全部能力和工具')),span('cb-grow'),icon(all?'down':'next')),()=>more(!all),'cb-models-head',{'aria-expanded':all}),
               all&&div('cb-models-all',

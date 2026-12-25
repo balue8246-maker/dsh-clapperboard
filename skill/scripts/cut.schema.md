@@ -28,9 +28,10 @@
 | `kind` | `gen-video`\|`gen-still`\|`code`\|`blender`\|`live` | 不写可 | 来源类别，`validate` 认这 5 个；抄进 timeline，不决定怎么处理（按 src 文件类型自动判断） |
 | `in` | 整数 | 0 | 从 src（按项目 fps 规整后）的第几帧开始；`halfcut.py` / `voice.py` 也读。取帧区间 `[in, in+span)` 越界渲染时报错（不夹取、不补尾） |
 | `frames` | 整数 | 必填 | 镜头长度（成片帧数），≥1 |
-| `motion` | `model`\|`info`\|`plate` | 必填 | 这一镜的动作是谁给的：`model` 视频模型演的（人、手、环境、有视差的运镜）；`info` 画面里的信息在变（打字、数字、卡片、线）；`plate` 静图只靠运镜。`plate`（以及不叠层的单张图）>24 帧 = 动态 PPT，`validate` 报错；抄进 timeline |
+| `motion` | `model`\|`info`\|`product`\|`plate` | 必填 | 这一镜的动作是谁给的：`model` 视频模型演的（人、手、环境、有视差的运镜）；`info` 画面里的信息在变（打字、数字、卡片、线）；`product` 是 `product_shot.py` 拍的产品镜头，只有镜头在走也成立，长短不限，要配 `kind: blender` 和视频 `src`；`plate` 静图只靠运镜。`plate`（以及不叠层的单张图）>24 帧 = 动态 PPT，`validate` 报错；抄进 timeline |
 | `ui` | 布尔 | false | 这一镜是不是界面镜头（录下来的真实界面操作）。界面产品片的界面镜写 true；模型镜、实拍镜、纯字卡不写。**只有 `check.py` 读**（`assemble.py` 不读）：只对 true 的镜用局部变化面积量「不动」；读不到剪辑表时按 false |
 | `caption` | 文本 | 无 | 板子上这一镜的名字（胶片格下面显示的那句）：观众看到或听到的那句话，说人话，`validate` 要求 strip 后 ≤20 字（`deliver.py` 同限）。不画在画面上；画面字幕另写（界面片模板用 `title` / `sub`，见 `../templates/FORM-ui.md`）。cut 路 `assemble.py` 把 `caption.strip()` 抄进 timeline 每镜 `caption`；record 路的 `caption` 来自 `shots.<id>.caption`（`record.py:timeline_data`），不从 cut 读 |
+| `picture` | 图片路径 | 无 | 这一镜是照哪张图拍的（分镜图、首帧图）。**`assemble.py` 完全不读**；由 `host/layers.js` 读，交片时把图存进板子，跟着这一版走。`src` 直接是 `gen/` 里的原件就不用写，它从 `calls.jsonl` 自己认；剪过、合成过的才写。`clay_shot.py` 会自己写上。换了图记得改 |
 | `texts` | 列表 | 无 | 程序画上去的字，面板上可以点着改。**`assemble.py` 完全不读**（不校验、不写 timeline）；由 `host/publish.js:normalizeTexts` 读 `deliver.py --cut` 带的 cut 并校验：一镜最多 12 项，`[{text, box:[x,y,w,h], in?, out?}]`；`text` strip 后 1–200 字；`box` 四个有限数、各 0..1（左上角和宽高占画面比例）；`in`/`out` 是**镜内帧**整数，默认 `in=0`、`out=这一镜帧数`，要求 `0 ≤ in < out ≤ 这一镜帧数`（`out` 不含，板子按 `start+in ≤ 帧 < start+out` 显示）。只登记程序画、导演能照原样改的字，模型画面里长出来的字不登记。cut 里这一镜没写 `id` 时 publish 读不到它的 texts |
 | `speed` | 数 | 1.0 | 必须 >0（`validate` 拒 ≤0）。>1 快放、<1 慢放：span = max(1, round(frames×speed))，第 j 帧取源 `in + floor(j×span/frames)`（按时间取最近帧，不插帧）。`check.py` 也按 in/frames/speed 估源帧数 |
 | `push` | `[a, b]` | `[1,1]` | 第 j 帧以 `a+(b−a)·(j/(frames−1))²` 围绕画面中心放大（ease-in 二次；`frames=1` 时取 a），`validate` 要求两个 ≥1 的数。只给生成视频补一点推，不拿来让静图「动起来」 |

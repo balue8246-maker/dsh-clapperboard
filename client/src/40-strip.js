@@ -150,7 +150,7 @@
               style:{left:c.x+'px',width:c.w+'px',transform:dg.shift(i)}},
               c.s.id&&h('img',{loading:'lazy',alt:'',draggable:false,onDragStart:e=>e.preventDefault(),src:cutThumb(film,v.label,c.s)}),
               c.s.id&&stamp?.(c.s.id),c.s.id&&retextMark(film,v.label,c.s.id),
-              c.s.id&&h(RecamMark,{film,version:v.label,shot:c.s.id}),dg.cell(c,i),takeMark(c))),
+              c.s.id&&h(RecamMark,{film,version:v.label,shot:c.s.id}),c.s.id&&h(ClayMark,{film,version:v.label,shot:c.s.id}),dg.cell(c,i),takeMark(c))),
             cells.filter(c=>c.s.id&&ideaSet.has(c.s.id)).map(c=>h('i',{key:'idea'+c.s.id,className:'cb-idea',role:'img',title:t('导演对这个镜头有话，在右上角的灯里'),'aria-label':t('导演对这个镜头有话，在右上角的灯里'),style:{left:c.x+c.w/2+'px'}})),
             pins?.(xOf),
             skim!=null&&h('i',{className:'cb-skim',style:{left:xOf(skim)+'px'}}),

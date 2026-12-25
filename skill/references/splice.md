@@ -38,6 +38,8 @@ uv run --script skill/scripts/deliver.py out/v03.mp4 \
   -o out/delivery_v03.json
 ```
 
+单子里有搭过白模的镜头，不用管白模，也不用加 `--clay` 或 `--clay-drop`：带上 `--cut-id`，板子按他剪的地方把白模截好带过去；换回旧拍法，带的是那条拍法当时的白模。回原素材重新套框、重新合成的也一样，顺序和长短照单就行。自己另改了剪点，或没带 `--cut-id`，他亲手摆过的就会拦下来（`clay_lost`）。
+
 不带 `--base`，板子把新版和所有旧版都当成不一样，每一镜都多出一种假的拍法；带了，没动过的镜头和底版算同一条。不带 `--cut-id` 原拼接单不会结掉，导演清单里还会列着。`--gates` 指本版最终检查原文目录，一个门一个 txt。检查没过先看原因：合成错误要修；原素材或指定剪法造成、需保留的，加 `--gates-note '一句白话：哪里、为什么留着'` 如实交（照 `speak.md`，例：「有两处剪得偏快，是照你排的顺序来的，我没动」）。确实无法检查才改用 `--gates-skipped '原因'`，不可用它掩盖失败。两种说明都会写入 `open`。另有改动说明或回话才加 `--note delivery_note.json`。`timeline.json` 里 `frames` 和成片帧数完全一致，镜头行有 `id`、`start`、`end`、`frames`、`from`、可选 `caption`，`deliver.py` 直接能读。
 
 ## 怎么写 `edl.json`

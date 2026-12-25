@@ -9,7 +9,9 @@
   deliver.py <成片> --film <id> --label <版本号> --timeline <镜头表> [--cut <剪辑表>] [--cut-id <拼接单id>]
              (--gates <门禁输出目录> [--gates-note <失败说明>] | --gates-skipped <原因> | --checking)
              [--note <delivery_note.json>] [--base <版本号>]
+             [--clay 镜号=场景文件] [--clay-drop 镜号=原因]
              [--kind sample|guide] -o <交片文件>
+  deliver.py <那一版的成片> --film <id> --label <那一版> --clay-only --clay 镜号=场景文件 [--note <只有 answers>] -o <交片文件>
 
 做什么：
   - 导演只写 delivery_note.json：{say, changed, open, decide, answers}；
@@ -23,6 +25,8 @@
     整份检查在 open 里只占一句，不带门的名字；不适用的不写进 open，用户看不到，也不算没过；--gates-note 是给没做过视频的人看的白话（references/speak.md）。
   - --checking：先给他看、检查还没做完的一版（references/first-cut.md）。交片文件写 checking=true，板子在灯里加一句
     「我还在检查」；检查做完后用同一个版本号、同一个成片带 --gates 再交一次（或交了下一版），标记和那句话就去掉。
+  - --clay-only：给已经交过的一版补白模，片子没动。只写白模和 answers（他要白模的那条意见用它回），
+    那一版原来的话、改了什么、提醒、检查结果和他改的故事都不动；不用 --timeline。
   - 剪辑表（板子上「直接改字」读的是它每镜登记的 texts，不交剪辑表这一版就没有可点的字）：
     给了 --cut 就要读得出来（JSON 对象、有 shots、镜头号和镜头表对得上），读不出就报错；
     没给 --cut 时用镜头表里 assemble.py 记的 cut 字段（和 check.py 同一个找法），那份找不到只提示、不交。
@@ -383,15 +387,18 @@ def check_decide(note: dict, shot_ids: list[str], label: str | None) -> list[dic
 def check_note(note: dict, timeline: dict, label: str | None = None) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
     decide = note.get("decide", [])
     answers = note.get("answers", [])
-    if not isinstance(answers, list):
-        raise CtvError("交片单的 answers 应该是数组（没有回话就写 []）：照 skill/templates/delivery_note.json 改")
-
     shot_ids = [s["id"] for s in timeline["shots"]]
     changed = check_item_list(note.get("changed", []), "changed", shot_ids)
     open_items = check_item_list(note.get("open", []), "open", shot_ids)
     decide = check_decide(note, shot_ids, label)
 
-    example = shot_ids[0] if shot_ids else "k2"
+    return changed, open_items, decide, check_answers(answers, shot_ids)
+
+
+def check_answers(answers, shot_ids):
+    if not isinstance(answers, list):
+        raise CtvError("交片单的 answers 应该是数组（没有回话就写 []）：照 skill/templates/delivery_note.json 改")
+    example = (shot_ids or ["k2"])[0]
     for ans in answers:
         note_id = ans.get("note", "?") if isinstance(ans, dict) else "?"
         verdict = ans.get("verdict") if isinstance(ans, dict) else None
@@ -405,13 +412,72 @@ def check_note(note: dict, timeline: dict, label: str | None = None) -> tuple[li
                 raise CtvError(f"answers 里回话 {note_id} 的 shots 要是镜头号数组（例如 [\"{example}\"]），改好再跑")
             shots = [str(shot) for shot in raw_shots]
             for shot in shots:
-                if shot not in shot_ids:
+                if shot_ids is not None and shot not in shot_ids:
                     raise CtvError(f"answers 里回话 {note_id} 的 shots 里写着 {shot!r}，这一版镜头表里没有这个"
                                    f"镜头号：改成镜头表里的号（例如 {example}），或这一镜删了写 shot_removed")
         if verdict == "fixed" and not shots:
             raise CtvError(f"answers 里回话 {note_id} 是 fixed，却没写 shots：写明改在这版哪几镜"
                            f"（例如 [\"{example}\"]）；这一镜删了写 shot_removed，没改写 not_fixed")
-    return changed, open_items, decide, answers
+    return answers
+
+
+def clay_items(items, shots, drop=False):
+    flag = '--clay-drop' if drop else '--clay'
+    result = {}
+    for item in items:
+        key, _, value = item.partition('=')
+        key, value = key.strip(), value.strip()
+        if not key or not value:
+            raise CtvError(f"{flag} 写成 镜号={'原因' if drop else '场景文件'}。")
+        if shots is not None and key not in shots or key in result:
+            raise CtvError(f"{flag} 的镜号 {key} 不在镜头表里或重复了。")
+        if not drop:
+            value = str(abs_path(value))
+            if not Path(value).is_file():
+                raise CtvError(f"找不到 {key} 的白模 {value}。")
+        result[key] = value
+    return result
+
+
+def write_delivery(out_path: Path, delivery: dict) -> None:
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out_path.with_name(out_path.name + ".tmp")
+        tmp.write_text(json.dumps(delivery, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(out_path)
+    except OSError as e:
+        raise CtvError(f"写不了交片文件 {out_path}：{e}。检查 -o 的目录和写权限")
+
+
+def build_clay_only(a) -> tuple[Path, dict]:
+    """给已经交过的一版补白模。别的一个字都不写进去，Host 就不会动那一版的话、检查和他改的故事。"""
+    extra = [flag for flag, value in (("--clay-drop", a.clay_drop), ("--cut", a.cut), ("--cut-id", a.cut_id),
+                                      ("--base", a.base), ("--kind", a.kind), ("--gates-note", a.gates_note)) if value]
+    if extra:
+        raise CtvError(f"--clay-only 只补白模，片子没动，不和 {'、'.join(extra)} 一起用；片子改了就照常交新的一版")
+    video_path, out_path = abs_path(a.video), abs_path(a.output)
+    if not video_path.is_file():
+        raise CtvError(f"读不到成片 {video_path}：用 {a.label} 交片时的那一个文件")
+    note = read_note(abs_path(a.note)) if a.note else {}
+    said = [key for key in ("say", "changed", "open", "decide") if note.get(key)]
+    if said:
+        raise CtvError(f"--clay-only 不改那一版的话：交片单里只留 answers，去掉 {'、'.join(said)}")
+    timeline = read_timeline(abs_path(a.timeline)) if a.timeline else None
+    shot_ids = [str(s["id"]) for s in timeline["shots"]] if timeline else None
+    clay = clay_items(a.clay, shot_ids)
+    if not clay:
+        raise CtvError("--clay-only 要写明补哪一镜：--clay 镜号=场景文件，每镜写一次")
+    delivery = {
+        "film": a.film,
+        "label": a.label,
+        "video": str(video_path),
+        "clay_only": True,
+        "clay": clay,
+        "answers": check_answers(note.get("answers", []), shot_ids),
+        "produced_by": f"deliver.py {package_version()}",
+    }
+    write_delivery(out_path, delivery)
+    return out_path, delivery
 
 
 def build(a) -> tuple[Path, list[dict], dict]:
@@ -462,6 +528,9 @@ def build(a) -> tuple[Path, list[dict], dict]:
         gates = [{"name": "检查", "ok": None, "line": line}]
         open_items.append({"shots": [], "say": line})
 
+    ids = {str(s['id']) for s in timeline['shots']}
+    clay = clay_items(getattr(a, 'clay', ()), ids)
+    drop = clay_items(getattr(a, 'clay_drop', ()), ids, drop=True)
     delivery = {
         "film": a.film,
         "label": a.label,
@@ -470,6 +539,8 @@ def build(a) -> tuple[Path, list[dict], dict]:
         "video": str(video_path),
         "timeline": str(timeline_path),
         "cut": str(cut_path) if cut_path else None,
+        **({'clay': clay} if clay else {}),
+        **({'clay_drop': drop} if drop else {}),
         **({"burnedProgress": True} if burned_progress else {}),
         "cutId": a.cut_id.strip() if isinstance(a.cut_id, str) and a.cut_id.strip() else None,
         "say": note.get("say", ""),
@@ -482,13 +553,7 @@ def build(a) -> tuple[Path, list[dict], dict]:
         "produced_by": f"deliver.py {package_version()}",
     }
 
-    try:
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out_path.with_name(out_path.name + ".tmp")
-        tmp.write_text(json.dumps(delivery, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        tmp.replace(out_path)
-    except OSError as e:
-        raise CtvError(f"写不了交片文件 {out_path}：{e}。检查 -o 的目录和写权限")
+    write_delivery(out_path, delivery)
     return out_path, gates, delivery
 
 
@@ -497,7 +562,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("video", help="成片（给人看的压缩 mp4）")
     ap.add_argument("--film", help="片子 id，例如 demo（在绑定了片子的导演会话里可省）")
     ap.add_argument("--label", required=True, help="版本号，例如 v05（同一部片里唯一，不重用）")
-    ap.add_argument("--timeline", required=True, help="镜头表 timeline.json")
+    ap.add_argument("--timeline", help="镜头表 timeline.json（只有 --clay-only 可以不写）")
+    ap.add_argument('--clay', action='append', default=[], help='镜号=场景文件，每镜写一次')
+    ap.add_argument('--clay-drop', action='append', default=[], help='镜号=原因，只有他明确要求改掉亲手摆的才写，原因会给他看')
     ap.add_argument("--cut", help="这一版的剪辑表 cut.json（板子上可点的字从它每镜的 texts 读）；"
                                   "不写就用镜头表里记的 cut 字段")
     ap.add_argument("--cut-id", dest="cut_id", help="拼接单 id（clapperboard_notes list 里「拼接单 <id>：…」那个 id；可带 clapperboard-cut: 前缀）")
@@ -506,13 +573,21 @@ def main(argv: list[str] | None = None) -> int:
     evidence.add_argument("--gates-skipped", help="没做检查的原因（不能代替已有的失败结果）")
     evidence.add_argument("--checking", action="store_true",
                           help="先给他看、检查还没做完（第一版）；检查完用同一版本号、同一成片带 --gates 重交")
+    evidence.add_argument("--clay-only", action="store_true",
+                          help="给已经交过的一版补白模（同一版本号、同一成片）：只写 --clay 和 --note 里的 answers，那一版别的都不动")
     ap.add_argument("--gates-note", default="", help="检查没过或没读到结果时给用户的一句说明")
     ap.add_argument("--note", help="导演写的 delivery_note.json（say/changed/open/decide/answers）")
     ap.add_argument("--base", help="这一版从哪一版改来的，例如 v04（板子拿它比出改了哪几镜；不写就每一镜都算新拍法）")
     ap.add_argument("--kind", choices=("sample", "guide"), help="sample = 手感样片；guide = 引导片（代码出的灰模）")
     ap.add_argument("-o", dest="output", required=True, help="交片文件输出路径")
     a = ap.parse_args(argv)
+    if not a.timeline and not a.clay_only:
+        ap.error("the following arguments are required: --timeline")
     try:
+        if a.clay_only:
+            out_path, delivery = build_clay_only(a)
+            print(f"交片文件：{out_path}；只补白模 {len(delivery['clay'])} 镜（{'、'.join(delivery['clay'])}），{a.label} 别的都不动")
+            return 0
         out_path, gates, _ = build(a)
     except CtvError as e:
         print(f"错误：{e}", file=sys.stderr)

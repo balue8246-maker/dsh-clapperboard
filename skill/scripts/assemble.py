@@ -82,6 +82,7 @@ KINDS = {"gen-video", "gen-still", "code", "blender", "live"}
 MOTIONS = {
     "model": "视频模型演出来的：人、手、环境、有视差的运镜（底是生成视频，或叠了生成视频）",
     "info": "画面里的信息在变：字打出来、数字跳、卡片翻开、线连起来（真实界面 / 程序画）",
+    "product": "product_shot.py 拍的产品镜头：立体的真东西，只有镜头在走或产品自己在转也行，长短不限（kind 写 blender，src 是视频）",
     "plate": "一张静图，只有镜头推拉摇——就是动态 PPT，最长 1 秒（只当过渡用）",
 }
 PLATE_MAX = 24
@@ -124,6 +125,8 @@ def validate(cut: dict, base: Path) -> list[str]:
         if mo not in MOTIONS:
             errs.append(f"{sid}: motion 要写明这一镜的动作是谁给的：" + "；".join(f"{k} = {v}" for k, v in MOTIONS.items()))
         src = base / s["src"] if s.get("src") else None
+        if mo == "product" and (s.get("kind") != "blender" or src is None or src.suffix.lower() in STILL_EXT):
+            errs.append(f"{sid}: motion=product 只给 product_shot.py 拍出的视频用（kind 写 blender，src 是 mp4）；静图推拉写 plate")
         bare_still = src is not None and src.suffix.lower() in STILL_EXT and not s.get("layers")
         if (mo == "plate" or bare_still) and isinstance(s.get("frames"), int) and s["frames"] > PLATE_MAX:
             errs.append(f"{sid}: 静图只靠运镜撑了 {s['frames']} 帧（>{PLATE_MAX}）= 动态 PPT。"

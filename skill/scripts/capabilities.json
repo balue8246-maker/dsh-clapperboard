@@ -317,7 +317,8 @@
   "local.blender": {
    "name": "Blender",
    "local": true,
-   "install": "brew install --cask blender（或 https://www.blender.org/download/）"
+   "version": "5.3.1",
+   "install": "请负责人在板子「模型」→「高阶功能」里打开「产品镜头不走样」，会自动下载；不要自己装"
   },
   "local.node": {
    "name": "Node.js",

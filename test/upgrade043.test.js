@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
-const version = '0.5.0-pre.6', archive = `dsh-clapperboard-${version}.tgz`
+const version = '0.6.0-pre.1', archive = `dsh-clapperboard-${version}.tgz`
 
 function fixture(t) {
   const parent = realpathSync(tmpdir()), root = mkdtempSync(join(parent, 'cb-upgrade043-'))
@@ -68,7 +68,7 @@ test('only known upgrades and fresh installs can stage, with separate approval',
   assert.equal(dirname(target),join(root,'.clapperboard-packages'))
   assert.equal(readFileSync(target,'utf8'),payload)
   const installed = v => put('profile/node_modules/dsh-clapperboard/package.json', JSON.stringify({name:'dsh-clapperboard',version:v}))
-  for (const v of ['0.5.0-pre.5','0.5.0-pre.3','0.4.3','0.4.2','0.4.0-beta.2','0.4.0-beta.3','0.4.0-beta.3.1']) {
+  for (const v of ['0.5.0-pre.6','0.5.0-pre.5','0.5.0-pre.3','0.4.3','0.4.2','0.4.0-beta.2','0.4.0-beta.3','0.4.0-beta.3.1']) {
     installed(v)
     assert.equal(setup('plan').action,'ask-to-upgrade',v)
     assert.equal(setup('stage'),null)

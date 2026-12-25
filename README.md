@@ -30,7 +30,7 @@
 
 改的时候只动你圈的那一处。下面左边是原来的，右边圈住帽子说了句「换成墨绿色」，人在动，别处没变。
 
-<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.5.0-pre.6/only.gif" alt="同一个镜头的前后对比，左边红帽子，右边墨绿帽子，人物动作和背景一样">
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.6.0-pre.1/only.gif" alt="同一个镜头的前后对比，左边红帽子，右边墨绿帽子，人物动作和背景一样">
 
 <sub>只改一处要配能改视频的模型，现在接好的是 Mopass 上的 HappyWan，这一镜会整段发给它，可能产生费用。动画镜头试过，实拍还没试。</sub>
 
@@ -41,6 +41,10 @@
 <a href="https://balue8246-maker.github.io/dsh-clapperboard/#edit"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/cut.gif" alt="操作实录，拖动胶片换镜头顺序，再拉边缘改长短"></a>
 
 <a href="https://balue8246-maker.github.io/dsh-clapperboard/#camera"><img width="800" src="https://balue8246-maker.github.io/dsh-clapperboard/showcase/angle.gif" alt="操作实录，转动画面，给这一镜换个角度"></a>
+
+想挪的是画面里的人？点「白模」，成片会揭开，底下是同一个镜头的白模。拖人、拖手、拖东西，拖空的地方就是转镜头。发给导演以后只重拍这一镜，你摆过的位置，以后的版本不会悄悄改掉。
+
+<sub>照白模重拍要配 Mopass 上的 HappyWan，可能产生费用。旧片没有白模，点一下可以让导演补搭。</sub>
 
 ### 5. 字不对，点上去就改
 
@@ -83,7 +87,7 @@
 
 ## 在 Mac 上拍第一版
 
-1. 先在 DeepSeek Harness 里选好能对话的模型。从[发布页](https://github.com/balue8246-maker/dsh-clapperboard/releases)下载 **Clapperboard-0.5.0-pre.6-DSH.zip**，整包拖进去，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
+1. 先在 DeepSeek Harness 里选好能对话的模型。从[发布页](https://github.com/balue8246-maker/dsh-clapperboard/releases)下载 **Clapperboard-0.6.0-pre.1-DSH.zip**，整包拖进去，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
 2. 在左栏打开 **Clapperboard → 新片**，起个名字，按回车。说一句想拍什么，或者选 **学一条视频的拍法**、**从几版里挑着拼**、**一张图做短片**。
 3. 先把你想好的那一点告诉导演。比如「桌上有一封明天寄来的信。我想让观众比她先看到，给我看两种开场。」
 

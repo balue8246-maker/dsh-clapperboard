@@ -459,7 +459,7 @@ test('python runner: one command shape per script with deps from script metadata
   await runner.run({ film: 'f1', script: 'recam.py', args: ['--camera', '{}'] })
   assert.equal(seen[0].cmd, '/fake/uv')
   assert.deepEqual(seen[0].args, [
-    'run', '--with', 'onnxruntime', '--with', 'numpy', '--with', 'pillow',
+    'run', '--python', '>=3.11,<3.15', '--with', 'onnxruntime', '--with', 'numpy', '--with', 'pillow',
     'python', join(skillDir, 'scripts', 'depth.py'), '--image', 'a.jpg', '--out', 'a.png',
   ])
   assert.deepEqual(seen[1].args, [

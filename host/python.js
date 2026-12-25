@@ -19,6 +19,8 @@ export const SCRIPT_DEFS = {
   'doctor.py': { deps: [], timeoutMs: 45_000, sensitive: true },
   'depth.py': {
     deps: ['onnxruntime', 'numpy', 'pillow'],
+    // onnxruntime ships no build for 3.15 yet; uv fetches an older Python by itself when that is all a Mac has.
+    python: '>=3.11,<3.15',
     timeoutMs: 600_000,
   },
   'recam.py': {
@@ -105,6 +107,7 @@ export function createPythonRunner({
           'CODETOVIDEO_ENV_FILE','CTV_ENV_FILE','CTV_CODEX_WAIT','MOPASS_BASE_URL', ...keyVars])
         env = Object.fromEntries(Object.entries(process.env).filter(([k]) => allow.has(k)))
       }
+      if (def.python) commandArgs.push('--python', def.python)
       for (const dep of def.deps) commandArgs.push('--with', dep)
       commandArgs.push('python', scriptPath, ...(Array.isArray(args) ? args.map(String) : []))
       const startedAt = Date.now()

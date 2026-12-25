@@ -83,6 +83,7 @@ def detect_script(cfg: dict | None) -> str:
     wm = [((cfg or {}).get("paths") or {}).get("whisper_model")] + [h.get("whisper_model") for h in
                                                                     ((cfg or {}).get("hosts") or {}).values()] + WHISPER_GUESSES
     wm = list(dict.fromkeys(x for x in wm if x))
+    blender = shlex.quote(load_catalog()["capabilities"]["local.blender"]["version"])
     wm_arr = " ".join(f'"{x.replace("~", "$HOME", 1)}"' if x.startswith("~") else shlex.quote(x) for x in wm)
     return "\n".join([
         "export PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/bin:$PATH",
@@ -103,10 +104,13 @@ def detect_script(cfg: dict | None) -> str:
         f"font=''; for f in {fonts}; do [ -f \"$f\" ] && {{ font=\"$f\"; break; }}; done",
         "if [ -z \"$font\" ] && command -v fc-list >/dev/null 2>&1; then font=$(fc-list :lang=zh file 2>/dev/null | head -1 | sed 's/: *$//'); fi",
         "p font \"$font\"",
-        "B=$(command -v blender); if [ -z \"$B\" ] && [ -x /Applications/Blender.app/Contents/MacOS/Blender ]; then B=/Applications/Blender.app/Contents/MacOS/Blender; fi; p blender \"$B\"",
+        # 「高阶功能」关着就当没有；开着先用它下的那份，再用机器上原有的（host/extras.js 同一个顺序）。
+        "B=''; case \"$(tr -d ' \\n' < \"$HOME/.config/codetovideo/extras.json\" 2>/dev/null)\" in *'\"blender\":false'*) ;; *) "
+        f"for b in \"$HOME/.cache/clapperboard/blender/{blender}/Blender.app/Contents/MacOS/Blender\" /Applications/Blender.app/Contents/MacOS/Blender \"$(command -v blender)\"; do "
+        "[ -x \"$b\" ] && { B=\"$b\"; break; }; done;; esac; p blender \"$B\"",
         "p node \"$(command -v node)\"",
         "C=$(command -v codex); p codex \"$C\"",
-        "if [ -n \"$C\" ]; then if codex login --help 2>/dev/null | grep -q status; then perl -e 'alarm($ENV{CTV_CODEX_WAIT}||20); exec @ARGV' codex login status >/dev/null 2>&1; rc=$?; if [ $rc -eq 0 ]; then p codex_login yes; elif [ $rc -eq 142 ]; then p codex_login timeout; else p codex_login no; fi; else p codex_login unknown; fi; fi",
+        "if [ -n \"$C\" ]; then H=$(perl -e 'alarm($ENV{CTV_CODEX_WAIT}||8); exec @ARGV' codex login --help 2>/dev/null); hc=$?; if [ $hc -eq 142 ]; then p codex_login timeout; elif printf %s \"$H\" | grep -q status; then perl -e 'alarm($ENV{CTV_CODEX_WAIT}||20); exec @ARGV' codex login status >/dev/null 2>&1; rc=$?; if [ $rc -eq 0 ]; then p codex_login yes; elif [ $rc -eq 142 ]; then p codex_login timeout; else p codex_login no; fi; else p codex_login unknown; fi; fi",
         "p mlx_whisper \"$(command -v mlx_whisper)\"",
         "p whisper_cli \"$(command -v whisper-cli)\"",
         "p arch \"$(uname -m)\"",
@@ -132,8 +136,12 @@ def parse_det(text: str) -> dict:
 def detect(cfg: dict | None, host: str | None = None, timeout: float = 30) -> dict:
     script = detect_script(cfg)
     if not host:
-        r = subprocess.run(["bash"], input=script, env=child_env(), capture_output=True, text=True, timeout=timeout)
-        d = parse_det(r.stdout)
+        try:
+            out = subprocess.run(["bash"], input=script, env=child_env(), capture_output=True, text=True, timeout=timeout).stdout
+        except subprocess.TimeoutExpired as e:   # 某个程序一问就不回：已经查到的照用，没查到的当没有，不让整次自检崩掉
+            out = e.stdout or ""
+            out = out.decode("utf-8", "replace") if isinstance(out, bytes) else out
+        d = parse_det(out)
         d["_where"] = "本机"
         return d
     h = ((cfg or {}).get("hosts") or {}).get(host)
@@ -200,7 +208,7 @@ def local_cap(cap: str, det: dict, cat: dict) -> dict:
         return dict(state="有" if f else "缺", note=Path(f).name if f else "找不到 CJK 字体", missing_key=[], fix=c.get("install"))
     if cap == "local.blender":
         b = det.get("blender")
-        return dict(state="有" if b else "缺", note=b or "PATH 和 /Applications/Blender.app 都没有", missing_key=[], fix=c.get("install"))
+        return dict(state="有" if b else "缺", note=b or "「高阶功能」里的「产品镜头不走样」没打开", missing_key=[], fix=c.get("install"))
     if cap == "local.node":
         n = det.get("node")
         return dict(state="有" if n else "缺", note=n or "没有 node", missing_key=[], fix=c.get("install"))

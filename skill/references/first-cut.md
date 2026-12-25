@@ -44,6 +44,12 @@ uv run --script skill/scripts/deliver.py out/v01.mp4 --label v01 \
 
 ## 3. 交完接着检查
 
+0. **先补白模，再检查。** 有人走动、有运镜的镜头还没有白模的，现在补，他看着片子就能动手摆，不用等检查完。做法是 `references/clay.md`「给一镜搭白模」那三条命令，几镜一起跑，用成片里那一镜的素材。补好用同一个版本号、同一条视频交，片子不变，「还在检查」的记号也留着：
+   ```bash
+   uv run --script skill/scripts/deliver.py out/v01.mp4 --label v01 --clay-only \
+     --clay s1=study/clay/s1.json --clay s2=study/clay/s2.json -o out/clay_v01.json
+   ```
+   再 `clapperboard_publish`。特写、字卡、界面、产品微距不用补；程序算不出来的一镜先放下，别为它耽误检查。
 1. 技术检查全跑（`SKILL.md`「检查门」那张表），原文存 `study/gates/`；混音前的 `voice.py scan`、新镜头逐帧看全分辨率，照旧。
 2. 试看（`bridges.py`、`audience.py` 的盲看）按第 4 节的上限做。
 3. 结果分两种：

@@ -12,7 +12,9 @@ import { IDEA_LIMIT_MESSAGE, IDEA_NOW_LABEL, IDEA_PROPOSED_LABEL, validateAt } f
 import { clearStatusFile } from './status.js'
 import { snapshotSeries } from './series.js'
 import { finishStoryUnlocked } from './story.js'
-import { reconcileBeforeWrite, reconcileFilm } from './thread.js'
+import { planReconcileUnlocked } from './thread.js'
+import { planClay } from './clay.js'
+import { saveLayers } from './layers.js'
 import {
   appendAnswer,
   diffShots,
@@ -633,21 +635,6 @@ export const CHECKING_SAY = '这一版我还在检查，先给你看；有要改
 
 export async function publishDelivery(store, filmId, deliveryPath, controller = null, local = null) {
   if (!isId(filmId)) return fail('no_film', `片子 ${filmId || ''} 没登记，先用 clapperboard_film register 登记再交。`)
-  if (controller) {
-    // Answers close the round the director actually got: a draft answered here may already have gone out
-    // with the owner's message. Unreadable session and such an answer: deliver nothing, try again.
-    const peek = await readDeliveryFile(deliveryPath)
-    // Reconciliation itself can write. Reject aliases first, then recheck under the film lock.
-    const label = String(peek.value?.label || '')
-    const conflict = isId(label) && labelConflict(await store.readVersions(filmId), label)
-    if (conflict) return conflict
-    const rawAnswers = peek.value && Array.isArray(peek.value.answers) ? peek.value.answers : []
-    const answered = new Set(rawAnswers.map((answer) => String((answer && answer.note) || '')))
-    const synced = await reconcileBeforeWrite(store, controller, filmId, (note) => answered.has(note.id))
-    if (!synced.ok) return fail('try_again', '暂时读不到这部片绑定的会话，确认不了 answers 里还是草稿的批注（负责人的追评）发没发出；什么都没交，过几秒再交一次。')
-    // A delivery also closes a sent cut or story change, so it always starts from the reconciled state.
-    if (!synced.read) await reconcileFilm(store, controller, filmId)
-  }
   return store.withFilmLock(filmId, async () => {
     const film = await store.getFilm(filmId)
     if (!film) return fail('no_film', `片子 ${filmId} 没登记，先用 clapperboard_film register 登记再交。`)
@@ -656,7 +643,13 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     const delivery = read.value
     if (!delivery || typeof delivery !== 'object') return fail('bad_delivery', '交片文件不是 JSON 对象，检查出片脚本 deliver.py 的输出再交。')
     if(local?.studyRev && (await currentStudy(store,filmId))?.rev!==local.studyRev)return fail('stale','参考更新了，请重新打开。')
-    const currentCut = await readCut(store, filmId)
+    const sync = controller && film.session?.id ? await planReconcileUnlocked(store, controller, filmId) : null
+    const notes = sync?.notes || await store.readNotes(filmId)
+    if (sync && !sync.ok && Array.isArray(delivery.answers)) {
+      const answered = new Set(delivery.answers.map(answer => String(answer?.note || '')))
+      if (notes.some(n => n.state === 'draft' && answered.has(n.id))) return fail('try_again', '暂时读不到这部片绑定的会话，确认不了 answers 里还是草稿的批注（负责人的追评）发没发出；什么都没交，过几秒再交一次。')
+    }
+    const currentCut = sync?.cut || await readCut(store, filmId)
     // A manual export is not a director reply. Never consume an outstanding cut, story or check.
     const cutRef = local ? null : deliveryCutRef(delivery, currentCut)
     if (cutRef && (!currentCut || currentCut.id !== cutRef)) {
@@ -710,11 +703,21 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     try { videoStat = await stat(videoPath) } catch { videoStat = null }
     if (!videoStat || !videoStat.isFile()) return fail('no_video', `成片读不到：${videoPath}，检查交片文件里的 video 路径再交。`)
 
+    const existingIndex = versions.findIndex((version) => version.label === label)
+    const existing = existingIndex >= 0 ? versions[existingIndex] : null
+    // Only white models for a version that is out (deliver.py --clay-only), with the answer to his asking for one.
+    const clayAlone = delivery.clay_only === true
+    if (clayAlone && !existing?.video) return fail('no_version', `只补白模要用已经交过的版本，${label} 还没交过；新的一版照常交。`)
+    const clayOnly = clayAlone || existing?.video && delivery.clay && Object.keys(delivery).every(k => ['film', 'label', 'video', 'clay', 'timeline'].includes(k))
     const timelinePath = typeof delivery.timeline === 'string' ? delivery.timeline : ''
-    if (!timelinePath) return fail('no_timeline', '镜头表读不到：交片文件里没有 timeline 路径，补上镜头表的绝对路径再交。')
     let timelineRaw
-    try { timelineRaw = JSON.parse(await readFile(timelinePath, 'utf8')) } catch {
-      return fail('no_timeline', `镜头表读不到：${timelinePath}，检查交片文件里的 timeline 路径再交。`)
+    if (timelinePath) {
+      try { timelineRaw = JSON.parse(await readFile(timelinePath, 'utf8')) } catch {
+        return fail('no_timeline', `镜头表读不到：${timelinePath}，检查交片文件里的 timeline 路径再交。`)
+      }
+    } else if (clayOnly) timelineRaw = await store.readShots(filmId, label)
+    if (!timelineRaw) {
+      return fail('no_timeline', '镜头表读不到：交片文件里没有 timeline 路径，补上镜头表的绝对路径再交。')
     }
     const cutNotes = {}
     const cutTexts = {}
@@ -752,8 +755,6 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     }
 
     const source = await fileSource(videoPath)
-    const existingIndex = versions.findIndex((version) => version.label === label)
-    const existing = existingIndex >= 0 ? versions[existingIndex] : null
     let mode = 'new'
     if (existing) {
       if (existing.video === null || existing.video === undefined) {
@@ -771,7 +772,6 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
     const effectiveShots = (existingShots && Array.isArray(existingShots.shots)) ? existingShots.shots : shotsDoc.shots
     const shotIds = effectiveShots.map((shot) => String(shot.id))
 
-    const notes = await store.readNotes(filmId)
     const rawAnswers = delivery.answers === undefined || delivery.answers === null ? [] : delivery.answers
     if (!Array.isArray(rawAnswers)) return fail('bad_answers', 'answers 要是数组，改好交片文件再交。')
     const processed = []
@@ -796,15 +796,20 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
         if (row && typeof row === 'object' && typeof row.from === 'string' && row.from) sources.set(String(row.id), row)
       }
     }
-    let diff
+    let diff, baseShotsDoc
+    const declared = changed.flatMap(item => item.shots)
+    if (local?.newVisuals) declared.push(...effectiveShots.map(shot => shot.id))
+    else if (local?.visualChanges) declared.push(...local.visualChanges)
+    // A shot answered as fixed was changed too, whether or not the director lists it again. His white model survives that
+    // (new words, a circled patch), unless the shot was taken from another angle.
+    const answered = (test) => processed.filter(({ note, answer }) => answer.verdict === 'fixed' && test(note)).flatMap(({ answer }) => answer.shots || [])
+    const reshot = [...declared, ...answered((note) => note.kind === 'camera')]
+    declared.push(...answered(() => true))
     if (base) {
-      const baseShotsDoc = await store.readShots(filmId, base)
+      baseShotsDoc = await store.readShots(filmId, base)
       if (!baseShotsDoc) return fail('no_base', `base 版本 ${base} 的镜头表读不到，重新交 base 或去掉 base。`)
       // The director declares which shots were re-shot in `changed`; union those ids into the computed diff
       // (a same-length, same-fields re-shot or recolour would otherwise look unchanged).
-      const declared = changed.flatMap((item) => (item && Array.isArray(item.shots) ? item.shots : []))
-      if(local?.newVisuals)declared.push(...effectiveShots.map(shot=>shot.id))
-      else if(local?.visualChanges)declared.push(...local.visualChanges)
       diff = diffShots(effectiveShots, baseShotsDoc.shots || [], { sources, baseLabel: base, declared })
     }
     // Shots copied uncut from another version than the base (an older take picked on the board) are that take again.
@@ -817,6 +822,37 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
       const table = otherTables.get(from)
       const shot = table && Array.isArray(table.shots) ? table.shots.find((item) => item && String(item.id) === shotId) : null
       if (shot && isUncutCopy(row, shot, from)) takeFrom[shotId] = from
+    }
+
+    // Recheck against this version on redelivery. Omitting base on a new cut must not bypass his poses.
+    const redeliver = mode === 'redeliver'
+    const clayBase = redeliver ? label : base || versions.at(-1)?.label
+    const clayDoc = redeliver ? existingShots : baseShotsDoc || (clayBase && await store.readShots(filmId, clayBase))
+    // An older base must not lose what he has moved since. (His own export of an older version is his choice.)
+    const latest = mode === 'new' && !local && versions.at(-1)?.label || clayBase
+    const refilmed = redeliver ? [] : diffShots(effectiveShots, clayDoc?.shots, { sources, baseLabel: clayBase, declared: reshot })
+    const clay = await planClay(store, filmId, {
+      delivery, deliveryPath, label, doc: existingShots || shotsDoc, base: clayBase, baseDoc: clayDoc,
+      latest, latestDoc: latest === clayBase ? clayDoc : await store.readShots(filmId, latest),
+      ...(redeliver ? {} : { rows: Array.isArray(timelineRaw.shots) ? timelineRaw.shots : [],
+        // Done too: the same order spliced again as a further version.
+        cut: cutRef && ['sent', 'done'].includes(currentCut.state) && currentCut.base === base ? currentCut : null }),
+      diff: refilmed,
+      processed, changed, redeliver, notes,
+    })
+    if (clay.error) return clay
+    // Attaching white models to old footage must not consume a story edit or clear the director's checks.
+    if (clayAlone && !existingShots) return fail('no_timeline', `${label} 的镜头表读不到，没法只补白模，请完整交一次。`)
+    if (clayOnly && existingShots) {
+      await clay.commit()
+      if (clay.added) await store.writeShots(filmId, label, existingShots)
+      if (processed.length) {
+        await sync?.commit?.()
+        for (const item of processed) appendAnswer(item.note, item.answer)
+        await store.writeNotes(filmId, notes)
+      }
+      if (clay.added || processed.length) await store.touchFilm(filmId)
+      return { ok: true, film: filmId, label, mode, base, diff, shotCount: effectiveShots.length, frames: existingShots.frames, answers: processed.length }
     }
 
     const incomingDecide = decideResult.decide
@@ -854,6 +890,7 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
       } catch {
         return fail('media_copy_failed', `成片拷不进插件存储：${videoPath}，检查磁盘和文件权限再交。`)
       }
+      await clay.commit()
       await store.writeShots(filmId, label, shotsDoc)
       const version = {
         label,
@@ -889,8 +926,10 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
         versions.push(version)
       } else versions[existingIndex] = version
     } else {
+      await clay.commit()
       if (existing.series) {
         // Checks may be updated, not the registered shared copy, locks or hit boxes.
+        if (clay.added) await store.writeShots(filmId, label, existingShots)
       } else if (existingShots && Array.isArray(existingShots.shots)) {
         const deliveredTexts = new Map(shotsDoc.shots.map((shot) => [String(shot.id), shot.texts || []]))
         const nextShots = {
@@ -933,7 +972,13 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
       else delete version.checking
       versions[existingIndex] = version
     }
+    await sync?.commit?.()
     await store.writeVersions(filmId, versions)
+    // The film is in by now: a layer that cannot be kept is no reason to turn it away.
+    // A version the board makes itself (a new voice, new words) comes from the one before it, not from the director's folder.
+    const unnamed = await saveLayers(store, filmId, { label, base: redeliver ? null : clayBase, dir: film.dir && !local ? expandHome(film.dir) : '', shots: effectiveShots, diff: refilmed,
+      cut: local ? null : cutRaw, cutPath: cutRaw && delivery.cut, rows: Array.isArray(timelineRaw.shots) ? timelineRaw.shots : [] })
+      .catch(error => { console.warn(`[clapperboard] layers of ${filmId} ${label}: ${error.message}`); return [] })
 
     if (processed.length) {
       for (const item of processed) appendAnswer(item.note, item.answer)
@@ -961,6 +1006,7 @@ export async function publishDelivery(store, filmId, deliveryPath, controller = 
       answers: processed.length,
       mode,
       ...(checking ? { checking: true } : {}),
+      ...(unnamed.length ? { unnamed } : {}),
     }
   })
 }

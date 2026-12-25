@@ -1,0 +1,7 @@
+{
+  "body": {"shape":"round", "profile":[[2.8,0],[3,0.24],[3,8],[2.94,8.25],[2.55,8.55],[1.22,9],[1.2,9.5]], "material":"gloss", "color":"#307e7a"},
+  "cap": {"radius":1.7, "height":2, "material":"metal", "color":"#383b38"},
+  "stage":"stone", "background":"#c6b7a6", "light":"clean",
+  "start":[-8,7,53], "end":[8,3,48], "spin":-5,
+  "size":[1280,720], "fps":24, "frames":96
+}

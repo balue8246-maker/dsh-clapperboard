@@ -23,6 +23,7 @@ import { cardMedia, listCards, pickCard, readCards } from './cards.js'
 import { listSamples, pickSample, sampleMedia, samplePickReaches } from './samples.js'
 import { createPythonRunner } from './python.js'
 import { createRecamService, FIRST_DEPTH_SAY } from './recam.js'
+import { createClayService } from './clay.js'
 import { reactionFor, readReactions, setReaction } from './reactions.js'
 import { arrangeStory, clearStory, getStory, storyMedia } from './story.js'
 import { attachment, fileResponse, thumbFor } from './media.js'
@@ -82,11 +83,14 @@ export function createRouteHandlers({
   ready = Promise.resolve(),
   runner = null,
   models,
+  extras,
   taste,
   hub,
   weightsDir,
   recamService = null,
+  clayService = null,
 }) {
+  const clay = clayService || createClayService({ store, getController })
   const query = (request) => new URL(request.url, 'http://local').searchParams
   const pythonRunner = runner || createPythonRunner({
     skillDir: fileURLToPath(new URL('../skill', import.meta.url)),
@@ -229,6 +233,19 @@ export function createRouteHandlers({
   post('/api/clapperboard.models.route', request => modelRoute('route', request))
   post('/api/clapperboard.models.test', request => modelRoute('test', request))
 
+  // 高阶功能: what needs a big program of its own, off until he turns it on (host/extras.js).
+  if (extras) {
+    const answer = async (action, request) => {
+      let body
+      if (request) try { body = await readJson(request) } catch { return fail(400, 'bad_body') }
+      const result = await extras[action](body)
+      return json(result.status, result.body)
+    }
+    get('/api/clapperboard.extras', () => answer('get'))
+    post('/api/clapperboard.extras.set', request => answer('set', request))
+    post('/api/clapperboard.extras.remove', request => answer('remove', request))
+  }
+
   // 口味: his standing wishes, one file (host/taste.js). `stale`: it was written to since he read it.
   if (taste) {
     get('/api/clapperboard.taste', async () => {
@@ -265,7 +282,7 @@ export function createRouteHandlers({
     const rawVersions = await decorateVersions(store, id, await store.readVersions(id))
     const notes = (await store.readNotes(id)).map((note) => noteForOwner(store.noteWithImagePaths(id, note)))
     const row = await withWork(store, await buildFilmRow(store, getController(), film, rawVersions, notes))
-    const versions = decorateDecideVersions(rawVersions, notes)
+    const versions = await Promise.all(decorateDecideVersions(rawVersions, notes).map(async (version) => ({ ...version, table: await store.shotsStamp(id, version.label) })))
     // Which things sit unsent in a composer right now, and which tab wrote that: a page whose own composer does
     // not hold a draft's chip still shows it as 还没发 (never as 没加入, to be added a second time).
     const draft = await store.readComposer(id)
@@ -799,6 +816,20 @@ export function createRouteHandlers({
     })
     if (result.error) return failResult(result)
     return json(200, result)
+  })
+
+  get('/api/clapperboard.clay', async (request) => {
+    const sp = query(request)
+    const result = await clay.getClay({ film: sp.get('film'), version: sp.get('version'), shot: sp.get('shot') })
+    return result.error ? failResult(result) : json(200, result)
+  })
+
+  post('/api/clapperboard.clay', async (request) => {
+    let body
+    try { body = await readJson(request) } catch { return fail(400, 'bad_body') }
+    const result = await clay.createClay(body || {})
+    if (result.error === 'try_again') return json(503, { code: 'try_again', message: result.message })
+    return result.error ? failResult(result) : json(200, result)
   })
 
   post('/api/clapperboard.recam', async (request) => {

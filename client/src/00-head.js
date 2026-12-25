@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
     const en = {
       panel:'Clapperboard','片库':'Films','新片':'New film','片名':'Title','找片子':'Search films',
       '确定':'Confirm','取消':'Cancel','改名':'Rename','恢复':'Restore',
+      '工具没下载成，看看网络，再点一次「换个角度」':'The tool did not download. Check the network, then press “Angle” again.','这一帧没准备好，再点一次「换个角度」':'This frame is not ready. Press “Angle” again.','电脑上少装了一样工具，跟导演说一声，让它装好':'A tool is missing on this computer. Ask the director to install it.',
       '更多':'More','关闭':'Close','今天':'Today','昨天':'Yesterday','没成功':'Failed','重试':'Retry',
       '这部片还没有导演，先选一个或新建一个':'This film has no director yet. Choose or create one.','DSH 还没准备好，等几秒再试':'DSH is not ready yet. Try again in a few seconds.','没能放进导演的输入框，再试一次':'Could not add it to the director\'s message box. Try again.',
       '播放':'Play','暂停':'Pause','后退一点':'Back','前进一点':'Forward','上一镜':'Previous shot','下一镜':'Next shot','声音':'Sound','静音':'Mute',
@@ -83,12 +84,13 @@ window.__ModuleLoader__.load({
       ,'这次小样已发或排着，不用再发':'This sample request was sent or queued. No need to send it again.','核对没成功，请稍后再发':'Could not verify delivery. Try again later.'
       ,'刚开始':'just started','已经 {n} 分钟':'{n} min so far','已经 {h} 小时 {n} 分钟':'{h} h {n} min so far','刚才：{say}':'Just now: {say}','第一版可能要等半小时左右':'A first cut can take half an hour or so','去对话里看导演在做什么':'See what the director is doing in the chat'
       ,'导演已经 {n} 分钟没有新动静，可以去对话里看看它在做什么':'Nothing new from the director for {n} min — you can look in the chat to see what it is doing'
-      ,'你有 {n} 条还没发给导演':'{n} not sent to the director yet','{n} 条没发':'{n} not sent','看看':'Show','新的一版好了 · 第 {n} 版':'A new cut is ready · cut {n}'
+      ,'你有 {n} 条还没发给导演':'{n} not sent to the director yet','{n} 件等你回':'{n} waiting','{n} 条没发':'{n} not sent','看看':'Show','新的一版好了 · 第 {n} 版':'A new cut is ready · cut {n}'
       ,'导演回话了：没改成':'The director replied: not changed','导演回话了：有 {n} 条没改成':'The director replied: {n} not changed','导演有 {n} 件事等你回':'The director is waiting on you for {n}','说一句想拍什么，按发送':'Say what you want to film, then press send'
       ,'还没发给导演的':'Not sent yet','这些只是先记下了。按右边输入口的发送，导演才收到。':'These are only noted. The director gets them when you press send in the box on the right.','删掉这条':'Delete this','你写的一段话':'Something you wrote'
       ,'导演没改成':'Not changed','再说一句':'Say more','导演说：':'Director: ','好，知道了':'OK, noted'
       ,'说完按发送，导演做第一版，可能要等半小时左右。做的时候这里会写着做到哪了，做好了片子出现在这里。':'Press send and the director makes a first cut; it can take half an hour or so. While it works, this says how far it has got; the film appears here when it is done.'
       ,'片子':'Films','专注':'Focus','复制':'Duplicate','删除':'Delete','最近删除':'Recently deleted'
+      ,'白模':'White model','把画面揭开，下面是白模，人和镜头都能拖':'Pull the picture open: the white model is underneath, and people and camera can be dragged','你摆过这个镜头的白模':'You moved this shot in the white model','{n} 秒':'{n} s','转身':'Turn','白模和成片的分界':'Between the white model and the film','成片':'Film','放一遍':'Play shot','撤一步':'Undo','还原':'Reset','这台电脑画不出白模':'This computer cannot draw the white model','记下了。发给导演以后，只重拍这一镜':'Noted. Once you send it, only this shot is made again','还没存上，先别刷新':'Not saved yet. Do not reload','再存一次':'Save again','另一页刚摆过，这是最新的样子':'Just moved in another page. This is the latest','停在哪一刻，拖的就是哪一刻':'Where the film stands is the moment you change','只放这一镜':'Plays this shot only','回到导演原来摆的样子':'Back to the way the director had it','把画面盖回去':'Cover it with the film again','拖人、拖手、拖东西都行，拖空的地方是转镜头':'Drag a person, a hand or a thing. Drag empty space to move the camera','这一镜还没有白模':'This shot has no white model yet','已经让导演搭了':'The director has been asked','让导演搭一个':'Ask the director for one','搭白模':'White model','白模没打开':'The white model did not open','盖回去':'Close'
       ,'返回':'Back','画风':'Style','色调':'Color','时间':'Time of day','换个角度':'Angle','多来点':'More','少来点':'Less','回看':'Revisit'
       ,'我的':'Mine','我的拼法':'My cut','秒':'s','开头':'Start','结尾':'End','拍法':'Takes'
       ,'要发的拼法已更新':'Cut updated for sending','拼法还没对上，请重新加入再发':'Cut does not match. Add it again before sending.'
@@ -130,7 +132,7 @@ window.__ModuleLoader__.load({
       ,'你说过：这个镜头少来点':'You said: less like this shot','你给这个镜头挑过小样':'You picked a sample for this shot','导演正在给这个镜头出小样':'The director is making samples for this shot'
       ,'导演出的小样到了，点这个镜头去挑':'Samples are in. Press this shot to choose','这个镜头拍过几种，点开换一种':'This shot has other takes. Open to switch','你给这个镜头换过角度':'You changed the angle of this shot'
       ,'你改过这个镜头里的字':'You changed words in this shot','导演对这个镜头有话，在右上角「导演」里':'The director has something on this shot. See Director, top right','第 {n} 版':'Cut {n}'
-      ,'（最新）':' (latest)','（定稿）':' (final)','。点开：换一版看、拆参考、下载、设为定稿':'. Open to switch cuts, study a video, download, or mark final'
+      ,'（最新）':' (latest)','（定稿）':' (final)','。点开：换一版看、拆参考、设为定稿':'. Open to switch cuts, study a video, or mark final'
       ,'这部片的每一版':'Every cut of this film','导演每改一次就多一版。点一版就看那一版。':'Each round of changes makes a new cut. Press one to watch it.','把正在看的这一版存到电脑上':'Save the cut you are watching to this computer'
       ,'设为定稿':'Mark as final','这一版已经是定稿':'This cut is already final','告诉导演：这一版就是最后一版':'Tell the director this cut is the last one'
       ,'这一版和上一版并排着看':'See this cut and the previous one side by side','你在这一版上圈过、说过的':'What you marked and said on this cut','在画面上圈出要改的地方，再写一句':'Circle what to change on the picture, then write a line'
@@ -145,7 +147,7 @@ window.__ModuleLoader__.load({
       ,'说一句想拍什么':'Say what you want to film'
       ,'导演做出第一版':'The director makes a first cut'
       ,'圈、挑、拖，再按发送':'Circle, choose, drag, then send'
-      ,'在右边的输入口里打字，按发送。':'Type it in the box on the right and press send.','要等一阵。做好了，片子出现在中间。':'It takes a while. When it is done the film appears in the middle.','这些只是先记下，按了发送导演才收到。':'These are only noted; the director gets them when you press send.'
+      ,'在右边的输入口里打字，按发送。':'Type it in the box on the right and press send.','要等一阵。做好了，片子出现在中间。':'It takes a while. When it is done the film appears in the middle.','想挪人、转镜头，点「白模」直接拖。都是先记下，按了发送导演才收到。':'To move someone or turn the camera, press “White model” and drag. It is all only noted until you press send.'
       ,'这台电脑可以做片了':'This computer is ready to make films','稍后再说':'Later','：':': ','，导演做不出画面。':': the director cannot make pictures.'
       ,'楼下新开的咖啡店，暖一点':'A new corner café, warm','这里再亮一点':'Brighter here'
       ,'还有东西没配好，导演可能做不出画面。':'Something is not set up; the director may not be able to make pictures.'
@@ -179,9 +181,9 @@ window.__ModuleLoader__.load({
       ,'让图片动起来':'Image to video','不能把选好的图拍成视频':'Cannot turn chosen pictures into video','指定开头和结尾':'First and last frame','不能指定视频从哪张图变到哪张图':'Cannot set which picture a video starts and ends on'
       ,'只改圈里一处':'Circled area editing','圈出来的一处要整镜重拍，别处可能跟着变':'A circled spot means reshooting the whole shot, and other parts may change too','按文字拍视频':'Text to video','要先准备图片才能拍视频':'Pictures are needed first to make video','配乐':'Music','需要自己提供音乐':'You provide the music','音效':'Sound effects','需要自己提供声音素材':'You provide the sounds'
       ,'配音':'Voice-over','需要自己录旁白':'You record the narration','把语音转成文字':'Speech to text','不能自动听写对白':'Cannot transcribe dialogue'
-      ,'中文字体':'Chinese fonts','Chrome（只在录界面时需要）':'Chrome (only for recording screens)','Blender（做三维画面时用）':'Blender (for 3D pictures)','Codex（也可以用来出图）':'Codex (can also make pictures)'
+      ,'中文字体':'Chinese fonts','Chrome（只在录界面时需要）':'Chrome (only for recording screens)','Codex（也可以用来出图）':'Codex (can also make pictures)'
       ,'到 astral.sh/uv 安装 uv，再重开应用。':'Install uv from astral.sh/uv, then reopen the app.','到 ffmpeg.org 下载并安装完整版。':'Download and install the full build from ffmpeg.org.','请在系统字体册里安装中文字体。':'Install a Chinese font in the system font book.'
-      ,'到 google.com/chrome 安装 Chrome。':'Install Chrome from google.com/chrome.','到 blender.org 安装 Blender。':'Install Blender from blender.org.','到 nodejs.org 安装长期支持版。':'Install the LTS version from nodejs.org.','请安装 Codex 并登录。':'Install Codex and sign in.'
+      ,'到 google.com/chrome 安装 Chrome。':'Install Chrome from google.com/chrome.','到 nodejs.org 安装长期支持版。':'Install the LTS version from nodejs.org.','请安装 Codex 并登录。':'Install Codex and sign in.'
       ,'密钥能用。':'The key works.','对方没接受这把密钥，请检查密钥和权限。':'The service did not accept this key. Check the key and its permissions.','这家不提供免费检查，暂时不能确认密钥能不能用。':'This service has no free check, so the key cannot be confirmed for now.'
       ,'没连上，请检查网络后再试。':'Could not connect. Check the network and try again.','对方暂时没法确认，请稍后再试。':'The service cannot confirm right now. Try again later.'
       ,'回去看片子':'Back to the film','这部片讲什么：导演写的故事，一段一段排在这里':'What this film tells: the director’s story, laid out part by part'
@@ -344,7 +346,10 @@ window.__ModuleLoader__.load({
         no_session:'这部片还没有导演，先选一个或新建一个',
         no_session_api:'DSH 还没准备好，等几秒再试',
         no_workspace_api:'DSH 还没准备好，等几秒再试',
-        composer:'没能放进导演的输入框，再试一次'
+        composer:'没能放进导演的输入框，再试一次',
+        angle_first:'工具没下载成，看看网络，再点一次「换个角度」',
+        angle:'这一帧没准备好，再点一次「换个角度」',
+        angle_tool:'电脑上少装了一样工具，跟导演说一声，让它装好'
       })[err?.code]||'没成功'
     }
     function Notice({err,onClose,retry}){

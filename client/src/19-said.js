@@ -243,7 +243,7 @@
  .cb-view [data-tip][aria-expanded=true]:not(.cb-split-railbtn)::after{display:none}
  .cb-view .cb-version .cb-version-n{font-weight:600;white-space:nowrap}
  .cb-view .cb-version>.cut::before{content:'· ';color:var(--dim)}
- /* the cuts scroll; 下载 / 设为定稿 stay in sight under them however many cuts there are */
+ /* the cuts scroll; 设为定稿 stays in sight under them however many cuts there are */
  .cb-view .cb-stack.cb-versions{display:flex;flex-direction:column;overflow:hidden}
  .cb-versions>.cb-line,.cb-versions-acts{flex:none}
  .cb-versions-list{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-color:var(--raise-2) transparent}

@@ -101,15 +101,17 @@ test('his own cut hands on which shot he pressed',()=>assert.match(src('42-cut')
 // ---- 3. what is not sent is said whole, long or short
 test('the line on the board falls back to a short whole sentence, never to one cut off',()=>{
   const turn=src('18-turn'),fit=new Function(turn.slice(turn.indexOf('function turnFit('),turn.indexOf('function TurnLine('))+'\nreturn turnFit')()
-  const pill=(room,long,short=58)=>{
+  const pill=(room,long,short=58,freed=0)=>{
     const on=new Set(),tight=()=>on.has('cb-turn-tight')
-    const wide={'.cb-turn-long':()=>tight()?0:long,'.cb-turn-short':()=>tight()?short:0,'.cb-turn-text':()=>tight()?short:Math.min(room,long),'.cb-turn-say':()=>Math.min(room,tight()?short:long)}
+    const wide={'.cb-turn-long':()=>tight()?0:long,'.cb-turn-short':()=>tight()?short:0,'.cb-turn-text':()=>tight()?short:Math.min(room,long),'.cb-turn-say':()=>Math.min(room+(on.has('cb-turn-least')?freed:0),tight()?short:long)}
     return {on,classList:{remove:(...c)=>c.forEach(x=>on.delete(x)),toggle:(c,x)=>x?on.add(c):on.delete(c)},
       querySelector:s=>({getBoundingClientRect:()=>({width:wide[s]()})})}
   }
   const p=pill(84,160);fit(p);assert.equal(p.on.has('cb-turn-tight'),true);fit(p);assert.equal(p.on.has('cb-turn-tight'),true,'measured on the long one each time')
   assert.equal(p.on.has('cb-turn-least'),false)
   const r=pill(30,160);fit(r);assert.equal(r.on.has('cb-turn-least'),true,'too narrow for the short one: 看看 gives way to it')
+  assert.equal(r.on.has('cb-turn-bare'),true,'still too narrow: 去发送 alone, never on top of the words')
+  const n=pill(30,160,58,40);fit(n);assert.deepEqual([n.on.has('cb-turn-least'),n.on.has('cb-turn-bare')],[true,false],'the room 看看 left is enough')
   const q=pill(200,160);fit(q);assert.equal(q.on.has('cb-turn-tight'),false)
   const half=pill(159.6,160);fit(half);assert.equal(half.on.has('cb-turn-tight'),true,'half a pixel short is short')
   fit(null)

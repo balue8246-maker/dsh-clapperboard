@@ -15,6 +15,7 @@
        连续 > --ppt-sec 秒（默认 1.5）达不到 = 名义上是视频，其实只有镜头在动（或人站着不动）。
      - info / 没声明：镜头在动、内容一个像素都没变的连续段 > --ppt-sec 秒。
      - plate（静图 + 运镜）：超过 1 秒就 FAIL。
+     - product（product_shot.py 拍的产品镜头）：不查。立体的真东西，只有镜头在走也成立。
      check.py 的「最长不动」抓不住快推快摇，这一项专抓它。
   2. 空震：镜头来回抖（--shake-px 以上、几帧内速度反向 ≥2 次），而抖之前和抖完之后画面信息几乎没变。
      打击/震动只配新信息。
@@ -194,6 +195,9 @@ def main() -> int:
             if s["end"] - s["start"] > fps:
                 fails.append(f"动态 PPT：{s['id']}（{s['start_s']:.2f}s）声明是静图 + 运镜，长 {(s['end'] - s['start']) / fps:.2f}s > 1s")
                 lines.append(f"- FAIL {s['id']}：plate 镜 {(s['end'] - s['start']) / fps:.2f}s，超过 1 秒")
+            continue
+        if mo == "product":
+            lines.append(f"- ok {s['id']}：产品镜头，只有镜头在走也成立")
             continue
         if mo == "model":
             ks = [k for k in range(s["start"], s["end"]) if k in win_ch]

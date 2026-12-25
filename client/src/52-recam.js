@@ -18,7 +18,7 @@
       tail.then(()=>{if(recamBus.queue.get(key)===tail)recamBus.queue.delete(key)})
       return run
     }
-    function cbRecam(shot){if(shot)recamBus.open?.(shot)}
+    function cbRecam(shot){if(shot){clayBus.close?.();recamBus.open?.(shot)}}
     // Leaving from elsewhere on the board (43-drag.js: a cell lifted to move, a trim handle, the + on its seam): recamBus.leave
     // is the one leave() below, so the white model closes the same way as Esc and a turn not kept leaves nothing.
     function cbRecamLeave(){recamBus.leave?.()}
@@ -89,13 +89,14 @@
         try{c.getContext('2d').drawImage(el,0,0,c.width,c.height)}catch{}
       })
       // The depth of this frame: Host answers 202 while it prepares (first: the model is still coming), polled; failed
-      // puts the button back as it was.
+      // puts the button back as it was, and one line says so: a view that only closes looks like a broken button.
       const key=on&&on.n
       useEffect(()=>{
         if(!on)return
         let alive=true,timer
         const params={film,version:label,frame:on.frame},fk=film+'|'+label+'|'+on.frame
-        let retry=recamBus.failed.has(fk)
+        let retry=recamBus.failed.has(fk),first=false
+        const gone=code=>{setOn(null);fail({code:code==='uv_missing'?'angle_tool':first?'angle_first':'angle'})}
         ;(async()=>{
           try{
             const meta=await request('depth.meta',params)
@@ -116,13 +117,14 @@
               }
               const s=await r.json().catch(()=>({}))
               if(!alive)return
-              if(s.state!=='preparing'){if(s.state==='failed')recamBus.failed.add(fk);setOn(null);return}
+              if(s.state!=='preparing'){if(s.state==='failed')recamBus.failed.add(fk);gone(s.code);return}
               // The first time, Host is fetching the model (20–35 s): it says so in one sentence (say), shown on the picture.
+              first=!!s.first
               if(s.first)setOn(o=>o&&o.n===on.n&&(!o.first||o.say!==(s.say||''))?{...o,first:true,say:s.say||''}:o)
               await new Promise(go=>{timer=setTimeout(go,1500)})
               if(!alive)return
             }
-          }catch{if(alive)setOn(null)}
+          }catch{if(alive)gone()}
         })()
         return ()=>{alive=false;clearTimeout(timer)}
       },[key])
