@@ -62,8 +62,9 @@ async function open(H) {
     playing: false, sid: 's1', notes: [], refresh: async () => {}, fail: e => errors.push(e.code || e.message), seek() {}, stop() {}, play() {}, blocked: false, enter() {}, size: [1920, 1080] }
   await page.show('window.Board', props)
   await page.press('白模'); await page.settle(20)
+  const shown = () => page.all(x => String(x.props?.className || '').startsWith('cb-clay') && x.props.onPointerDown && x.props.onPointerUp).at(0)
   const layer = () => {
-    const l = page.all(x => String(x.props?.className || '').startsWith('cb-clay') && x.props.onPointerDown && x.props.onPointerUp).at(0)
+    const l = shown()
     l.props.ref.current.getBoundingClientRect = () => ({ left: 0, top: 0, width: 960, height: 540 })
     return l.props
   }
@@ -74,7 +75,8 @@ async function open(H) {
     page, errors, composer, props,
     // What the ten-second round brings the page.
     async hears() { await page.show('window.Board', { ...props, notes: await H.notes() }); await page.settle(80) },
-    async take(id, du = 0.06) { const p = where(id); layer().onPointerDown(ev(p.u, p.v)); await page.settle(); layer().onPointerMove(ev(p.u + du, p.v)); await page.settle(); return () => { layer().onPointerUp(ev(p.u + du, p.v)); return page.settle(30) } },
+    // A slow machine takes longer to open it than he would to reach for it.
+    async take(id, du = 0.06) { await until(page, shown, '白模 is open'); const p = where(id); layer().onPointerDown(ev(p.u, p.v)); await page.settle(); layer().onPointerMove(ev(p.u + du, p.v)); await page.settle(); return () => { layer().onPointerUp(ev(p.u + du, p.v)); return page.settle(30) } },
     async drag(id, du) { await (await this.take(id, du))() },
     say: () => page.all(x => String(x.props?.className || '').startsWith('cb-clay-say')).map(x => { const text = k => typeof k === 'string' ? k : k.kids.map(text).join(''); return text(x) }).join('|'),
     chips: () => composer.snapshot().occurrences.map(o => o.source.replace('clapperboard-note:', '')),
