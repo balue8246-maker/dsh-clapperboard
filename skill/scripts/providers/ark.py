@@ -107,14 +107,15 @@ def _wait_video(tid: str, ctx, model: str | None = None, initial_seed=None) -> d
             seed_val = r.get("seed") if r.get("seed") is not None else initial_seed
             return {"task_id": tid, "model": r.get("model") or model,
                     "seed": seed_val,
-                    "duration_returned": r.get("duration")}
+                    "duration_returned": r.get("duration"),
+                    "tokens": (r.get("usage") or {}).get("total_tokens")}
         if st in ("failed", "cancelled", "expired"):
             reason = response_reason(raw)
             msg = f"方舟任务 {tid} {st}：{reason or '（服务方没有返回内容）'}"
             hint = next_step_hint(reason)
             if hint:
                 msg += f"\n  {hint}"
-            raise GenError(msg, sent=True)
+            raise GenError(msg, sent=True, final=True)
     raise GenError(f"方舟任务 {tid} 等了 {ctx.timeout:.0f}s 还没完成；"
                    f"接着等：{ctx.resume_command(tid)}，别重发。", sent=True)
 

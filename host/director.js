@@ -402,6 +402,14 @@ function workspaceInfo(ws, fallbackId = '') {
   }
 }
 
+// DSH 0.4 moved a workspace's folder into the environment it owns; 0.3 has it on the workspace itself.
+function withDirectory(registry, ws) {
+  if (!ws || typeof ws.path === 'string' || !ws.defaultEnvironmentId) return ws
+  let path = ''
+  try { path = registry.environments.mainDirectory(ws.defaultEnvironmentId) || '' } catch { /* its folder is unknown: the id still stands */ }
+  return { id: ws.id, title: ws.title, path }
+}
+
 function hasLookupById(workspaces, registry) {
   return Boolean(
     (registry && typeof registry.get === 'function')
@@ -420,7 +428,7 @@ async function lookupWorkspaceById(workspaces, registry, id) {
   if (!id) return null
   if (registry && typeof registry.get === 'function') {
     try {
-      const found = await registry.get(id)
+      const found = withDirectory(registry, await registry.get(id))
       if (found) return found
     } catch { /* fall through to controller-side lookup */ }
   }

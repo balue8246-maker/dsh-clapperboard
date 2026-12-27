@@ -1287,6 +1287,8 @@ SOFTWARE.
     }
     function Void({film,home,talk,end,more,board,desk,setDesk}){
       // seed: what he put into the start box (34-start.js); the desk it opens begins with it.
+      // 花费上限 is in the start box while that box is on this page (34-start.js), and in the head otherwise.
+      const boxHere=React.useContext(StartsHere)
       const [seed,plant]=useState(null),open=(name,from)=>{plant(from||null);setDesk(name)}
       const close=()=>{plant(null);setDesk(null)},ready=()=>{
         // As the thing's name his words are in the film. Any others wait for the director's box (useStartHand).
@@ -1296,7 +1298,7 @@ SOFTWARE.
       useStartHand(film.id,sidOf(film),!!board&&!desk)
       const tools=board&&div('cb-tools',btn(t('拆参考试拍'),()=>setDesk('study'),'cb-series-open',{'data-tip':t('选视频，再用自己的图片试拍')}),btn(t('一张图做短片'),()=>setDesk('studio'),'cb-series-open'))
       return h('section',{className:'cb-view cb-void'},
-        div('cb-head',home,cut(film.title),more,span('cb-grow'),h('span',{className:'cb-lamp','data-tip':t('导演有话时，这盏灯会亮'),'data-tip-at':'left'},h(LampIcon,{lit:false})),end),
+        div('cb-head',home,cut(film.title),more,(!boxHere||!!desk)&&h(BudgetEntry,{film,named:true}),span('cb-grow'),h('span',{className:'cb-lamp','data-tip':t('导演有话时，这盏灯会亮'),'data-tip-at':'left'},h(LampIcon,{lit:false})),end),
         board,board&&h(TurnLine,{film,sid:sidOf(film),over:true,showChat:talk}),!board?h(FilmStart,{film,open,desk,talk:sidOf(film)?talk:()=>emitThings({type:'begun',film:film.id})}):div('cb-screen',div('cb-empty',h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),
             h('svg',{viewBox:'0 0 776 436','aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:1.2},
               h('circle',{cx:388,cy:218,r:130}),h('circle',{cx:388,cy:218,r:102}),h('path',{d:'M213 218H563M388 60V376'})),

@@ -10,9 +10,9 @@
     //   4  the 现在 line                 a note that would say the same sentence is never shown at all
     //   5  a first-time note
     // And the bubble does not pop while the director is at work: the lamp stays lit, it comes when he is done.
-    // Who is up is kept with setAsking / useAsking (19-said.js): told, inbox, unsent, cards, story, versions, notes, wall, bubble.
+    // Who is up is kept with setAsking / useAsking (19-said.js): told, inbox, unsent, cards, story, versions, notes, wall, budget, bubble.
     // <pure:say>
-    const SAY_PANELS=['inbox','unsent','cards','story','versions','notes','wall','drawing']
+    const SAY_PANELS=['inbox','unsent','cards','story','versions','notes','wall','drawing','budget']
     // What the 现在 line says all the time in the same words: the note of that name is not said as well.
     const SAY_TWICE={'lamp-first':'waiting','first-pending':'unsent'}
     function sayPanel(up){

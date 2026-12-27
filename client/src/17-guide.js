@@ -228,13 +228,13 @@
       const list=useModels().list,lack=list?.lack||0,sid=sidOf(film),{pick,say}=useTurn({film,sid})
       const kind=pick?.kind,working=kind==='doing'||kind==='quiet'||kind==='sent'
       const lacks=need&&(lack>0||!!list?.unsupported)&&!working&&(!say||kind==='start'||kind==='unsent'),turn=say&&kind!=='start'&&!(kind==='unsent'&&put)
-      const acts={login:()=>account.open?.(),chat:()=>{revealChat(sid);setTimeout(turnChatBottom,120)}}
+      const acts={login:()=>account.open?.(),chat:()=>{revealChat(sid);setTimeout(turnChatBottom,120)},...budgetActs(film)}
       const send=()=>turnToComposer(sid,true)
       // 缺东西那一句在他按发送之前一直在（正要发的时候最该看到）；导演已经在做了才让位。
       return div('cb-void-say'+(working?' doing':''),
         turn?group(h('p',{role:'status','data-kind':kind,className:'cb-turn-void'+(say.warn?' warn':'')},say.spin&&h('i',{className:'cb-turn-spin','aria-hidden':true}),say.ok&&icon('check'),say.text,
             kind==='unsent'||kind==='failed'?btn(t('去发送'),send,'cb-void-fix'):null,
-            kind==='stopped'?say.acts.filter(a=>acts[a.id]).map(a=>btn(a.label,acts[a.id],'cb-void-fix',{key:a.id})):null),
+            kind==='stopped'||kind==='budget'?say.acts.filter(a=>acts[a.id]).map(a=>btn(a.label,acts[a.id],'cb-void-fix',{key:a.id})):null),
           say.more&&h('p',{className:'cb-turn-more'},say.more)):null,
         lacks&&h('p',{className:'cb-void-lack',role:'status'},span('',list.unsupported?modelsTitle(list):directorLacks(list)),btn(t(list.unsupported?'看原因':'去配置'),()=>firstRun.open('models'),'cb-void-fix')))
     }

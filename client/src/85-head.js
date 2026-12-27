@@ -14,7 +14,7 @@
     //   5 the version is its picture only
     //   6 in 我的 the version steps aside (he is laying out his cut; his cut is kept per version, nothing is lost, and the
     //     version is back the moment he goes to 导演); out of 我的, 故事 and the cast stack step aside instead
-    //   7 故事 and the cast stack step aside in 我的 too. They stay while open or while the stack waits on him (yellow
+    //   7 故事, 花费 and the cast stack step aside in 我的 too (a batch over the limit speaks under the picture anyway). They stay while open or while the stack waits on him (yellow
     //     dot): they are those features' only way in.
     //   8 the cast stack is its picture only; gaps 6
     //   9 undo steps aside
@@ -31,7 +31,7 @@
     // (UX-PLAN-1220) The version reads 「第 3 版 · 今天 09:52」, 设定 and 导演 carry their words: wider at step 0, so on the
     // usual three columns (a board of 772) the head stands at step 1: every entry still has its word, only the time and
     // 「N 项待选」 (its yellow dot stays) are folded. Every control keeps a tip and a name for a reader at every step.
-    const HEAD_W={rail:[32],title:[112,112,112,112,92],version:[236,130,130,121,121,56,0],story:[84,84,44,44,44,44,44,0],cast:[204,90,90,90,90,90,90,90,44],
+    const HEAD_W={rail:[32],title:[112,112,112,112,92],version:[236,130,130,121,121,56,0],story:[84,84,44,44,44,44,44,0],cast:[204,90,90,90,90,90,90,90,44],budget:[124,124,44,44,44,44,44,0],
       grow:[0],lamp:[96,96,96,50]}
     const HEAD_CUT={sw:[119,119,119,95],undo:[44,44,44,44,44,44,44,44,44,0],keep:[84,84,66]}
     // A title of four characters or less (.cb-head-mid without .cb-head-long) needs only itself, not four and an ellipsis.
@@ -52,14 +52,14 @@
       {in:`.cb-version>.cut{display:none} .cb-version{gap:4px}
         .cb-cards-due{display:none} .cb-cards-stack:has(.cb-cards-due) .cb-cards-dot{display:block} .cb-cards-faces img:nth-of-type(n+2){display:none}`},
       {in:`.cb-story-entry{width:44px;padding:0;gap:0;justify-content:center} .cb-story-word{display:none}
-        .cb-cut-keep{padding:0 12px} .cb-cut-keep>svg{display:none}`},
+        .cb-cut-keep{padding:0 12px} .cb-cut-keep>svg{display:none} .cb-budget-entry{width:44px;padding:0;justify-content:center} .cb-budget-word{display:none}`},
       {own:`gap:8px;padding:0 6px 0 14px`,
         in:`.cb-lamp-word{display:none} .cb-lamp{min-width:50px;width:50px;padding:0}
         .cb-cut-switch button{min-width:44px;padding:0 8px} .cb-version{padding:0 6px 0 4px}`},
       {in:`.cb-head-mid>.cut{font-size:var(--f-lead);letter-spacing:0}`},
       {in:`.cb-version>svg:last-child,.cb-version>.cb-version-n{display:none}`},
       {in:`&:has(${HEAD_MINE}) .cb-version{display:none} &:not(:has(${HEAD_MINE})) :is(${HEAD_ASIDE}){display:none}`},
-      {in:`:is(${HEAD_ASIDE}){display:none}`},
+      {in:`:is(${HEAD_ASIDE}),.cb-budget:not(:has(.cb-on)){display:none}`},
       {own:`gap:6px`,in:`.cb-cards-word{display:none} .cb-cards-stack{width:44px;padding:0;justify-content:center}`},
       {in:`.cb-cut-switch+.cb-tool{display:none}`}]
     // The kinds of head, lightest first: a heavier head also takes a lighter one's rule (its own comes in wider).

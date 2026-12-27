@@ -100,6 +100,8 @@
       if(s.queued>0||flash&&flash.type==='queued')return {kind:'queued',...left}
       const told=flash&&flash.type==='sent'&&(flash.proven||!s.open)
       if(told&&age<TURN_FLASH)return {kind:'sent',...left}
+      // 一批超了上限、没提交：导演在做别的也先说这一句，等的是他。
+      if(s.ask)return {kind:'budget',...left,...s.ask}
       if(s.work){
         const since=Date.parse(s.work.since),at=Date.parse(s.work.at)
         if(turnStale(s.work,now))return {kind:'quiet',ago:turnAgo(now-at),...left}
@@ -150,6 +152,8 @@
       }
       if(p.kind==='unsent')return {text:put('你有 {n} 条还没发给导演',{n:p.n}),short:put('{n} 条没发',{n:p.n}),acts:[{id:'list',label:t('看看')},{id:'send',label:t('去发送'),main:true},...newer]}
       if(p.kind==='newcut')return {text:put('新的一版好了 · 第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
+      if(p.kind==='budget'&&!p.to)return {text:p.said,acts:[{id:'chat',label:t('看看'),main:true},...more],warn:true}
+      if(p.kind==='budget')return {text:p.said||put('这一批约 {n}，上限只剩 {m}',{n:p.n,m:p.m}),short:p.said||t('上限不够了'),warn:!!p.said,acts:[{id:'less',label:t('用拍好的做完')},{id:'raise',label:put('加到 {n}，接着拍',{n:p.to}),main:true}]}
       if(p.kind==='refused')return {text:p.n>1?put('导演回话了：有 {n} 条没改成',{n:p.n}):t('导演回话了：没改成'),more:p.n>1?'':saidBody(p.why),acts:[{id:'refused',label:t('看看'),main:true},...newer]}
       if(p.kind==='checking')return {text:t('导演还在检查这一版'),acts:[]}
       if(p.kind==='older')return {text:put('你在看第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
@@ -282,7 +286,7 @@
       // 也不闪一下别的再跳回来。记了账就说已发；1.5 秒还没记上就照「排着」说。
       const lastPick=useRef(null)
       const unsure=!!flash&&flash.type==='sent'&&!flash.proven&&sends.open>0&&!sends.queued&&Date.now()-flash.at<1500
-      const why=stoppedWhy(film.director?.stopped,account),pick=unsure&&lastPick.current?lastPick.current:turnPick({now:Date.now(),stopped:why===null?null:{at:film.director.stopped.at,why},flash,open:sends.open,queued:sends.queued,work:film.work||null,things:pendingCount(id),
+      const why=stoppedWhy(film.director?.stopped,account),pick=unsure&&lastPick.current?lastPick.current:turnPick({now:Date.now(),stopped:why===null?null:{at:film.director.stopped.at,why},flash,open:sends.open,queued:sends.queued,ask:budgetAsk(film),work:film.work||null,things:pendingCount(id),
         fresh:latest&&latest.label!==film.seen&&viewing!==latest.label&&turnCutSeen(id)!==latest.label?versions.length:0,
         refused:{n:no.length,why:no[0]?.answer?.text||''},waiting:hush?.wait?0:cbWaiting(film).n,cuts:versions.length||(film.latest?1:0),bound:!!sid,
         old:latest&&viewing&&viewing!==latest.label?versions.findIndex(x=>x.label===viewing)+1:0,cast:hush?.cast?0:castDue(id),
@@ -376,7 +380,7 @@
           watch=observer;watch.observe(el)
         }})
       }
-      const acts={login:()=>account.open?.(),chat:toChat,list:()=>setList(x=>!x),send:toSend,newcut:goLatest,lamp:openLamp,refused,cast:()=>openCast(film.id)}
+      const acts={login:()=>account.open?.(),chat:toChat,list:()=>setList(x=>!x),send:toSend,newcut:goLatest,lamp:openLamp,refused,cast:()=>openCast(film.id),...budgetActs(film,refresh)}
       const shownActs=say?say.acts.filter(a=>acts[a.id]&&!(list&&kind==='unsent'&&a.id!=='newcut')):[]
       const body=say&&group(
         say.spin&&h('i',{className:'cb-turn-spin','aria-hidden':true}),

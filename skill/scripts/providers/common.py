@@ -39,9 +39,10 @@ RUNNABLE = ("tested", "implemented")          # gen.py 能直接调的状态
 
 
 class GenError(Exception):
-    def __init__(self, msg, sent=False):
+    def __init__(self, msg, sent=False, final=False):
         super().__init__(msg)
         self.sent = sent          # 请求是否已经发出（发出了就别直接重发，先按 task_id 查）
+        self.final = final        # 供应商说这个任务没做成：不收费，也不会再有结果
 
 
 def mopass_setup() -> str:

@@ -117,7 +117,7 @@ def _wait(tid: str, ctx) -> dict:
             hint = next_step_hint(reason)
             if hint:
                 msg += f"\n  {hint}"
-            raise GenError(msg, sent=True)
+            raise GenError(msg, sent=True, final=st != "UNKNOWN")
     raise GenError(f"HappyWan {tid} 等了 {ctx.timeout:.0f}s 还没完成（排队可能超过半小时）；"
                    f"接着等：{ctx.resume_command(tid)}，别重发。",
                    sent=True)

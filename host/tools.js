@@ -1,5 +1,6 @@
 import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { budgetLine, readBudget } from './budget.js'
 import { addCards } from './cards.js'
 import { readAcks } from './acks.js'
 import { findSession, sessionTakenMessage } from './director.js'
@@ -385,6 +386,8 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         ]
         if (bound.folder) lines.push(`folder：${bound.folder}`)
         lines.push(`这部片的所有文件都放进 ${bound.dir || 'dir 指向的子目录'}`)
+        const money = budgetLine(await readBudget(bound))
+        if (money) lines.push(money)
         lines.push(SKILL_LOCATION)
         if (taste) lines.push(await taste.forDirector())
         if (abilities) lines.push(abilities)

@@ -218,6 +218,18 @@ def _field(obj, *paths):
     return ''
 
 
+def _used(obj):
+    """这一条实际用了多少 token（各家包法不一样，往里找 usage）；没有就 None。"""
+    if not isinstance(obj, dict):
+        return None
+    usage = obj.get('usage')
+    if isinstance(usage, dict):
+        n = usage.get('total_tokens') or usage.get('completion_tokens')
+        if isinstance(n, int) and not isinstance(n, bool) and n > 0:
+            return n
+    return next((n for k in ('data', 'task', 'response') if (n := _used(obj.get(k)))), None)
+
+
 def _seedance_wait(tid, ctx):
     deadline = time.monotonic() + round(ctx.timeout)
     while (remaining := deadline - time.monotonic()) > 0:
@@ -230,7 +242,7 @@ def _seedance_wait(tid, ctx):
         state = _field(result, 'status', 'state', 'data.status', 'data.state', 'task.status', 'response.status').lower()
         if state in ('failed', 'error', 'cancelled', 'canceled'):
             detail = json.dumps(result, ensure_ascii=False).replace(ctx.key.strip(), '***')
-            raise GenError(format_failure_detail(f'Seedance 任务 {tid} 失败（{state}）', detail), sent=True)
+            raise GenError(format_failure_detail(f'Seedance 任务 {tid} 失败（{state}）', detail), sent=True, final=True)
         if state in ('succeeded', 'success', 'completed', 'done'):
             url = _field(result, 'response.content.video_url', 'content.video_url', 'data.response.content.video_url',
                          'task.response.content.video_url', 'data.content.video_url')
@@ -241,7 +253,7 @@ def _seedance_wait(tid, ctx):
             except (OSError, ValueError, GenError) as exc:
                 detail = str(exc) if isinstance(exc, GenError) else '请检查网络及磁盘空间'
                 raise GenError(f'视频下载失败：{detail}；接着等：{ctx.resume_command(tid)}，别重发。', sent=True) from None
-            return
+            return _used(result)
         time.sleep(max(0, min(4, deadline - time.monotonic())))
     raise GenError(f'Seedance 任务 {tid} 等了 {ctx.timeout:.0f}s 还没完成；'
                    f'接着等：{ctx.resume_command(tid)}，别重发。', sent=True)
@@ -253,7 +265,7 @@ def run_seedance(job, ctx) -> dict:
     tid = _task_id(_field(result, 'id', 'data.id', 'task.id', 'data.task.id', 'response.id'), ctx)
     ctx.task_created(tid)
     print(f'  Seedance 任务 {tid} 已创建，等待…', flush=True)
-    _seedance_wait(tid, ctx)
+    tokens = _seedance_wait(tid, ctx)
     # 保持旧路径：成功后额外查一次 seed / duration；失败不影响已落盘视频。
     try:
         meta = _request(ctx, TASKS + '/' + tid)
@@ -261,14 +273,16 @@ def run_seedance(job, ctx) -> dict:
             meta = meta['data']
     except GenError:
         meta = {}
-    return {'task_id': tid, 'seed': meta.get('seed'), 'duration_returned': meta.get('duration')}
+    tokens = tokens or _used(meta)
+    return {'task_id': tid, 'seed': meta.get('seed'), 'duration_returned': meta.get('duration'),
+            **({'tokens': tokens} if tokens else {})}
 
 
 def resume_seedance(job, ctx) -> dict:
     tid = _task_id(ctx.resume, ctx)
     print(f'  接着等 Seedance 任务 {tid}（只查询，不创建）…', flush=True)
-    _seedance_wait(tid, ctx)
-    return {'task_id': tid, 'seed': None}
+    tokens = _seedance_wait(tid, ctx)
+    return {'task_id': tid, 'seed': None, **({'tokens': tokens} if tokens else {})}
 
 
 # ------------------------------------------------------------------ mopass:h3
@@ -323,7 +337,7 @@ def _h3_wait(tid: str, ctx) -> dict:
             hint = next_step_hint(reason)
             if hint:
                 msg += f"\n  {hint}"
-            raise GenError(msg, sent=True)
+            raise GenError(msg, sent=True, final=True)
     raise GenError(f"H3 {tid} 等了 {ctx.timeout:.0f}s 还没完成；"
                    f"接着等：{ctx.resume_command(tid)}，别重发。",
                    sent=True)

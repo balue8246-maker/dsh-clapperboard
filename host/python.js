@@ -23,6 +23,7 @@ export const SCRIPT_DEFS = {
     python: '>=3.11,<3.15',
     timeoutMs: 600_000,
   },
+  'budget.py': { deps: [], timeoutMs: 30_000 },
   'recam.py': {
     deps: ['numpy', 'opencv-python-headless'],
     timeoutMs: 180_000,

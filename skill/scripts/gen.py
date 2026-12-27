@@ -58,12 +58,13 @@ sys.path.insert(0, str(HERE))
 
 from _env import (KEY_HELP, add_env_file_argument, child_env, load_env, note_task, resolve_env_files,  # noqa: E402
                   use_task_pair, withheld)
+import budget  # noqa: E402
 import progress  # noqa: E402
 from providers import REGISTRY, RESUME  # noqa: E402
 from providers.mopass import AccessError, access_tag  # noqa: E402
-from providers.common import (RUNNABLE, Ctx, GenError, alternatives, append_verified, effective_status,  # noqa: E402
+from providers.common import (RUNNABLE, UNKNOWN_RECEIPT, Ctx, GenError, alternatives, append_verified, effective_status,  # noqa: E402
                               env_status, expand_target, key_for, label, load_catalog, load_config,
-                              local_path, missing_paths, mopass_origin, parse_route, plan_edit_window, read_verified,
+                              local_path, missing_paths, mopass_origin, parse_route, plan_edit_window, probe_video_duration, read_verified,
                               sanitize_record_value, summarize_references, route_entries, verified_path,
                               valid_task_id, verified_record)
 
@@ -387,6 +388,10 @@ def main() -> int:
     ap.add_argument("--config", help="本机配置路径（默认 ~/.config/codetovideo/config.json；项目里 ctv.json 覆盖）")
     add_env_file_argument(ap)
     ap.add_argument("--timeout", type=float, default=900, help="单个任务最多等几秒")
+    ap.add_argument("--together", action="store_true",
+                    help="点名的几条一起拍，全回来才结束，并把每条抽 6 格拼成一张图。等的时候不用反复来看")
+    ap.add_argument("--as-is", metavar="理由", help="看过省钱的提醒，这一批有理由照原样拍")
+    ap.add_argument("--reserved", metavar="CALL_ID", help=argparse.SUPPRESS)      # --together 自己用：这一条已经占好位
     ap.add_argument("--resume", metavar="TASK_ID", help="超时后接着等这个已创建的任务（只点名一个任务；不重发）")
     a = ap.parse_intermixed_args()
     sys.stdout.reconfigure(line_buffering=True)
@@ -443,16 +448,138 @@ def main() -> int:
         return 2
     missing_files = [f for f, ok in files if not ok]
     print(f"配置：{' + '.join(cfg_src)}" + (f"；env 文件不存在：{', '.join(missing_files)}" if missing_files else ""))
+    root = budget.root_of(proj)
+    batch = price_with({n: jobs[n] for n in a.names}, cat, cfg, env, verified, proj)
+    costs, ids = {b["name"]: b["cost"] for b in batch}, {n: uuid.uuid4().hex for n in a.names}
+    if a.reserved:
+        ids = {a.names[0]: a.reserved}
+    elif a.dry_run:
+        for line in budget.summary(root, batch, budget.ledger(root), budget.cap_of(root)):
+            print("  花费：" + line)
+    elif not resuming:
+        try:
+            with budget.held(root):                       # 看账和占位在一把锁里：几条命令一起跑也不会一起越过上限
+                budget.gate(root, batch, a.as_is)
+                for b in batch:
+                    if b["cost"].get("cny"):
+                        save_call(proj, dict(call_id=ids[b["name"]], task=b["name"], cap=b["cap"], adapter=b["aid"], model=b["model"],
+                                             status="reserved", cost=b["cost"], **({"as_is": a.as_is} if a.as_is else {})))
+        except budget.Stop as e:
+            print(f"  没有提交：{e}", file=sys.stderr)
+            return 1
+    try:
+        if a.together and len(a.names) > 1 and not a.dry_run and not resuming:
+            return run_together(a, proj, ids)
+        return run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified, resuming, missing_id, costs, ids)
+    finally:
+        if not a.dry_run:
+            release(proj, ids)
+            budget.note_spend(root)
+
+
+def price_with(jobs: dict, cat, cfg, env, verified, proj: Path) -> list[dict]:
+    """每条走哪家、要多少钱。路由不到的这里不报，真跑时那一条自己会说清楚。"""
+    out = []
+    for name, job in jobs.items():
+        cap = aid = model = None
+        try:
+            cap, alias, _ = resolve_kind(job, cfg)
+            aid, _, _ = pick(cat, cfg, env, cap, job.get("provider") or alias, verified)
+            model = job.get("model") or cat["adapters"][aid].get("model")
+            cost = budget.estimate(job, aid, model, proj)
+        except GenError:
+            cost = {"cny": None, "tokens": None, "basis": "unknown"}
+        short = None
+        if str(aid).endswith(":seedance") and not any(job.get(k) for k in ("reference_videos", "task", "draft", "from_draft", "region")):
+            try:
+                short = "mopass:happywan" if usable(cat, cfg, env, "mopass:happywan", None, cap)[0] else None
+            except GenError:
+                pass
+        out.append({"name": name, "job": job, "cap": cap, "aid": aid, "model": model, "cost": cost, "short": short})
+    return out
+
+
+def price_batch(proj: Path, jobs: dict, config: str | None = None) -> list[dict]:
+    """给 budget.py plan 用：同一套路由、同一本价目。"""
+    cfg, cfg_path, _ = load_config(config, proj)
+    cfg = cfg if cfg is not None else {'routes': {}}
+    env, _ = load_env(cfg, None, held={})
+    return price_with(jobs, load_catalog(), cfg, env, read_verified(verified_path(cfg_path)), proj)
+
+
+def release(proj: Path, ids: dict):
+    """占了位、最后没走到提交的，放掉。"""
+    for rec in budget.calls(proj):
+        if rec.get("call_id") in ids.values() and rec.get("status") == "reserved":
+            save_call(proj, {**rec, "status": "failed", "maybe_billed": False})
+
+
+def run_together(a, proj: Path, ids: dict) -> int:
+    """每条一个子进程，同时最多 6 条；导演只等这一条命令，回来看一张图。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(name):
+        cmd = [sys.executable, str(HERE / "gen.py"), str(proj), str(Path(a.jobs).expanduser().resolve()), name,
+               "--timeout", str(a.timeout), "--reserved", ids[name]]
+        cmd += ["--config", a.config] if a.config else []
+        for f in a.env_file or []:
+            cmd += ["--env-file", f]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        print(f"== {name}：{'好了' if r.returncode == 0 else '没成'}", flush=True)
+        if r.returncode:
+            print("  " + (r.stderr.strip() or r.stdout.strip())[-1200:].replace("\n", "\n  "), file=sys.stderr, flush=True)
+        return r.returncode
+
+    with ThreadPoolExecutor(6) as pool:
+        codes = list(pool.map(one, a.names))
+    done = {r.get("call_id"): r.get("output") for r in budget.calls(proj) if r.get("status") == "ok"}
+    clips = [(n, done[ids[n]]) for n in a.names if done.get(ids[n])]
+    for n, f in clips:
+        print(f"  {n} → {f}")
+    for sheet, names in strips(proj, [c for c in clips if str(c[1]).endswith(".mp4")]):
+        print(f"  拼图：{sheet}（从上到下：{'、'.join(names)}；每条从头到尾 6 格）")
+    return max(codes, default=0)
+
+
+def strips(proj: Path, clips: list) -> list:
+    """每条抽 6 格排一行，6 条一张图。看一张图顶逐条看几十张。拼不成就不拼，素材都在。"""
+    out, folder = [], proj / "gen" / "_look"
+    for i in range(0, len(clips), 6):
+        part, stamp = clips[i:i + 6], time.strftime("%m%d-%H%M%S")
+        folder.mkdir(parents=True, exist_ok=True)
+        sheet = folder / f"{stamp}-{uuid.uuid4().hex[:4]}.jpg"
+        args, graph = [], []
+        for k, (_, f) in enumerate(part):
+            args += ["-i", str(f)]
+            try:
+                secs = max(0.2, probe_video_duration(Path(f)))
+            except GenError:
+                secs = 4.0
+            graph.append(f"[{k}:v]fps={6 / secs:.4f}:round=down:start_time=0,scale=180:320:force_original_aspect_ratio=decrease,pad=180:320:(ow-iw)/2:(oh-ih)/2,"
+                         f"tpad=stop=5:stop_mode=clone,trim=end_frame=6,setpts=N/TB,tile=6x1[r{k}]")
+        graph.append("".join(f"[r{k}]" for k in range(len(part))) + (f"vstack=inputs={len(part)}[o]" if len(part) > 1 else "null[o]"))
+        try:
+            r = subprocess.run([shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg", "-v", "error", "-y", *args, "-filter_complex", ";".join(graph),
+                                "-map", "[o]", "-frames:v", "1", "-q:v", "4", str(sheet)], capture_output=True, text=True, timeout=180)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0 and sheet.exists():
+            out.append((sheet, [n for n, _ in part]))
+    return out
+
+
+def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified, resuming, missing_id, costs, ids) -> int:
     rc = 0
     for name in a.names:
         job = jobs[name]
         t0 = time.time()
-        call_id = uuid.uuid4().hex
+        call_id, cost, billed = ids[name], costs[name], False
         out, task_id, status = None, a.resume, "?"
         cap, aid, host, alias, model = job.get("kind"), None, None, None, None
         ctx = None
         params = {k: (v if k == "prompt" else sanitize_record_value(v))
                   for k, v in job.items() if k != "kind"}
+        job = {k: v for k, v in job.items() if k not in budget.PLAN_FIELDS}       # 计划字段只记账，不发给供应商
         print(f"== {name}（{job.get('kind')}）{'[dry-run]' if a.dry_run else ''}")
         try:
             cap, alias_provider, alias = resolve_kind(job, cfg)
@@ -501,7 +628,7 @@ def main() -> int:
                            draft_task_id=(from_draft_val if from_draft_val else (tid if draft_flag else None)),
                            from_draft=from_draft_val, draft=draft_flag,
                            duration=meta.get("duration", job.get("duration")),
-                           status="created", seconds=round(time.time() - t0, 1),
+                           status="created", cost=cost, seconds=round(time.time() - t0, 1),
                            output=None, **({"resumed": True} if resuming else {}))
                 save_call(proj, rec)
                 if ad["provider"] == "mopass":
@@ -551,6 +678,7 @@ def main() -> int:
             if ctx is not None:
                 ctx.result = {}
             msg = str(e)
+            billed = not e.final and bool(task_id or UNKNOWN_RECEIPT in msg)        # 被拒的（余额不足、参数不对）没建成任务，不算钱
             if isinstance(e, AccessError):
                 if e.denied and ctx is not None:
                     record_access(ctx, aid, True)
@@ -562,7 +690,7 @@ def main() -> int:
                 msg += f' 已有任务 {task_id}，可续等重新下载，不要重新创建：{ctx.resume_command(task_id)}'
             print(f"  失败：{msg}", file=sys.stderr)
         except subprocess.TimeoutExpired:
-            status = "failed"
+            status, billed = "failed", True
             rc = rc or 1
             if ctx is not None and getattr(ctx, "task_id", None):
                 task_id = ctx.task_id
@@ -599,6 +727,11 @@ def main() -> int:
                            from_draft=from_draft_val, draft=draft_flag, duration=dur_now,
                            status=status, seconds=round(time.time() - t0, 1),
                            output=str(out) if out and status == "ok" else None)
+                rec["cost"] = budget.settle(cost, res.get("tokens"))
+                if status == "failed":
+                    rec["maybe_billed"] = bool(billed)
+                if a.as_is:
+                    rec["as_is"] = a.as_is
                 if res.get("duration_returned") is not None:
                     rec["duration_returned"] = res["duration_returned"]
                 if resuming:

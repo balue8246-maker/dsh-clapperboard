@@ -14,6 +14,7 @@
  */
 import { lstat, readFile, unlink } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
+import { readBudget } from './budget.js'
 import { expandHome, isId } from './store.js'
 
 export const PROGRESS_FILE = '.cb-progress.json'
@@ -226,7 +227,7 @@ async function keepStart(store, filmId, sessionId, running, seen, cleared) {
 }
 const clearedByStore = new WeakMap()
 
-/** FilmRow + `work` (routes.js). The row already carries director.running and status. */
+/** FilmRow + `work` + `budget` (routes.js). The row already carries director.running and status. */
 export async function withWork(store, row, now = Date.now()) {
   if (!row || typeof row !== 'object') return row
   const sessionId = row.session && row.session.id
@@ -239,5 +240,5 @@ export async function withWork(store, row, now = Date.now()) {
   const work = on
     ? workOf({ running, seen, status: row.status || null, script: await readScript(row), now })
     : null
-  return { ...row, work }
+  return { ...row, work, budget: await readBudget(row) }
 }

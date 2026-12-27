@@ -4,7 +4,7 @@ import { seriesCopy, makeLocal } from './series-local.js'
 import { currentStudy, importStudy, recentStudies, reuseStudy } from './study.js'
 import { storeVoiceAsset, draftVoice, makeVoice, readVoice, voiceError } from './voice.js'
 import {
-  filmNew, filmSessionApiError, findSession, listSessions, provisionFilmSession,
+  filmNew, filmSessionApiError, findSession, listSessions, promptToSession, provisionFilmSession,
   reserveFilmFolder, sanitizeFilmFolderName, sendDrafts, sessionTakenMessage,
 } from './director.js'
 import { fileURLToPath } from 'node:url'
@@ -32,6 +32,7 @@ import { takesCounts, takesList } from './takes.js'
 import { filmAttachments, reconcileBeforeWrite, reconcileFilm, deliveredChips } from './thread.js'
 import { buildFilmRow, buildFilmRows, decorateDecideVersions } from './views.js'
 import { withWork } from './work.js'
+import { carryCap, countBudget, setBudget } from './budget.js'
 import { readMigrationReport } from './migrate.js'
 import { markInboxIgnored, markInboxSeen, noteForOwner, readInbox } from './inbox.js'
 import { resetLampIgnored } from './lamp-state.js'
@@ -245,6 +246,18 @@ export function createRouteHandlers({
     post('/api/clapperboard.extras.set', request => answer('set', request))
     post('/api/clapperboard.extras.remove', request => answer('remove', request))
   }
+
+  // 花费: the film's limit and what it came to (host/budget.js).
+  get('/api/clapperboard.budget', async (request) => {
+    const result = await countBudget(store, pythonRunner, query(request).get('film'))
+    return result.error ? fail(errorStatus(result.error), result.error) : json(200, result)
+  })
+  post('/api/clapperboard.budget.set', async (request) => {
+    let body
+    try { body = await readJson(request) } catch { return fail(400, 'bad_body') }
+    const result = await setBudget(store, (sid, words) => promptToSession(getController(), sid, words), body)
+    return result.error ? fail(errorStatus(result.error), result.error) : json(200, result)
+  })
 
   // 口味: his standing wishes, one file (host/taste.js). `stale`: it was written to since he read it.
   if (taste) {
@@ -1138,6 +1151,7 @@ export function createRouteHandlers({
       if (result.error === 'session_failed') return fail(502, result.error)
       return fail(errorStatus(result.error), result.error)
     }
+    await carryCap(store, source, result.film)
     const versions = await store.readVersions(result.film.id)
     const notes = await store.readNotes(result.film.id)
     const row = await withWork(store, await buildFilmRow(store, getController(), result.film, versions, notes))

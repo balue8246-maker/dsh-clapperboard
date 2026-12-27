@@ -38,7 +38,7 @@ function line(list, { need, turn = {} } = {}) {
   assert.ok(at >= 0 && end > at)
   const keep = (...kids) => said.push(...kids.flat().filter((k) => typeof k === 'string'))
   const env = { t: String, here: String, h: (tag, p, ...kids) => keep(...kids), group: (...k) => k, div: (c, ...k) => keep(...k), span: (c, ...k) => keep(...k), icon() {},
-    btn: (label, run) => { said.push(label); if (label === '去配置') run() }, useModels: () => ({ list }), useTurn: () => turn, sidOf: () => 'sid', turnToComposer() {},
+    btn: (label, run) => { said.push(label); if (label === '去配置') run() }, useModels: () => ({ list }), useTurn: () => turn, sidOf: () => 'sid', turnToComposer() {}, budgetActs: () => ({}),
     firstRun: { open: (x) => opened.push(x) }, modelsNames: () => list?.lack ? '出图、让图片动起来' : '', modelsTitle: () => '这台电脑用不了' }
   new Function(...Object.keys(env), text.slice(from, text.indexOf('    // One sentence, three pictures', from)) + text.slice(at, end) + '\nreturn VoidSay')(...Object.values(env))({ film: {}, need })
   return { said: said.join('|'), opened }

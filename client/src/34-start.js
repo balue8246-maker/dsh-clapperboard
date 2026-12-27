@@ -274,7 +274,7 @@
               e.stopPropagation()
               if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent?.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)go()}
             }}),
-          div('cb-line cb-start-foot',tool('add','加图片或视频',()=>picker.current.click(),{disabled:busy}),
+          div('cb-line cb-start-foot',tool('add','加图片或视频',()=>picker.current.click(),{disabled:busy}),hereNow&&h(BudgetEntry,{film,start:true}),
             // In the empty line beside the button he has just pressed: nothing moves when it comes or goes.
             put?h('p',{role:'status',className:'cb-start-put'},span('',t(here('已放进右边的框，按蓝色箭头才会发出去'))),btn(t('去发送'),()=>turnToComposer(sidOf(film),true),'cb-void-fix')):span('cb-grow'),
             btn(t(busy?'连接中…':kind==='studio'&&half?'接着做':here(START_DO[kind]||'开始')),go,'cb-primary',{disabled:!kind||busy})),

@@ -78,7 +78,7 @@
       const doing=turnDoing(film),stale=doing&&turnStale(film.work,Date.now())
       const meta=span('cb-rail-meta',editing?h(RailName,{value:film.title,save:rename,cancel:stopEdit}):
           h('b',null,doing&&h('i',{className:'cb-live'+(stale?' stale':''),title:film.work.say||undefined,'aria-hidden':true}),span('cb-rail-name',film.title)),
-        doing?span('cb-rail-when doing'+(stale?' stale':''),t(stale?'导演没动静':'导演在做')):railDay(film)&&span('cb-rail-when',stamp(railDay(film))))
+        film.budget?.ask?span('cb-rail-when asks',t('等你加钱')):doing?span('cb-rail-when doing'+(stale?' stale':''),t(stale?'导演没动静':'导演在做')):railDay(film)&&span('cb-rail-when',stamp(railDay(film))))
       const body=group(h(RailThumb,{film}),meta)
       return h('div',{className:'cb-rail-item'+(current?' cur':'')+(menu?' menu-open':'')+(leaving?' leaving':'')+(fresh?' appear':''),'data-rail':film.id,
         onPointerEnter:e=>{if(e.pointerType==='mouse'&&!e.buttons)point(film,e.currentTarget)},onPointerLeave:()=>point(null),
@@ -257,7 +257,7 @@
           editing==='new'?h(RailName,{save:create,cancel:()=>edit(null),hint:t('给片子取个名字，按回车')}):
             h(RailName,{value:all.find(f=>f.id===editing)?.title||'',save:title=>rename(all.find(f=>f.id===editing),title),cancel:()=>edit(null)})),
         hintFilm&&h('div',{className:'cb-rail-hint','aria-hidden':true,style:{left:hint.left+'px',top:hint.top+'px'}},h('b',null,hintFilm.title),
-          slim&&(hintDoing||railDay(hintFilm))&&span('',hintDoing?t(turnStale(hintFilm.work,Date.now())?'导演没动静':'导演在做'):stamp(railDay(hintFilm)))))
+          slim&&(hintFilm.budget?.ask||hintDoing||railDay(hintFilm))&&span('',hintFilm.budget?.ask?t('等你加钱'):hintDoing?t(turnStale(hintFilm.work,Date.now())?'导演没动静':'导演在做'):stamp(railDay(hintFilm)))))
     }
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
@@ -301,6 +301,7 @@
  .cb-rail-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance}
  /* no word from the director for ten minutes: the row goes quiet with the 现在 line (no pulse, no blue) */
  .cb-rail-when.doing.stale{color:var(--dim)}
+ .cb-rail-when.asks{color:var(--ink)}
  .cb-rail .cb-live.stale{background:var(--dim)}
  .cb-rail .cb-live.stale::after{display:none}
  .cb-rail-when{margin-top:1px;font-size:13px;line-height:18px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -394,7 +395,8 @@
  .cb-rail-slim .cb-rail-meta{flex:none;width:100%;padding:0;align-items:center}
  .cb-rail-slim .cb-rail-meta b{max-width:100%;gap:4px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--sub);text-align:center}
  .cb-rail-slim .cb-rail-item.cur .cb-rail-meta b{color:var(--ink);font-weight:600}
- .cb-rail-slim .cb-rail-when{display:none}
+ .cb-rail-slim .cb-rail-when:not(.asks){display:none}
+ .cb-rail-slim .cb-rail-when.asks{white-space:normal;text-align:center}
  .cb-rail-slim .cb-rail-add .cb-rail-entry{flex-direction:row;min-height:44px;gap:4px;padding:0}
  .cb-rail-slim .cb-rail-add .cb-rail-thumb{width:14px}
  .cb-rail-slim .cb-rail-add .cb-rail-thumb svg{width:14px;height:14px}

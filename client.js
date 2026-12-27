@@ -1180,7 +1180,7 @@ window.__ModuleLoader__.load({
       const doing=turnDoing(film),stale=doing&&turnStale(film.work,Date.now())
       const meta=span('cb-rail-meta',editing?h(RailName,{value:film.title,save:rename,cancel:stopEdit}):
           h('b',null,doing&&h('i',{className:'cb-live'+(stale?' stale':''),title:film.work.say||undefined,'aria-hidden':true}),span('cb-rail-name',film.title)),
-        doing?span('cb-rail-when doing'+(stale?' stale':''),t(stale?'导演没动静':'导演在做')):railDay(film)&&span('cb-rail-when',stamp(railDay(film))))
+        film.budget?.ask?span('cb-rail-when asks',t('等你加钱')):doing?span('cb-rail-when doing'+(stale?' stale':''),t(stale?'导演没动静':'导演在做')):railDay(film)&&span('cb-rail-when',stamp(railDay(film))))
       const body=group(h(RailThumb,{film}),meta)
       return h('div',{className:'cb-rail-item'+(current?' cur':'')+(menu?' menu-open':'')+(leaving?' leaving':'')+(fresh?' appear':''),'data-rail':film.id,
         onPointerEnter:e=>{if(e.pointerType==='mouse'&&!e.buttons)point(film,e.currentTarget)},onPointerLeave:()=>point(null),
@@ -1359,7 +1359,7 @@ window.__ModuleLoader__.load({
           editing==='new'?h(RailName,{save:create,cancel:()=>edit(null),hint:t('给片子取个名字，按回车')}):
             h(RailName,{value:all.find(f=>f.id===editing)?.title||'',save:title=>rename(all.find(f=>f.id===editing),title),cancel:()=>edit(null)})),
         hintFilm&&h('div',{className:'cb-rail-hint','aria-hidden':true,style:{left:hint.left+'px',top:hint.top+'px'}},h('b',null,hintFilm.title),
-          slim&&(hintDoing||railDay(hintFilm))&&span('',hintDoing?t(turnStale(hintFilm.work,Date.now())?'导演没动静':'导演在做'):stamp(railDay(hintFilm)))))
+          slim&&(hintFilm.budget?.ask||hintDoing||railDay(hintFilm))&&span('',hintFilm.budget?.ask?t('等你加钱'):hintDoing?t(turnStale(hintFilm.work,Date.now())?'导演没动静':'导演在做'):stamp(railDay(hintFilm)))))
     }
     STYLES.push(`
 @scope (.cb-page) to (.cb-chat > *){
@@ -1403,6 +1403,7 @@ window.__ModuleLoader__.load({
  .cb-rail-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance}
  /* no word from the director for ten minutes: the row goes quiet with the 现在 line (no pulse, no blue) */
  .cb-rail-when.doing.stale{color:var(--dim)}
+ .cb-rail-when.asks{color:var(--ink)}
  .cb-rail .cb-live.stale{background:var(--dim)}
  .cb-rail .cb-live.stale::after{display:none}
  .cb-rail-when{margin-top:1px;font-size:13px;line-height:18px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1496,7 +1497,8 @@ window.__ModuleLoader__.load({
  .cb-rail-slim .cb-rail-meta{flex:none;width:100%;padding:0;align-items:center}
  .cb-rail-slim .cb-rail-meta b{max-width:100%;gap:4px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--sub);text-align:center}
  .cb-rail-slim .cb-rail-item.cur .cb-rail-meta b{color:var(--ink);font-weight:600}
- .cb-rail-slim .cb-rail-when{display:none}
+ .cb-rail-slim .cb-rail-when:not(.asks){display:none}
+ .cb-rail-slim .cb-rail-when.asks{white-space:normal;text-align:center}
  .cb-rail-slim .cb-rail-add .cb-rail-entry{flex-direction:row;min-height:44px;gap:4px;padding:0}
  .cb-rail-slim .cb-rail-add .cb-rail-thumb{width:14px}
  .cb-rail-slim .cb-rail-add .cb-rail-thumb svg{width:14px;height:14px}
@@ -2948,13 +2950,13 @@ window.__ModuleLoader__.load({
       const list=useModels().list,lack=list?.lack||0,sid=sidOf(film),{pick,say}=useTurn({film,sid})
       const kind=pick?.kind,working=kind==='doing'||kind==='quiet'||kind==='sent'
       const lacks=need&&(lack>0||!!list?.unsupported)&&!working&&(!say||kind==='start'||kind==='unsent'),turn=say&&kind!=='start'&&!(kind==='unsent'&&put)
-      const acts={login:()=>account.open?.(),chat:()=>{revealChat(sid);setTimeout(turnChatBottom,120)}}
+      const acts={login:()=>account.open?.(),chat:()=>{revealChat(sid);setTimeout(turnChatBottom,120)},...budgetActs(film)}
       const send=()=>turnToComposer(sid,true)
       // 缺东西那一句在他按发送之前一直在（正要发的时候最该看到）；导演已经在做了才让位。
       return div('cb-void-say'+(working?' doing':''),
         turn?group(h('p',{role:'status','data-kind':kind,className:'cb-turn-void'+(say.warn?' warn':'')},say.spin&&h('i',{className:'cb-turn-spin','aria-hidden':true}),say.ok&&icon('check'),say.text,
             kind==='unsent'||kind==='failed'?btn(t('去发送'),send,'cb-void-fix'):null,
-            kind==='stopped'?say.acts.filter(a=>acts[a.id]).map(a=>btn(a.label,acts[a.id],'cb-void-fix',{key:a.id})):null),
+            kind==='stopped'||kind==='budget'?say.acts.filter(a=>acts[a.id]).map(a=>btn(a.label,acts[a.id],'cb-void-fix',{key:a.id})):null),
           say.more&&h('p',{className:'cb-turn-more'},say.more)):null,
         lacks&&h('p',{className:'cb-void-lack',role:'status'},span('',list.unsupported?modelsTitle(list):directorLacks(list)),btn(t(list.unsupported?'看原因':'去配置'),()=>firstRun.open('models'),'cb-void-fix')))
     }
@@ -3173,6 +3175,8 @@ window.__ModuleLoader__.load({
       if(s.queued>0||flash&&flash.type==='queued')return {kind:'queued',...left}
       const told=flash&&flash.type==='sent'&&(flash.proven||!s.open)
       if(told&&age<TURN_FLASH)return {kind:'sent',...left}
+      // 一批超了上限、没提交：导演在做别的也先说这一句，等的是他。
+      if(s.ask)return {kind:'budget',...left,...s.ask}
       if(s.work){
         const since=Date.parse(s.work.since),at=Date.parse(s.work.at)
         if(turnStale(s.work,now))return {kind:'quiet',ago:turnAgo(now-at),...left}
@@ -3223,6 +3227,8 @@ window.__ModuleLoader__.load({
       }
       if(p.kind==='unsent')return {text:put('你有 {n} 条还没发给导演',{n:p.n}),short:put('{n} 条没发',{n:p.n}),acts:[{id:'list',label:t('看看')},{id:'send',label:t('去发送'),main:true},...newer]}
       if(p.kind==='newcut')return {text:put('新的一版好了 · 第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
+      if(p.kind==='budget'&&!p.to)return {text:p.said,acts:[{id:'chat',label:t('看看'),main:true},...more],warn:true}
+      if(p.kind==='budget')return {text:p.said||put('这一批约 {n}，上限只剩 {m}',{n:p.n,m:p.m}),short:p.said||t('上限不够了'),warn:!!p.said,acts:[{id:'less',label:t('用拍好的做完')},{id:'raise',label:put('加到 {n}，接着拍',{n:p.to}),main:true}]}
       if(p.kind==='refused')return {text:p.n>1?put('导演回话了：有 {n} 条没改成',{n:p.n}):t('导演回话了：没改成'),more:p.n>1?'':saidBody(p.why),acts:[{id:'refused',label:t('看看'),main:true},...newer]}
       if(p.kind==='checking')return {text:t('导演还在检查这一版'),acts:[]}
       if(p.kind==='older')return {text:put('你在看第 {n} 版',{n:p.n}),acts:[{id:'newcut',label:t('看新版'),main:true}]}
@@ -3355,7 +3361,7 @@ window.__ModuleLoader__.load({
       // 也不闪一下别的再跳回来。记了账就说已发；1.5 秒还没记上就照「排着」说。
       const lastPick=useRef(null)
       const unsure=!!flash&&flash.type==='sent'&&!flash.proven&&sends.open>0&&!sends.queued&&Date.now()-flash.at<1500
-      const why=stoppedWhy(film.director?.stopped,account),pick=unsure&&lastPick.current?lastPick.current:turnPick({now:Date.now(),stopped:why===null?null:{at:film.director.stopped.at,why},flash,open:sends.open,queued:sends.queued,work:film.work||null,things:pendingCount(id),
+      const why=stoppedWhy(film.director?.stopped,account),pick=unsure&&lastPick.current?lastPick.current:turnPick({now:Date.now(),stopped:why===null?null:{at:film.director.stopped.at,why},flash,open:sends.open,queued:sends.queued,ask:budgetAsk(film),work:film.work||null,things:pendingCount(id),
         fresh:latest&&latest.label!==film.seen&&viewing!==latest.label&&turnCutSeen(id)!==latest.label?versions.length:0,
         refused:{n:no.length,why:no[0]?.answer?.text||''},waiting:hush?.wait?0:cbWaiting(film).n,cuts:versions.length||(film.latest?1:0),bound:!!sid,
         old:latest&&viewing&&viewing!==latest.label?versions.findIndex(x=>x.label===viewing)+1:0,cast:hush?.cast?0:castDue(id),
@@ -3449,7 +3455,7 @@ window.__ModuleLoader__.load({
           watch=observer;watch.observe(el)
         }})
       }
-      const acts={login:()=>account.open?.(),chat:toChat,list:()=>setList(x=>!x),send:toSend,newcut:goLatest,lamp:openLamp,refused,cast:()=>openCast(film.id)}
+      const acts={login:()=>account.open?.(),chat:toChat,list:()=>setList(x=>!x),send:toSend,newcut:goLatest,lamp:openLamp,refused,cast:()=>openCast(film.id),...budgetActs(film,refresh)}
       const shownActs=say?say.acts.filter(a=>acts[a.id]&&!(list&&kind==='unsent'&&a.id!=='newcut')):[]
       const body=say&&group(
         say.spin&&h('i',{className:'cb-turn-spin','aria-hidden':true}),
@@ -4339,9 +4345,9 @@ window.__ModuleLoader__.load({
     //   4  the 现在 line                 a note that would say the same sentence is never shown at all
     //   5  a first-time note
     // And the bubble does not pop while the director is at work: the lamp stays lit, it comes when he is done.
-    // Who is up is kept with setAsking / useAsking (19-said.js): told, inbox, unsent, cards, story, versions, notes, wall, bubble.
+    // Who is up is kept with setAsking / useAsking (19-said.js): told, inbox, unsent, cards, story, versions, notes, wall, budget, bubble.
     // <pure:say>
-    const SAY_PANELS=['inbox','unsent','cards','story','versions','notes','wall','drawing']
+    const SAY_PANELS=['inbox','unsent','cards','story','versions','notes','wall','drawing','budget']
     // What the 现在 line says all the time in the same words: the note of that name is not said as well.
     const SAY_TWICE={'lamp-first':'waiting','first-pending':'unsent'}
     function sayPanel(up){
@@ -6073,6 +6079,8 @@ SOFTWARE.
     }
     function Void({film,home,talk,end,more,board,desk,setDesk}){
       // seed: what he put into the start box (34-start.js); the desk it opens begins with it.
+      // 花费上限 is in the start box while that box is on this page (34-start.js), and in the head otherwise.
+      const boxHere=React.useContext(StartsHere)
       const [seed,plant]=useState(null),open=(name,from)=>{plant(from||null);setDesk(name)}
       const close=()=>{plant(null);setDesk(null)},ready=()=>{
         // As the thing's name his words are in the film. Any others wait for the director's box (useStartHand).
@@ -6082,7 +6090,7 @@ SOFTWARE.
       useStartHand(film.id,sidOf(film),!!board&&!desk)
       const tools=board&&div('cb-tools',btn(t('拆参考试拍'),()=>setDesk('study'),'cb-series-open',{'data-tip':t('选视频，再用自己的图片试拍')}),btn(t('一张图做短片'),()=>setDesk('studio'),'cb-series-open'))
       return h('section',{className:'cb-view cb-void'},
-        div('cb-head',home,cut(film.title),more,span('cb-grow'),h('span',{className:'cb-lamp','data-tip':t('导演有话时，这盏灯会亮'),'data-tip-at':'left'},h(LampIcon,{lit:false})),end),
+        div('cb-head',home,cut(film.title),more,(!boxHere||!!desk)&&h(BudgetEntry,{film,named:true}),span('cb-grow'),h('span',{className:'cb-lamp','data-tip':t('导演有话时，这盏灯会亮'),'data-tip-at':'left'},h(LampIcon,{lit:false})),end),
         board,board&&h(TurnLine,{film,sid:sidOf(film),over:true,showChat:talk}),!board?h(FilmStart,{film,open,desk,talk:sidOf(film)?talk:()=>emitThings({type:'begun',film:film.id})}):div('cb-screen',div('cb-empty',h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),h('i',{className:'cb-corner'}),
             h('svg',{viewBox:'0 0 776 436','aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:1.2},
               h('circle',{cx:388,cy:218,r:130}),h('circle',{cx:388,cy:218,r:102}),h('path',{d:'M213 218H563M388 60V376'})),
@@ -7280,7 +7288,7 @@ SOFTWARE.
               e.stopPropagation()
               if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent?.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)go()}
             }}),
-          div('cb-line cb-start-foot',tool('add','加图片或视频',()=>picker.current.click(),{disabled:busy}),
+          div('cb-line cb-start-foot',tool('add','加图片或视频',()=>picker.current.click(),{disabled:busy}),hereNow&&h(BudgetEntry,{film,start:true}),
             // In the empty line beside the button he has just pressed: nothing moves when it comes or goes.
             put?h('p',{role:'status',className:'cb-start-put'},span('',t(here('已放进右边的框，按蓝色箭头才会发出去'))),btn(t('去发送'),()=>turnToComposer(sidOf(film),true),'cb-void-fix')):span('cb-grow'),
             btn(t(busy?'连接中…':kind==='studio'&&half?'接着做':here(START_DO[kind]||'开始')),go,'cb-primary',{disabled:!kind||busy})),
@@ -7743,6 +7751,138 @@ SOFTWARE.
 @container (width < 610px){.cb-story-card p{margin:8px;font-size:14px}.cb-story{padding:0 8px 8px}}
 /* On a board under 720 the entry keeps only its icon (44 to hit; the word stays its name). */
 @container (width < 720px){.cb-view .cb-story-entry{width:44px;padding:0;gap:0;justify-content:center}.cb-view .cb-story-word{display:none}}
+`)
+    // ------------------------------------------------------------------ 花费: the most this film may cost
+    // Three places, one number: a small button in the start box when the film begins, the same button in the head for as
+    // long as the film lives, and the line under the picture when a batch did not fit (18-turn.js). The money is counted by
+    // the skill (skill/scripts/budget.py) and kept with the film (host/budget.js); nothing is worked out twice here.
+    const budgetWords={'花费':'Spending','花费上限':'Spending limit','不设上限':'No limit','最多 {n}':'Up to {n}','上限 {n}':'Limit {n}','没设上限':'No limit set',
+      '没记到花费':'No spending on record','还没花钱':'Nothing spent yet','花了约 {n}':'About {n} spent','拍了 {a} 秒，成片用上 {b} 秒':'Shot {a}s, {b}s used in the cut','拍了 {a} 秒':'Shot {a}s',
+      '最多花多少':'Most to spend','还能拍大约 {n} 秒':'About {n}s of footage left','大约能拍 {n} 秒':'About {n}s of footage','已经到上限，不会再拍新的':'At the limit. Nothing new will be shot',
+      '另有 {n} 条不知道价钱，没算进来':'{n} more with no known price, not counted','自己填':'Other','别的数':'Another amount','没改成，再按一次':'Not changed. Press again',
+      '按官方价估的，和账单会差一点':'Estimated from list prices; the bill may differ a little','上限加好了，导演没收到，去右边说「接着拍」':'The limit is raised but the director did not hear: tell it to go on','导演没收到，再按一次':'The director did not hear. Press again',
+      '这部片最多花多少，拍到这个数就停下来问你':'The most this film may cost. It stops and asks you there','花费：点开看花了多少、改上限':'Spending: what it came to, and the limit',
+      '这一批约 {n}，上限只剩 {m}':'This batch is about {n}; {m} is left','上限不够了':'Over the limit','用拍好的做完':'Finish with what we have','加到 {n}，接着拍':'Raise to {n} and go on','等你加钱':'Over the limit'}
+    Object.assign(en,budgetWords)
+    Object.assign(zh,Object.fromEntries(Object.keys(budgetWords).map(k=>[k,k])))
+    // Footage at the list price of the model films start on is just under 1 yuan a second.
+    const BUDGET_PICKS=[50,100,200,500,1000],BUDGET_SECOND=1
+    const budgetMoney=n=>'¥'+(n<10?String(Math.round(n*10)/10):String(Math.round(n)))
+    // The amount one press raises it to: this batch with a tenth to spare, as a round number.
+    function budgetNext(ask){
+      const want=(ask.spent+ask.need)*1.1,step=want<100?10:want<500?50:100
+      return Math.ceil(want/step)*step
+    }
+    // What the line under the picture needs of a batch that did not fit, in his words.
+    // `said`: the last press did not get through to the director; it stays until the director is at work again.
+    const budgetSays=new Map(),budgetWatch=new Set()
+    function budgetAsk(film){
+      const ask=film.budget?.ask,said=budgetSays.get(film.id)
+      if(ask)return {n:budgetMoney(ask.need),m:budgetMoney(ask.left),to:budgetMoney(budgetNext(ask)),...(said?{said}:{})}
+      return said&&!film.work?{said}:null
+    }
+    function budgetSay(id,text){text?budgetSays.set(id,text):budgetSays.delete(id);budgetWatch.forEach(f=>f())}
+    async function budgetPut(film,body,refresh){
+      try{
+        const r=await post('budget.set',{film:film.id,...body})
+        budgetSay(film.id,r.told===false?t(body.go?'导演没收到，再按一次':'上限加好了，导演没收到，去右边说「接着拍」'):'')
+        await Promise.all([refreshList(),refresh?.()])
+        return true
+      }catch(e){console.warn('[clapperboard] budget',e);budgetSay(film.id,t('没改成，再按一次'));return false}
+    }
+    const budgetActs=(film,refresh)=>({less:()=>budgetPut(film,{go:'less'},refresh),raise:()=>budgetPut(film,{cap:budgetNext(film.budget.ask)},refresh)})
+    // Which amounts to offer: round ones above what is spent already, the one he set always among them.
+    function budgetPicks(cap,spent){
+      const above=BUDGET_PICKS.filter(n=>n>(spent||0)),top=(spent||0)>=1000?[Math.ceil(spent*1.5/500)*500]:[]
+      const three=[...above,...top].slice(0,3)
+      return cap&&!three.includes(cap)?[...three.slice(0,2),cap].sort((a,b)=>a-b):three
+    }
+    function BudgetRing({part,over}){
+      return h('svg',{className:'cb-budget-ring'+(over?' over':''),width:20,height:20,viewBox:'0 0 20 20','aria-hidden':true,fill:'none'},
+        h('circle',{cx:10,cy:10,r:8,className:'way'}),part>0&&h('circle',{cx:10,cy:10,r:8,className:'got',pathLength:100,strokeDasharray:Math.max(2,Math.min(100,part*100))+' 100',transform:'rotate(-90 10 10)'}),
+        part==null&&h('path',{d:'M6.8 5.6 10 9.8l3.2-4.2M10 9.8v5M7.4 11h5.2'}))
+    }
+    function BudgetPanel({film,close,refresh,start}){
+      const row=film.budget||{},[more,count]=useState(null),[held,hold]=useState(undefined),[busy,wait]=useState(false),[own,write]=useState(null)
+      const me=useRef(),[,again]=React.useReducer(n=>n+1,0)
+      useEffect(()=>{budgetWatch.add(again);return ()=>{budgetWatch.delete(again)}},[])
+      useEffect(()=>{let on=true;if(!start)request('budget',{film:film.id}).then(d=>{if(on&&d?.budget)count(d.budget)},()=>{});return ()=>{on=false}},[film.id])
+      // It opens under its button and stays inside the board, whatever the width.
+      useLayoutEffect(()=>{
+        const el=me.current,room=(el.closest('.cb-view')||el.closest('.cb-page')).getBoundingClientRect(),at=el.parentElement.getBoundingClientRect(),w=el.offsetWidth
+        el.style.left=limit(0,room.left+8-at.left,Math.max(room.left+8-at.left,room.right-8-w-at.left))+'px'
+        if(start&&at.bottom+el.offsetHeight+8>room.bottom){el.style.top='auto';el.style.bottom='calc(100% + 4px)'}
+      },[])
+      useEffect(()=>{
+        const down=e=>{if(!e.target.closest?.('.cb-budget'))close()}
+        document.addEventListener('pointerdown',down,true)
+        return ()=>document.removeEventListener('pointerdown',down,true)
+      },[])
+      const cap=held!==undefined?held:row.cap??null,spent=more?.spent??row.spent,left=cap?cap-(spent||0):null
+      const fill=(s,n)=>t(s).replace('{n}',n)
+      async function set(n){
+        if(busy||n===cap)return
+        wait(true);hold(n)
+        if(!await budgetPut(film,{cap:n},refresh))hold(undefined)
+        wait(false)
+      }
+      const enter=()=>{const n=Math.round(Number(own));write(null);if(n>0&&n<=1e6)set(n)}
+      const said=budgetSays.get(film.id),shot=more?.shot
+      return h('div',{ref:me,className:'cb-pop cb-budget-pop',role:'dialog','aria-label':t('花费'),onKeyDown:e=>{e.stopPropagation();if(e.key==='Escape')close()}},
+        !start&&h('p',{className:'cb-budget-sum',title:t('按官方价估的，和账单会差一点')},h('b',null,spent?fill('花了约 {n}',budgetMoney(spent)):t(film.latest||row.unknown>0?'没记到花费':'还没花钱')),
+          shot>0&&span('',more.used!=null?t('拍了 {a} 秒，成片用上 {b} 秒').replace('{a}',Math.round(shot)).replace('{b}',Math.round(more.used)):t('拍了 {a} 秒').replace('{a}',Math.round(shot)))),
+        !start&&cap>0&&h('i',{className:'cb-budget-bar'+(left<=0?' over':''),'aria-hidden':true},h('i',{style:{width:Math.min(100,(spent||0)/cap*100)+'%'}})),
+        h('p',{className:'cb-budget-name'},h('b',null,t('最多花多少')),cap>0&&span('',left>=1?fill(spent?'还能拍大约 {n} 秒':'大约能拍 {n} 秒',Math.floor(left/BUDGET_SECOND)):t('已经到上限，不会再拍新的'))),
+        h('div',{className:'cb-budget-picks',role:'radiogroup','aria-label':t('最多花多少')},
+          [null,...budgetPicks(cap,spent)].map(n=>btn(n===null?t('不设上限'):budgetMoney(n),()=>set(n),n===cap?'cb-on':'',{key:String(n),role:'radio','aria-checked':n===cap,disabled:busy})),
+          own===null?btn(t('自己填'),()=>write(''),'',{disabled:busy}):h('span',{className:'cb-budget-own'},'¥',h('input',{autoFocus:true,inputMode:'numeric',value:own,maxLength:7,'aria-label':t('别的数'),
+            onChange:e=>write(e.target.value.replace(/\D/g,'')),onBlur:enter,onKeyDown:e=>{if(e.nativeEvent?.isComposing||e.keyCode===229)return;if(e.key==='Enter'){e.preventDefault();enter()}else if(e.key==='Escape'){e.stopPropagation();write(null)}}}))),
+        !start&&row.unknown>0&&h('p',{className:'cb-budget-note'},fill('另有 {n} 条不知道价钱，没算进来',row.unknown)),
+        said&&h('p',{className:'cb-budget-note',role:'alert'},said))
+    }
+    // start: in the box he begins in, where it says what it is; in the head it says how far it is.
+    // named: an empty film's head has the room to say it in words before anything is set.
+    function BudgetEntry({film,refresh,start,named}){
+      const [open,show]=useState(false),row=film.budget
+      useEffect(()=>{if(start)return;setAsking('budget',open);return ()=>setAsking('budget',false)},[open])
+      if(!row)return null
+      const {cap,spent}=row,over=!!row.ask||cap>0&&spent>=cap
+      const words=start||named&&!cap&&!spent?t(cap?'最多 {n}':'花费上限').replace('{n}',budgetMoney(cap||0)):cap?budgetMoney(spent||0)+' / '+Math.round(cap):spent?budgetMoney(spent):''
+      const tip=t(start?'这部片最多花多少，拍到这个数就停下来问你':'花费：点开看花了多少、改上限')
+      return span('cb-budget',btn(group(h(BudgetRing,{part:cap?(spent||0)/cap:null,over}),words&&span('cb-budget-word',words)),()=>show(!open),'cb-budget-entry'+(open?' cb-on':'')+(start?' start':''),
+          {'aria-expanded':open,'aria-label':(words?words+' · ':'')+tip,'data-tip':open?undefined:tip,'data-tip-at':start?undefined:'left'}),
+        open&&h(BudgetPanel,{film,refresh,start,close:()=>show(false)}))
+    }
+    STYLES.push(`
+@scope (.cb-page) to (.cb-chat > *){
+ .cb-budget{position:relative;display:inline-flex;flex:none}
+ .cb-view .cb-budget-entry{display:inline-flex;align-items:center;gap:6px;height:44px;min-width:44px;padding:0 10px;border:4px solid transparent;background-clip:padding-box;border-radius:999px;
+  color:var(--sub);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .cb-view .cb-budget-entry:hover,.cb-view .cb-budget-entry.cb-on{background-color:var(--raise-2);color:var(--ink)}
+ .cb-budget-ring{flex:none}
+ .cb-budget-ring circle{stroke-width:3}.cb-budget-ring .way{stroke:var(--raise-2)}.cb-budget-ring .got{stroke:var(--blue);stroke-linecap:butt}
+ .cb-budget-ring:not(:has(.got)) .way{stroke:currentColor;stroke-width:1.6}
+ .cb-budget-ring path{stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+ .cb-budget-ring.over .got{stroke:var(--pink)}
+ .cb-budget-entry:hover .way,.cb-budget-entry.cb-on .way{stroke:color-mix(in srgb,var(--ink) 22%,transparent)}
+ .cb-budget-entry:is(:hover,.cb-on) .cb-budget-ring:not(:has(.got)) .way{stroke:currentColor}
+ /* The head is a layer of its own (it is a container): what opens from it has to lie over the picture. */
+ .cb-view>.cb-head:has(.cb-budget-pop){position:relative;z-index:7}
+ .cb-budget-pop{left:0;top:calc(100% + 4px);width:min(360px,calc(100cqw - 16px));padding:14px;display:grid;gap:10px;cursor:default;text-align:left}
+ .cb-budget-pop p{margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-size:13px;line-height:18px;color:var(--sub);font-weight:400;font-variant-numeric:tabular-nums}
+ .cb-budget-pop b{color:var(--ink);font-weight:600}
+ .cb-budget-sum b{font-size:18px;line-height:24px}
+ .cb-budget-name b{font-size:14px;line-height:20px}
+ .cb-budget-bar{display:block;height:6px;border-radius:3px;background:var(--well);overflow:hidden}
+ .cb-budget-bar>i{display:block;height:100%;border-radius:3px;background:var(--blue);transition:width 240ms var(--curve)}
+ .cb-budget-bar.over>i{background:var(--pink)}
+ .cb-budget-picks{display:flex;flex-wrap:wrap;gap:0;margin:-4px -4px -6px}
+ .cb-view .cb-budget-picks button,.cb-budget-own{height:44px;padding:0 10px;border:4px solid transparent;background-clip:padding-box!important;border-radius:999px;background:var(--raise-2);color:var(--ink);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+ .cb-view .cb-budget-picks button:hover{filter:brightness(1.15)}
+ .cb-view .cb-budget-picks button.cb-on{background:var(--ink);color:var(--stage)}
+ .cb-budget-own{display:inline-flex;align-items:center;gap:2px;box-shadow:inset 0 0 0 1.5px var(--focus)}
+ .cb-view .cb-budget-own input{width:64px;height:30px;padding:0;border:0;outline:0;background:none;box-shadow:none;color:var(--ink);font:500 14px/20px system-ui}
+}
 `)
     // <pure:strip>
     // A cell is its shot's picture, whole, at the strip's height and as wide as that makes it, never under 44 (enough to see
@@ -13496,7 +13636,7 @@ o=vec4(vec3(pow(min(1.,mix(v,e,f)),1./1.12)),1.);}`
       // room, and in what order, is decided in one place: 85-head.js.
       const head=div('cb-head',bar?bar.rail:back&&tool('back','片库',back),
         div('cb-head-mid'+([...film.title].reduce((w,c)=>w+(c.codePointAt(0)>0x2e7f?1:.62),0)>4.2?' cb-head-long':''),cut(film.title),versionButton,
-          h(StoryEntry,{id,sid,talk:showChat}),h(CastEntry,{id,sid,still:!playing&&!compareOn&&!drawing&&!lines.length&&!pk.on&&!ct.on,aside:pk.on||ct.on})),
+          h(StoryEntry,{id,sid,talk:showChat}),h(CastEntry,{id,sid,still:!playing&&!compareOn&&!drawing&&!lines.length&&!pk.on&&!ct.on,aside:pk.on||ct.on}),h(BudgetEntry,{film,refresh})),
         span('cb-grow'),ct.head,
         h(Lamp,{data,sid,playing,label,switchTo,atWork:turnDoing(film),still:!playing&&!compareOn&&!drawing&&!lines.length&&!pk.on&&!ct.on,cover:menu||history,aside:pk.on||ct.on,refresh,again,fail,
           report:(list,pin)=>setSpots([list,pin])}),bar?.chat)
@@ -14242,7 +14382,7 @@ o=vec4(vec3(pow(min(1.,mix(v,e,f)),1./1.12)),1.);}`
     //   5 the version is its picture only
     //   6 in 我的 the version steps aside (he is laying out his cut; his cut is kept per version, nothing is lost, and the
     //     version is back the moment he goes to 导演); out of 我的, 故事 and the cast stack step aside instead
-    //   7 故事 and the cast stack step aside in 我的 too. They stay while open or while the stack waits on him (yellow
+    //   7 故事, 花费 and the cast stack step aside in 我的 too (a batch over the limit speaks under the picture anyway). They stay while open or while the stack waits on him (yellow
     //     dot): they are those features' only way in.
     //   8 the cast stack is its picture only; gaps 6
     //   9 undo steps aside
@@ -14259,7 +14399,7 @@ o=vec4(vec3(pow(min(1.,mix(v,e,f)),1./1.12)),1.);}`
     // (UX-PLAN-1220) The version reads 「第 3 版 · 今天 09:52」, 设定 and 导演 carry their words: wider at step 0, so on the
     // usual three columns (a board of 772) the head stands at step 1: every entry still has its word, only the time and
     // 「N 项待选」 (its yellow dot stays) are folded. Every control keeps a tip and a name for a reader at every step.
-    const HEAD_W={rail:[32],title:[112,112,112,112,92],version:[236,130,130,121,121,56,0],story:[84,84,44,44,44,44,44,0],cast:[204,90,90,90,90,90,90,90,44],
+    const HEAD_W={rail:[32],title:[112,112,112,112,92],version:[236,130,130,121,121,56,0],story:[84,84,44,44,44,44,44,0],cast:[204,90,90,90,90,90,90,90,44],budget:[124,124,44,44,44,44,44,0],
       grow:[0],lamp:[96,96,96,50]}
     const HEAD_CUT={sw:[119,119,119,95],undo:[44,44,44,44,44,44,44,44,44,0],keep:[84,84,66]}
     // A title of four characters or less (.cb-head-mid without .cb-head-long) needs only itself, not four and an ellipsis.
@@ -14280,14 +14420,14 @@ o=vec4(vec3(pow(min(1.,mix(v,e,f)),1./1.12)),1.);}`
       {in:`.cb-version>.cut{display:none} .cb-version{gap:4px}
         .cb-cards-due{display:none} .cb-cards-stack:has(.cb-cards-due) .cb-cards-dot{display:block} .cb-cards-faces img:nth-of-type(n+2){display:none}`},
       {in:`.cb-story-entry{width:44px;padding:0;gap:0;justify-content:center} .cb-story-word{display:none}
-        .cb-cut-keep{padding:0 12px} .cb-cut-keep>svg{display:none}`},
+        .cb-cut-keep{padding:0 12px} .cb-cut-keep>svg{display:none} .cb-budget-entry{width:44px;padding:0;justify-content:center} .cb-budget-word{display:none}`},
       {own:`gap:8px;padding:0 6px 0 14px`,
         in:`.cb-lamp-word{display:none} .cb-lamp{min-width:50px;width:50px;padding:0}
         .cb-cut-switch button{min-width:44px;padding:0 8px} .cb-version{padding:0 6px 0 4px}`},
       {in:`.cb-head-mid>.cut{font-size:var(--f-lead);letter-spacing:0}`},
       {in:`.cb-version>svg:last-child,.cb-version>.cb-version-n{display:none}`},
       {in:`&:has(${HEAD_MINE}) .cb-version{display:none} &:not(:has(${HEAD_MINE})) :is(${HEAD_ASIDE}){display:none}`},
-      {in:`:is(${HEAD_ASIDE}){display:none}`},
+      {in:`:is(${HEAD_ASIDE}),.cb-budget:not(:has(.cb-on)){display:none}`},
       {own:`gap:6px`,in:`.cb-cards-word{display:none} .cb-cards-stack{width:44px;padding:0;justify-content:center}`},
       {in:`.cb-cut-switch+.cb-tool{display:none}`}]
     // The kinds of head, lightest first: a heavier head also takes a lighter one's rule (its own comes in wider).

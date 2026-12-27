@@ -5,7 +5,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createStore } from '../host/store.js'
 import { createRouteHandlers } from '../host/routes.js'
-import { agentsMarkdown, ensureRootAgents, composeMessage, sendDrafts, filmNew, sanitizeFilmFolderName } from '../host/director.js'
+import { agentsMarkdown, ensureFilmsWorkspace, ensureRootAgents, composeMessage, sendDrafts, filmNew, sanitizeFilmFolderName } from '../host/director.js'
 import { tempDir, minimalFilm, minimalShots, minimalVersion, TINY_JPEG_B64 } from './helpers.js'
 
 function fakeController() {
@@ -584,4 +584,23 @@ test('root instructions tell the director to say what it is doing; the template 
   assert.equal(await readFile(join(store.filmsRoot, 'AGENTS.md'), 'utf8'), current)
   await writeFile(join(store.filmsRoot, 'AGENTS.md'), previous + '我加的一句\n')
   assert.equal(await ensureRootAgents(store, { present: true }), false)
+})
+
+test('DSH 0.4 keeps a workspace folder in its environment: the recorded workspace is reused, one that moved away is not', async (t) => {
+  const dir = await tempDir(t), films = join(dir, 'films')
+  const store = createStore({ root: join(dir, 'store'), filmsRoot: films })
+  await mkdir(films, { recursive: true })
+  await store.writeWorkspaceRecord({ workspaceId: 'w1', path: films })
+  let main = films, created = 0
+  const registry = {
+    get: (id) => id === 'w1' ? { id, title: 'Clapperboard', defaultEnvironmentId: 'e1', sessionIds: [] } : undefined,
+    resolveByPath: async () => undefined,
+    environments: { mainDirectory: (id) => { assert.equal(id, 'e1'); return main } },
+  }
+  const workspaces = { create: async ({ path }) => { created++; return { workspace: { workspaceId: 'w2', path, title: 'Clapperboard' } } } }
+  assert.equal((await ensureFilmsWorkspace(store, workspaces, registry)).workspaceId, 'w1')
+  assert.equal(created, 0)
+  main = join(dir, 'elsewhere')
+  assert.equal((await ensureFilmsWorkspace(store, workspaces, registry)).workspaceId, 'w2')
+  assert.equal(created, 1)
 })

@@ -34,7 +34,7 @@ test('turn: 看看 passes version and delays read until the target row is in vie
   const entry={id:'n',version:'old',answer:{at:iso(NOW)}}
   let reads=0,seen,opened
   const env={useTurn:()=>({pick:{kind:'refused'},target:entry,readRefused:()=>reads++}),useState:()=>[false],useEffect(){},
-    useAsking:()=>({}),useSayUp(){},sayPanel:()=>null,sayNow:()=>({turn:'waiting'}),openCast(){},
+    useAsking:()=>({}),useSayUp(){},sayPanel:()=>null,sayNow:()=>({turn:'waiting'}),openCast(){},budgetActs:()=>({}),budgetAsk:()=>null,
     document:{hidden:false},IntersectionObserver:class {constructor(f){seen=f} observe(){} disconnect(){}}}
   const act=Function(...Object.keys(env),part+'return acts.refused};return TurnLine')(...Object.values(env))
   act({openNotes:(...args)=>{opened=args}})()

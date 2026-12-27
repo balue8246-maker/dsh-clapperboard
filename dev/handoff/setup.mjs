@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const release = '@VERSION@', expected = '@PACKAGE_HASH@'
-const upgradeFrom = new Set(['0.5.0-pre.6', '0.5.0-pre.5', '0.5.0-pre.3', '0.4.3', '0.4.2', '0.4.0-beta.2', '0.4.0-beta.3', '0.4.0-beta.3.1'])
+const upgradeFrom = new Set(['0.7.0-pre.1', '0.6.0-pre.1', '0.5.0-pre.6', '0.5.0-pre.5', '0.5.0-pre.3', '0.4.3', '0.4.2', '0.4.0-beta.2', '0.4.0-beta.3', '0.4.0-beta.3.1'])
 const file = `dsh-clapperboard-${release}.tgz`
 const source = join(dirname(fileURLToPath(import.meta.url)), file)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -27,7 +27,7 @@ function probe() {
   need(process.platform==='darwin','只支持运行在 Mac 上的 DSH')
   need(isAbsolute(profile||'') && isAbsolute(dsh||'') && existsSync(join(profile,'package.json')), '请在目标 DSH 的本地对话中检查')
   const runtime=json(join(dsh,'package.json'))
-  need(runtime.name==='@deepseek-ai/dsh' && /^(?:0\.3\.\d+|0\.3\.0-rc\.(?:[2-9]|[1-9]\d+))$/.test(runtime.version),'此版本要求 DSH ^0.3.0-rc.2；不放宽版本限制')
+  need(runtime.name==='@deepseek-ai/dsh' && /^(?:0\.[34]\.\d+|0\.3\.0-rc\.(?:[2-9]|[1-9]\d+)|0\.4\.0-rc\.[1-9]\d*)$/.test(runtime.version),'此版本要求 DSH ^0.3.0-rc.2 或 ^0.4.0-rc.1；不放宽版本限制')
   need(lstatSync(source).isFile() && sha(readFileSync(source))===expected,'安装源不完整，重新取得原包')
   const current=lstatSync(plugin,{throwIfNoEntry:false}) ? json(join(plugin,'package.json')) : null
   need(current===null || (current.name==='dsh-clapperboard' && typeof current.version==='string' && current.version.trim()),'已装插件信息不完整，先检查，不自动覆盖')
