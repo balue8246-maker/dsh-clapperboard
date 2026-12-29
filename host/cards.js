@@ -5,7 +5,7 @@
  * a new round of the same card; the old lock stays until a new pick is made.
  */
 import { copyFile, mkdir, readFile, rename, stat, unlink } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { extname, join, resolve } from 'node:path'
 import { sampleMime } from './samples.js'
 import { expandHome, isId, noteWasSent, nowIso } from './store.js'
 
@@ -30,12 +30,20 @@ async function writeCards(store, filmId, cards) {
   await store.atomicWrite(cardsPath(store, filmId), JSON.stringify({ cards }, null, 2) + '\n')
 }
 
+function features(card) {
+  return {
+    ...(Array.isArray(card.traits) ? { traits: card.traits } : {}),
+    ...(typeof card.private === 'boolean' ? { private: card.private } : {}),
+  }
+}
+
 function publicCard(card) {
   const options = Array.isArray(card.options) ? card.options : []
   return {
     id: card.id,
     name: card.name,
     kind: card.kind,
+    ...features(card),
     say: typeof card.say === 'string' ? card.say : '',
     at: card.at,
     round: card.round || 1,
@@ -146,6 +154,13 @@ export async function addCards(store, filmId, body) {
       return { error: 'bad_body', message: 'say 要是字符串或省略。' }
     }
     const say = typeof input.say === 'string' ? input.say : ''
+    if (input.traits !== undefined && (!Array.isArray(input.traits) || input.traits.length > 8 ||
+      input.traits.some(t => typeof t !== 'string' || !t.trim() || t.length > 80 || /[\r\n]/.test(t)))) {
+      return { error: 'bad_traits', message: 'traits 最多 8 条，每条写一个简短的识别特征（不超过 80 字）。' }
+    }
+    if (input.private !== undefined && typeof input.private !== 'boolean') {
+      return { error: 'bad_private', message: 'private 要是布尔值或省略。' }
+    }
     if (!Array.isArray(input.options) || input.options.length < 2 || input.options.length > 4) {
       return { error: 'bad_options', message: 'options 要给 2 到 4 张图（每项 {image: 本机图片路径}）。' }
     }
@@ -212,6 +227,12 @@ export async function addCards(store, filmId, body) {
         updated: stamp,
       }
     }
+    if (input.traits) card.traits = input.traits.map(t => t.trim())
+    if (input.private !== undefined) card.private = input.private
+    // Privacy covers every candidate, even before a pick or after a new round.
+    if (card.private) card.privateMedia = [...(same?.privateMedia || []), ...options.map(({ media }, n) => ({
+      media, original: resolve(expandHome(input.options[n].image)),
+    }))]
     const index = existing.findIndex((item) => item.id === id)
     if (index >= 0) existing[index] = card
     else existing.push(card)
@@ -297,7 +318,7 @@ export async function pickCard(store, filmId, id, rawN, expected, round) {
     if (previous) history.push({ ...previous })
     card.picked = n
     card.state = 'locked'
-    card.locked = { round: card.round || 1, n, media: options[n].media, noteId }
+    card.locked = { round: card.round || 1, n, media: options[n].media, noteId, ...features(card) }
     if (note.rev) card.locked.rev = note.rev
     card.lockHistory = history
     card.updated = stamp

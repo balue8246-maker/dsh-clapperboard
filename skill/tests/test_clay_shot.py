@@ -4,6 +4,9 @@
 # dependencies = ["numpy", "opencv-python-headless", "pillow"]
 # ///
 """本机造画面，不调生成服务。"""
+import contextlib
+import io
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +20,7 @@ import numpy as np
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
+import budget
 import clay_people
 import clay_shot as cs
 import deliver
@@ -39,9 +43,12 @@ class ClayShotTest(unittest.TestCase):
             {'id': 'b', 'src': 'src.mp4', 'frames': 16, 'in': 8, 'seq_fps': 24,
              'layers': [{'src': 'extra.png'}], 'texts': [{'text': '开门', 'box': [0, 0, .2, .2]}]}]}
         cs.save(d / 'cut.json', cls.cut)
-        cs.save(d / 'scene.json', {'v': 1, 'fps': 24, 'frames': 16, 'size': [320, 180],
-                'people': {'guest': {'name': '客人', 'keys': [{'f': 0, 'at': [-1.1, 1]}, {'f': 15, 'at': [-.6, 1]}]}},
-                'camera': {'keys': [{'f': 0, 'at': [0, -4, 1], 'look': [0, 1, 1], 'lens': 30}]}})
+        scene = {'v': 1, 'fps': 24, 'frames': 16, 'size': [320, 180],
+                 'people': {'guest': {'name': '客人', 'keys': [{'f': 0, 'at': [-1.1, 1]}, {'f': 15, 'at': [-.6, 1]}]}},
+                 'camera': {'keys': [{'f': 0, 'at': [0, -4, 1], 'look': [0, 1, 1], 'lens': 30}]}}
+        cs.save(d / 'scene.json', scene)
+        cls.scene = d / 'scene_src.json'          # 别的测试会清空 d/scene.json，新增测试用这份原件
+        cs.save(cls.scene, scene)
         cs.write_rgb(d / 'extra.png', np.zeros((32, 32, 3), np.uint8))
         cs.main(['plan', '--cut', str(d / 'cut.json'), '--shot', 'b', '--clay', str(d / 'scene.json'),
                  '--look', '门口的客人，蓝衣，暖光', '--ref', str(d / 'extra.png'), '-o', str(cls.work)])
@@ -61,6 +68,63 @@ class ClayShotTest(unittest.TestCase):
         self.assertTrue((self.work / 'look.jpg').is_file())
         for phrase in ('视频1', '图1', '图2只补长相', '蓝衣', '不要黑边', '不要字幕和水印', '除了上面写明的字'):
             self.assertIn(phrase, job['prompt'])
+
+    def test_plan_carries_need_shot_scene_and_resolution(self):
+        job = cs.load_json(self.work / 'job.json', '任务')['walk']
+        self.assertEqual((job['need'], job['shot'], job['resolution']), (0.67, 'b', '1080p'))
+        self.assertNotIn('scene', job)
+        # 剪辑表这一镜自带 scene：不传 --scene 就继承；命令行传了以命令行为准
+        cut = {'fps': 24, 'size': [320, 180], 'audio': {'src': 'src.mp4'}, 'shots': [
+            {'id': 'a', 'src': 'src.mp4', 'frames': 8},
+            {'id': 'b', 'src': 'src.mp4', 'frames': 16, 'in': 8, 'seq_fps': 24, 'scene': '门口'}]}
+        cs.save(self.d / 'cut_scene.json', cut)
+        cs.main(['plan', '--cut', str(self.d / 'cut_scene.json'), '--shot', 'b', '--clay', str(self.scene),
+                 '--look', '门口的客人', '-o', str(self.d / 'scene_inherited')])
+        got = cs.load_json(self.d / 'scene_inherited' / 'job.json', '任务')['scene_inherited']
+        self.assertEqual((got['scene'], got['need'], got['shot'], got['resolution']), ('门口', 0.67, 'b', '1080p'))
+        cs.main(['plan', '--cut', str(self.d / 'cut_scene.json'), '--shot', 'b', '--clay', str(self.scene),
+                 '--look', '门口的客人', '--scene', '窗边', '--resolution', '720p', '-o', str(self.d / 'scene_cli')])
+        got = cs.load_json(self.d / 'scene_cli' / 'job.json', '任务')['scene_cli']
+        self.assertEqual((got['scene'], got['need'], got['shot'], got['resolution']), ('窗边', 0.67, 'b', '720p'))
+
+    def test_plan_cost_hint_and_cap_gate(self):
+        # 成片 4 秒 + 白模参考视频输入 4 秒：1080p ¥9.60，720p ¥4.80
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cs.main(['plan', '--cut', str(self.d / 'cut.json'), '--shot', 'b', '--clay', str(self.scene),
+                     '--look', '门口的客人', '-o', str(self.d / 'priced')])
+        self.assertIn('估价约 ¥9.60（1080p，含白模参考视频；要省一半可换 --resolution 720p，约 ¥4.80）。', out.getvalue())
+        job = cs.load_json(self.d / 'priced' / 'job.json', '任务')['priced']
+        self.assertEqual(job['need'], 0.67)
+        est = budget.estimate(job, 'mopass:happywan', 'HappyWan', self.d)
+        self.assertAlmostEqual(est['cny'], 9.6)
+        self.assertAlmostEqual(budget.estimate({**job, 'resolution': '720p'}, 'mopass:happywan', 'HappyWan', self.d)['cny'], 4.8)
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cs.main(['plan', '--cut', str(self.d / 'cut.json'), '--shot', 'b', '--clay', str(self.scene),
+                     '--look', '门口的客人', '--resolution', '720p', '-o', str(self.d / 'priced720')])
+        self.assertIn('估价约 ¥4.80（720p，含白模参考视频；要更省可换 --resolution 480p，约 ¥2.40）。', out.getvalue())
+
+        # 4 秒整镜（96 帧）720p：need=4，不缩时也不降档；设了上限的片里，gate 不再因为缺 need 拦停。
+        ff('-f', 'lavfi', '-i', 'testsrc2=size=320x180:r=24:d=4', self.d / 'src4.mp4')
+        cs.save(self.d / 'scene4.json', {'v': 1, 'fps': 24, 'frames': 96, 'size': [320, 180],
+                'people': {'guest': {'name': '客人', 'keys': [{'f': 0, 'at': [0, 1]}, {'f': 95, 'at': [0, 1]}]}},
+                'camera': {'keys': [{'f': 0, 'at': [0, -4, 1], 'look': [0, 1, 1], 'lens': 30}]}})
+        cs.save(self.d / 'cut4.json', {'fps': 24, 'size': [320, 180], 'audio': {'src': 'src4.mp4'},
+                'shots': [{'id': 'long', 'src': 'src4.mp4', 'frames': 96}]})
+        cs.main(['plan', '--cut', str(self.d / 'cut4.json'), '--shot', 'long', '--clay', str(self.d / 'scene4.json'),
+                 '--look', '空镜', '--resolution', '720p', '-o', str(self.d / 'long720')])
+        long_job = cs.load_json(self.d / 'long720' / 'job.json', '任务')['long720']
+        self.assertEqual((long_job['need'], long_job['shot'], long_job['resolution'], long_job['duration']), (4.0, 'long', '720p', 4))
+        root = self.d / 'film_cap'
+        root.mkdir()
+        (root / budget.CAP).write_text(json.dumps({'cap': 100}), encoding='utf-8')
+        batch = [{'name': 'long720', 'job': long_job, 'cap': 'vid.t2v', 'aid': 'mopass:happywan', 'model': 'HappyWan',
+                  'cost': budget.estimate(long_job, 'mopass:happywan', 'HappyWan', root)}]
+        self.assertAlmostEqual(batch[0]['cost']['cny'], 4.8)
+        self.assertEqual(budget.savings(root, batch)['blank'], [])
+        self.assertEqual(budget.gate(root, batch)['cap'], 100)
 
     def test_what_he_posed_comes_first_in_the_words(self):
         """写在末尾会被「右手搭着门把」盖过去，所以开头先说一遍。没动过人的那份照旧，一个字不多。"""

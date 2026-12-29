@@ -48,6 +48,69 @@ for (const [id, p] of Object.entries(catalog.providers)) {
   providers.set(id, { id, name, gives: unique(adapters.flatMap(a => a.caps)), vars, main, where, checks: !!p.probe && !p.probe.local_only })
 }
 
+const VIDEO_CAPS = ['vid.i2v', 'vid.flf', 'vid.t2v', 'vid.edit']
+const record = x => x !== null && typeof x === 'object' && !Array.isArray(x)
+const videoModel = x => typeof x === 'string' && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(x) && /^[A-Za-z0-9._:@/-]{1,160}$/.test(x.trim())
+const builtInVideo = new Map([...adapterInfo].filter(([, ad]) => ad.status !== 'catalog' && ad.caps.some(c => VIDEO_CAPS.includes(c))))
+const videoTemplates = new Map([['ark','ark:seedance'], ['dashscope','dashscope:happywan'], ['bach','bach:video'], ['h3','mopass:h3']])
+
+// Keep custom endpoints and credentials out of the response. Only the bundled
+// providers can accept a key in the panel, even when a custom engine names one.
+function videoAdapters(cfg) {
+  const adapters = new Map(builtInVideo)
+  if (!record(cfg.custom_adapters)) return adapters
+  for (const [aid, ad] of Object.entries(cfg.custom_adapters)) {
+    if (adapterInfo.has(aid) || Object.hasOwn(catalog.providers, aid) || !/^[A-Za-z0-9._:-]+$/.test(aid) || !record(ad)) continue
+    const template = builtInVideo.get(videoTemplates.get(ad.protocol))
+    if (!template) continue
+    // Match apply_custom_adapters in providers/common.py. The backend, not
+    // the settings page, performs network checks on custom endpoints.
+    const allowed = ['dashscope', 'bach'].includes(ad.protocol) ? VIDEO_CAPS : VIDEO_CAPS.slice(0, 3)
+    const { model = template.model, caps = allowed, presets = [], outdir = aid.replaceAll(':', '-'),
+      env = ad.protocol === 'bach' ? ['BACH_API_KEY'] : ['MOPASS_VIDEO_AUTH', 'MOPASS_API_KEY'] } = ad
+    const label = ad.label || ad.name || aid
+    if (!Array.isArray(caps) || !caps.length || !caps.every(c => allowed.includes(c))) continue
+    if (!Array.isArray(presets) || ![label, model, ...presets].every(s => typeof s === 'string' && s.trim())) continue
+    if (typeof outdir !== 'string' || !/^[A-Za-z0-9._-]+$/.test(outdir) || ['.', '..'].includes(outdir)) continue
+    if ('base_url' in ad && (!('env' in ad) || typeof ad.base_url !== 'string' || !/^https:\/\/[^\s@?#]+$/.test(ad.base_url))) continue
+    if (!Array.isArray(env) || !env.every(k => typeof k === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(k))) continue
+    const provider = !ad.base_url && env.some(k => k.startsWith('MOPASS_')) ? 'mopass' : `custom:${aid}`
+    if (ad.protocol === 'h3' && !ad.base_url && provider !== 'mopass') continue
+    adapters.set(aid, { custom: true, provider, label, env, caps, model: model.trim(), presets })
+  }
+  return adapters
+}
+
+function videoLabel(aid, ad, providerName) {
+  if (ad.custom) return ad.label || aid
+  const engine = { seedance: 'Seedance', happywan: 'HappyWan', h3: 'MiniMax H3' }[aid.split(':')[1]]
+  return engine ? `${providerName} · ${engine}` : providerName
+}
+
+function videoStatus(cfg, report) {
+  const hasKey = k => Object.hasOwn(report?.sources || {}, k) && !!report.sources[k]
+  const options = [...videoAdapters(cfg)].map(([adapter, ad]) => {
+    const override = cfg.models?.[adapter], defaultModel = ad.model || ''
+    const model = (typeof override === 'string' && override.trim()) || defaultModel
+    const keyed = ad.env_all?.length ? ad.env_all.every(hasKey) : !ad.env?.length || ad.env.some(hasKey)
+    return { adapter, provider: ad.provider, label: videoLabel(adapter, ad, ad.name), defaultModel, model, custom: model !== defaultModel,
+      presets: unique([defaultModel, ...(Array.isArray(ad.presets) ? ad.presets : [])].filter(s => typeof s === 'string' && s)),
+      caps: ad.caps.filter(c => VIDEO_CAPS.includes(c)), ready: keyed && (ad.provider !== 'mopass' || report?.mopassConfigured === true),
+      isCustomAdapter: !!ad.custom }
+  })
+  const actual = report?.caps?.find(c => c.cap === 'vid.i2v')?.adapter
+  let active = options.find(o => o.adapter === actual)
+  const routes = cfg.routes?.['vid.i2v']
+  if (!active && Array.isArray(routes)) for (const id of routes) {
+    active = options.find(o => o.adapter === id || o.provider === id)
+    if (active) break
+  }
+  active ||= options.find(o => o.ready) || options[0]
+  if (!active) return null
+  const { adapter, model, defaultModel, custom, label, ready } = active
+  return { adapter, model, defaultModel, custom, label, ready, options }
+}
+
 async function info(path) {
   try { return await lstat(path, { bigint: true }) } catch (e) { if (e.code !== 'ENOENT') throw e }
 }
@@ -98,7 +161,7 @@ export function createModels({ runner, store, home = homedir(), ttl = 30_000, pl
     const unsupported = platform === 'win32' ? '这一版只支持 Mac。这台电脑是 Windows，暂时用不了。' : '这一版只支持 Mac。这台电脑暂时用不了。'
     const reject = async () => error(409, 'unsupported')
     return { get: async () => success({ ready:false, unsupported, abilities:[], providers:[], local:[] }),
-      summary: async () => `能力：${unsupported}`, key:reject, gateway:reject, route:reject, test:reject }
+      summary: async () => `能力：${unsupported}`, key:reject, gateway:reject, route:reject, video:reject, test:reject }
   }
   const dir = join(home, '.config/codetovideo')
   const config = join(dir, 'config.json')
@@ -111,6 +174,14 @@ export function createModels({ runner, store, home = homedir(), ttl = 30_000, pl
   let cache, revision, configStamp, turn = Promise.resolve()
   // The address and the keys are one record: what changes it goes one at a time, each on what the last one left.
   const inTurn = work => (...args) => (turn = turn.then(() => work(...args), () => work(...args)))
+
+  async function readConfig() {
+    try {
+      if (!(await info(config))?.isFile()) return {}
+      const cfg = JSON.parse(await readFile(config, 'utf8'))
+      return record(cfg) ? cfg : {}
+    } catch { return {} }
+  }
 
   async function doctor(probe, gateway) {
     const extra = probe ? ['--probe', '--probe-provider', probe] : gateway === undefined ? [] : ['--gateway=' + gateway]
@@ -191,7 +262,8 @@ export function createModels({ runner, store, home = homedir(), ttl = 30_000, pl
       return { ...p, keys, ...(p.id === 'mopass' && report && { gateway: { from: source, host: origin ? origin.replace('https://', '') : null } }),
         ...(blocked && { blocked: !report ? 'uv_missing' : source === 'env' ? 'bad_endpoint' : 'no_endpoint' }), tested: blocked ? null : tested.get(p.id) || null }
     }))
-    return { ready: report?.exit === 0 && !abilities.some(a => a.must && ['denied','missing'].includes(a.state)), abilities, providers: list, local: tools }
+    return { ready: report?.exit === 0 && !abilities.some(a => a.must && ['denied','missing'].includes(a.state)), abilities, providers: list, local: tools,
+      video: videoStatus(await readConfig(), report) }
   }
 
   async function folder() {
@@ -276,35 +348,75 @@ export function createModels({ runner, store, home = homedir(), ttl = 30_000, pl
     return success(answer)
   }
 
-  async function route({ cap, adapter } = {}) {
-    if (!Object.hasOwn(catalog.capabilities, cap) || !adapterInfo.get(adapter)?.caps.includes(cap)) return error(400, 'bad_route')
-    const conflict = () => error(409, 'route_changed')
-    // Acquire an exclusive lock shared between instances, recheck the suggested
-    // route and snapshot the exact bytes before touching the existing config.
+  const conflict = () => error(409, 'route_changed')
+  // Both kinds of switch share the lock across instances. Unlike a read-only
+  // lookup, never treat an unreadable or malformed file as a new configuration.
+  async function changeConfig(failure, create, update) {
     const lock = config + '.switching'
-    try { await writeFile(lock, '', { flag:'wx', mode:0o600 }) } catch (e) {
-      return e.code === 'EEXIST' ? conflict() : error(500, 'route_failed')
+    try {
+      if (create) await mkdir(dir, { recursive: true, mode: 0o700 })
+      await writeFile(lock, '', { flag:'wx', mode:0o600 })
+    } catch (e) {
+      return e.code === 'EEXIST' ? conflict() : error(500, failure)
     }
     try {
-      if (!(await info(config))?.isFile()) return conflict()
-      const raw = await readFile(config, 'utf8')
-      const cfg = JSON.parse(raw)
-      if (!Array.isArray(cfg.routes?.[cap]) || !cfg.routes[cap].length) return conflict()
-      cache = null
-      const row = (await status()).abilities.find(a => a.id === cap)
-      if (row?.switchTo?.adapter !== adapter || await readFile(config, 'utf8') !== raw) return conflict()
-      await writeFile(`${config}.${randomUUID()}.bak`, raw, { flag:'wx', mode:0o600 })
-      cfg.routes[cap] = [adapter]
+      const existing = await info(config)
+      if (existing ? !existing.isFile() : !create) return conflict()
+      const raw = existing ? await readFile(config, 'utf8') : null
+      const cfg = existing ? JSON.parse(raw) : { routes: {} }
+      if (!record(cfg)) return error(500, failure)
+      const rejected = await update(cfg)
+      if (rejected) return rejected
+      if (existing) {
+        if (await readFile(config, 'utf8') !== raw) return conflict()
+        await writeFile(`${config}.${randomUUID()}.bak`, raw, { flag:'wx', mode:0o600 })
+      } else if (await info(config)) return conflict()
       await atomic(config, cfg)
       cache = null
       return success(await status())
-    } catch { return error(500, 'route_failed') }
+    } catch { return error(500, failure) }
     finally { await unlink(lock).catch(() => {}) }
+  }
+
+  async function route({ cap, adapter } = {}) {
+    if (!Object.hasOwn(catalog.capabilities, cap) || !adapterInfo.get(adapter)?.caps.includes(cap)) return error(400, 'bad_route')
+    return changeConfig('route_failed', false, async cfg => {
+      if (!Array.isArray(cfg.routes?.[cap]) || !cfg.routes[cap].length) return conflict()
+      cache = null
+      const row = (await status()).abilities.find(a => a.id === cap)
+      if (row?.switchTo?.adapter !== adapter) return conflict()
+      cfg.routes[cap] = [adapter]
+    })
+  }
+
+  async function video(body = {}) {
+    const { adapter, model } = body || {}
+    if (typeof adapter !== 'string' || !adapter.trim() ||
+        (!builtInVideo.has(adapter) && !videoAdapters(await readConfig()).has(adapter))) return error(400, 'bad_video_adapter')
+    if (model !== undefined && model !== null && model !== '' && !videoModel(model)) return error(400, 'bad_video_model')
+    return changeConfig('video_failed', true, cfg => {
+      const ad = videoAdapters(cfg).get(adapter)
+      if (!ad) return error(400, 'bad_video_adapter')
+      if (!record(cfg.routes)) cfg.routes = {}
+      for (const cap of VIDEO_CAPS) {
+        if (!ad.caps.includes(cap)) continue
+        const prev = Array.isArray(cfg.routes[cap]) ? cfg.routes[cap].filter(x => typeof x === 'string' && x.trim()) : []
+        cfg.routes[cap] = [adapter, ...prev.filter(x => x !== adapter)]
+      }
+      if (model !== undefined) {
+        const nextModel = typeof model === 'string' ? model.trim() : ''
+        const nextModels = { __proto__: null, ...(record(cfg.models) ? cfg.models : {}) }
+        if (!nextModel || nextModel === ad.model) delete nextModels[adapter]
+        else nextModels[adapter] = nextModel
+        if (Object.keys(nextModels).length) cfg.models = nextModels
+        else delete cfg.models
+      }
+    })
   }
 
   async function summary() {
     try {
-      const { abilities, local } = await status()
+      const { abilities, local, video } = await status()
       const names = state => abilities.filter(a => a.state === state).map(a => a.name).join('、')
       // What a film cannot be made without is "缺"; an ability only some films use (turning speech into text) is not
       // something to stop for or to send the owner off to configure before the first cut.
@@ -326,8 +438,9 @@ export function createModels({ runner, store, home = homedir(), ttl = 30_000, pl
         (missing.length ? `；缺：${missing.join('、')}` : '') + (missing.length || partial || denied ? '，请负责人在板子的『模型』里配。' : '。') +
         (broken ? `配了但走不通：${broken}。` : '') +
         (missing.length || broken ? '缺的先告诉用户差什么、补了好在哪，等他定了补还是换做法再往下做，不要自己悄悄换。' : '') +
-        (spare ? `没配、但不配也能做片：${spare}（这部片真用到时再请他配，现在不用停下、不用让他去配）。` : '')
+        (spare ? `没配、但不配也能做片：${spare}（这部片真用到时再请他配，现在不用停下、不用让他去配）。` : '') +
+        (video?.adapter && abilities.find(a => a.id === 'vid.i2v')?.state === 'ok' ? ` 当前视频模型：${video.label}${video.model ? `（${video.model}）` : ''}。` : '')
     } catch { return '能力：暂时查不到，请负责人在板子的『模型』里检查。' }
   }
-  return { get: async () => success(await status()), key: inTurn(key), gateway: inTurn(gateway), route, test, summary }
+  return { get: async () => success(await status()), key: inTurn(key), gateway: inTurn(gateway), route, video: inTurn(video), test, summary }
 }

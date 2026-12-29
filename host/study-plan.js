@@ -194,3 +194,29 @@ export function studyGrid(source,plan){
   })
   return {fps,beats}
 }
+
+// A transfer note bridges the reference and the new film: what to keep, what
+// to change on purpose, and the feeling that change should buy. Old plans only
+// had a thesis and a test, so they degrade softly and never invent a change.
+const oneLine=s=>typeof s==='string'?s.replace(/\s+/g,' ').trim():''
+const transferTexts=(v,n)=>Array.isArray(v)&&v.length>=1&&v.length<=4&&v.every(s=>oneLine(s)&&[...oneLine(s)].length<=n)?v.map(oneLine):null
+export function transferOf(study){
+  const director=study?.director
+  if(!director||typeof director!=='object'||Array.isArray(director))return null
+  const t=director.transfer
+  if(t&&typeof t==='object'&&!Array.isArray(t)&&Object.keys(t).every(k=>['keep','change','why'].includes(k))){
+    const keep=transferTexts(t.keep,60),change=transferTexts(t.change,60),why=oneLine(t.why)
+    if(keep&&change&&why&&[...why].length<=120)return {keep,change,why}
+  }
+  // Legacy plan: inherit only what it actually said; never pretend the thesis is a change list.
+  return {keep:oneLine(director.thesis)?[oneLine(director.thesis)]:[],change:[],why:oneLine(director.test),legacy:true}
+}
+export function transferLines(study){
+  const t=transferOf(study)
+  if(!t||!t.keep.length)return []
+  const lines=['参考片迁移约束：',`- 保留：${t.keep.join('；')}`]
+  if(t.change.length)lines.push(`- 改掉：${t.change.join('；')}${t.why?`（理由：${t.why}）`:''}`)
+  else if(t.why)lines.push(`- 改掉：老计划未写具体改法（原测试条件：${t.why}）`)
+  else lines.push('- 改掉：老计划未写具体改法，先只借保留项试拍。')
+  return lines
+}

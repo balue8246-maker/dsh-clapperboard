@@ -30,9 +30,9 @@
 
 改的时候只动你圈的那一处。下面左边是原来的，右边圈住帽子说了句「换成墨绿色」，人在动，别处没变。
 
-<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.7.0-pre.2/only.gif" alt="同一个镜头的前后对比，左边红帽子，右边墨绿帽子，人物动作和背景一样">
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.8.0-pre.1/only.gif" alt="同一个镜头的前后对比，左边红帽子，右边墨绿帽子，人物动作和背景一样">
 
-<sub>只改一处要配能改视频的模型，现在接好的是 Mopass 上的 HappyWan，这一镜会整段发给它，可能产生费用。动画镜头试过，实拍还没试。</sub>
+<sub>只改一处要配能改视频的模型，现在接好的是 HappyWan（Mopass 或阿里百炼直连）和 BACH，这一镜会整段发给它，可能产生费用。动画镜头试过，实拍还没试。</sub>
 
 ### 4. 顺序、长短、机位，用手拖
 
@@ -46,13 +46,13 @@
 
 台灯挡住了人？点「白模」，画面像盖布一样掀开，底下是同一个镜头的灰色模型。按住台灯拖到右边，发给导演，它只重拍这一镜。
 
-<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.7.0-pre.2/clay.gif" alt="点「白模」，画面掀开露出灰色模型，把挡住人的台灯从左边拖到右边，重拍后台灯真的在右边，人露出来了">
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.8.0-pre.1/clay.gif" alt="点「白模」，画面掀开露出灰色模型，把挡住人的台灯从左边拖到右边，重拍后台灯真的在右边，人露出来了">
 
 人也一样。按住她的手往上抬，拍回来她就真的抬起了手。人、头、手、桌上的东西都能拖，拖空的地方是转镜头。
 
-<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.7.0-pre.2/hand.gif" alt="点「白模」，按住灰色小人的右手往上抬，重拍后画面里的女孩抬起了手">
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.8.0-pre.1/hand.gif" alt="点「白模」，按住灰色小人的右手往上抬，重拍后画面里的女孩抬起了手">
 
-你摆过的位置，以后的版本不会悄悄改掉。
+开拍前也可以先出「机位 + 顶拍」双视角白模，零费用先查前景挡不挡脸、人和东西离多远，再动真格。你摆过的位置，以后的版本不会悄悄改掉。
 
 <sub>拍回来的画面是真的，拖动照当时的摆法重录，中间二十多分钟的等待剪掉了。重拍是整镜重出，光线、衣服和门这些细节可能和上一版有出入。照白模重拍要配 Mopass 上的 HappyWan，可能产生费用。旧片没有白模，点一下可以让导演补搭。</sub>
 
@@ -60,7 +60,7 @@
 
 视频模型拍产品，标签上的字容易变形。打开「产品镜头不走样」，把尺寸和标签图交给导演，它用 Blender 照尺寸搭出瓶子、罐子或盒子，再把你的标签原图贴上去。镜头怎么转，字还是那些字。
 
-<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.7.0-pre.2/product.gif" alt="圆瓶、方瓶、易拉罐和纸盒四个示例产品，镜头慢慢绕着转，标签上的字一直清楚不变">
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.8.0-pre.1/product.gif" alt="圆瓶、方瓶、易拉罐和纸盒四个示例产品，镜头慢慢绕着转，标签上的字一直清楚不变">
 
 <sub>在「模型」→「高阶功能」里打开，要下载 Blender，约 360 兆，自动安装只支持 M 芯片的 Mac。画面在你自己的电脑上做，不用视频模型。适合整镜只拍产品的特写，玻璃看着偏塑料，先看一张图再定。图里的产品是虚构的。</sub>
 
@@ -80,17 +80,18 @@
 
 给片子设个上限，做到一半也能改。每批视频提交前先算总价，放不下就一条都不拍，停下来问你：用拍好的做完，还是加钱接着拍。加了钱，导演自己接着干。
 
-<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.7.0-pre.2/budget.png" alt="片名旁显示花了 68，上限 100。下一批约 48，上限只剩 32，板子给出两个选择：用拍好的做完，或者加到 150 接着拍">
+<img width="800" src="https://github.com/balue8246-maker/dsh-clapperboard/releases/download/v0.8.0-pre.1/budget.png" alt="片名旁显示花了 68，上限 100。下一批约 48，上限只剩 32，板子给出两个选择：用拍好的做完，或者加到 150 接着拍">
 
 它也会帮你省。我们复盘四部旧片，浪费的秒数里有七成是拍了又剪掉的：常用的模型一条最少买 4 秒，成片平均只用上 2 秒。所以现在：
 
 - **用几秒，买几秒。** 每个镜头先想好成片里用几秒，买长了就提醒缩短。
 - **短镜头换个模型。** 3 秒以内的，建议换成 2 秒就能起拍的模型。
 - **几镜合成一条。** 同一个地方的几个短镜头，一次连着拍完再剪开。
+- **开拍前先过静图、锁人锁物。** 关键画面先出一张图确认第一眼看得到主角和商品，定稿卡锁住人、场地和物品，换了哪一样只重做受影响的镜头。
 - **不原样重抽。** 同一镜拍了三条还不行，先换拍法再拍。
 - **断线不重付。** 已经提交、还没取回的接着等，不重新下单。
 
-<sub>图里的金额是演示数字。金额按官方价估算，和账单会有出入；出图、配乐、海螺视频和导演自己用的对话模型还没算进上限。拿旧片估算，短镜头换模型能省约一半，几镜合一条能省约两成，两样不能相加，都还没在新片里实测。</sub>
+<sub>图里的金额是演示数字。金额按官方价估算，和账单会有出入；出图、配乐、海螺视频、BACH（官方按美元计费）和导演自己用的对话模型还没算进上限。拿旧片估算，短镜头换模型能省约一半，几镜合一条能省约两成，两样不能相加，都还没在新片里实测。</sub>
 
 插件免费开源，片子存在你自己的 Mac 上，模型用你自己的账号。
 
@@ -107,6 +108,7 @@
 <details>
 <summary>还能做什么？</summary>
 
+- **「想换个视频模型试试。」** 在左下角「模型」→「视频模型」里随时切换服务商和型号（支持 Seedance 2.0 / 2.5 / 2.6、HappyWan、BACH 1.0 Pro / Ads / Film、MiniMax H3，也可以直接手填新发布的型号名），改完立刻对新镜头生效。
 - **「哪一版更好？」** 新版回来，点「和上一版比」，两版放在一起看，选中的设为定稿。
 - **「说到这个词，才让观众看清信封。」** 选一句口播里只出现一次的词，让特写、字幕和提示音跟着它走。换了录音，可以按新语速重新对齐。
 - **「片尾别拖。」** 每部片都要守的要求写进「口味」，导演开工前先读。
@@ -121,7 +123,7 @@
 
 ## 在 Mac 上拍第一版
 
-1. 先在 DeepSeek Harness 里选好能对话的模型。从[发布页](https://github.com/balue8246-maker/dsh-clapperboard/releases)下载 **Clapperboard-0.7.0-pre.2-DSH.zip**，整包拖进去，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
+1. 先在 DeepSeek Harness 里选好能对话的模型。从[发布页](https://github.com/balue8246-maker/dsh-clapperboard/releases)下载 **Clapperboard-0.8.0-pre.1-DSH.zip**，整包拖进去，说「帮我安装」。已有旧版先保存草稿、备份工作区，再说「帮我升级」。核对来源和安装计划后确认。
 2. 在左栏打开 **Clapperboard → 新片**，起个名字，按回车。说一句想拍什么，或者选 **学一条视频的拍法**、**从几版里挑着拼**、**一张图做短片**。
 3. 先把你想好的那一点告诉导演。比如「桌上有一封明天寄来的信。我想让观众比她先看到，给我看两种开场。」
 
@@ -150,10 +152,11 @@ Clapperboard is a DeepSeek Harness plugin for people who make films for fun on a
 - **Can’t name the look? Pick one.** Choose from samples of the same shot, or pick two to ask for something in between.
 - **Circle a spot and only that spot changes.** Say “make the letter a little brighter”. Your AI director knows which frame you mean and where to look. This needs a video editing model. We have tried it on animated shots, not yet on live action.
 - **Drag to reorder, trim or move the camera.** No editing software to learn.
-- **Lift the picture and move what is in it.** Press “White model” to see the same shot as a grey set. Drag the lamp, her hand or the camera, and only that shot is reshot. This needs HappyWan on Mopass and may cost money.
+- **Lift the picture and move what is in it.** Press “White model” to see the same shot as a grey set—or preview camera and top-down views before shooting to catch foreground blocks for free. Drag the lamp, her hand or the camera, and only that shot is reshot. This needs HappyWan on Mopass and may cost money.
 - **Product shots that keep their shape.** Turn on the Blender option and bottles, cans and boxes are built to size with your own label on them, so the words stay put. Rendered on your Mac.
-- **Say how much it may spend.** Every batch is priced before it is sent. If it does not fit, nothing is sent and you choose: finish with what you have, or raise the limit. It also trims waste, such as buying four seconds for a two-second shot.
+- **Say how much it may spend.** Every batch is priced before it is sent. If it does not fit, nothing is sent and you choose: finish with what you have, or raise the limit. Pre-shoot checks also lock confirmed cast/props, verify hero stills before paying for video, and trim waste such as buying four seconds for a two-second shot.
 - **Wrong words? Click and retype.** Code draws the text, so changing a line does not regenerate the picture.
+- **Pick your video model.** Switch video services and model IDs directly in Models → Video model (Seedance 2.0 / 2.5 / 2.6, HappyWan via Mopass or Alibaba DashScope, BACH 1.0 Pro / Ads / Film, MiniMax H3, or type any newly released model ID).
 - **The chat and the board share one film.** Talk to the agent, point on the board, switch whenever you like.
 
 [Watch the demo](https://balue8246-maker.github.io/dsh-clapperboard/) · [The Rig](https://balue8246-maker.github.io/dsh-clapperboard/#rig) · [120% Listening](https://balue8246-maker.github.io/dsh-clapperboard/#listen) · [Download for Mac](https://github.com/balue8246-maker/dsh-clapperboard/releases/latest)

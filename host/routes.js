@@ -20,6 +20,7 @@ import {
   shelfThumbPath,
 } from './shelf.js'
 import { cardMedia, listCards, pickCard, readCards } from './cards.js'
+import { syncLocks } from './locks.js'
 import { listSamples, pickSample, sampleMedia, samplePickReaches } from './samples.js'
 import { createPythonRunner } from './python.js'
 import { createRecamService, FIRST_DEPTH_SAY } from './recam.js'
@@ -232,6 +233,7 @@ export function createRouteHandlers({
   post('/api/clapperboard.models.key', request => modelRoute('key', request))
   post('/api/clapperboard.models.gateway', request => modelRoute('gateway', request))
   post('/api/clapperboard.models.route', request => modelRoute('route', request))
+  post('/api/clapperboard.models.video', request => modelRoute('video', request))
   post('/api/clapperboard.models.test', request => modelRoute('test', request))
 
   // 高阶功能: what needs a big program of its own, off until he turns it on (host/extras.js).
@@ -694,6 +696,7 @@ export function createRouteHandlers({
     const result = await pickSample(store, body && body.film, body && body.id, body && body.picks, body?.expected)
     if (result.error === 'already_sent') return json(409, { code: 'already_sent' })
     if (result.error) return fail(errorStatus(result.error), result.error)
+    await syncLocks(store, body.film).catch(() => {})
     const noteId = result.noteId || null
     return json(200, { note: result.note, noteId, id: noteId, picked: result.picked })
   })
@@ -726,6 +729,7 @@ export function createRouteHandlers({
     const result = await pickCard(store, body && body.film, body && body.id, body && body.n, body?.expected, body?.round)
     if (result.error === 'already_sent') return json(409, { code: 'already_sent' })
     if (result.error) return fail(errorStatus(result.error), result.error)
+    await syncLocks(store, body.film).catch(() => {})
     return json(200, { note: result.note, noteId: result.noteId, id: result.card.id, picked: result.picked, card: result.card })
   })
 
@@ -915,6 +919,7 @@ export function createRouteHandlers({
     }
     if (result.error === 'already_sent') return json(409, { code: 'already_sent' })
     if (result.error) return fail(errorStatus(result.error), result.error)
+    if (body.delete) await syncLocks(store, body.film).catch(() => {})
     return json(200, result)
   })
 
@@ -929,6 +934,7 @@ export function createRouteHandlers({
     if (result.error === 'already_sent') return json(409, { code: 'already_sent' })
     if (result.error === 'try_again') return json(503, { code: 'try_again' })
     if (result.error) return fail(errorStatus(result.error), result.error)
+    await syncLocks(store, body.film).catch(() => {})
     return json(200, result)
   })
 
@@ -939,6 +945,7 @@ export function createRouteHandlers({
     if (result.error === 'trash_gone' || result.error === 'trash_changed') return json(409, { code: result.error })
     if (result.error === 'try_again') return json(503, { code: 'try_again' })
     if (result.error) return fail(errorStatus(result.error), result.error)
+    await syncLocks(store, body.film).catch(() => {})
     return json(200, result)
   })
 
@@ -1173,6 +1180,7 @@ export function createRouteHandlers({
     let body
     try { body = await readJson(request) } catch { return fail(400, 'bad_body') }
     const result = await sendDrafts(store, getController(), body && body.film)
+    if (body?.film) await syncLocks(store, body.film).catch(() => {})
     if (result.error) {
       const status = result.error === 'no_session_api' ? 503
         : result.error === 'no_film' ? 404

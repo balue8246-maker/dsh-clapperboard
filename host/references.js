@@ -5,6 +5,8 @@
  * the director as standing references for every shot.
  */
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { readCards, cardKindLabel } from './cards.js'
 import { thumbFor } from './media.js'
 import { readSamples } from './samples.js'
@@ -38,23 +40,62 @@ function pickOption(question, answer) {
   return null
 }
 
+async function digest(path) {
+  try {
+    const hash = createHash('sha256')
+    for await (const chunk of createReadStream(path)) hash.update(chunk)
+    return hash.digest('hex')
+  } catch { return null }
+}
+
 export async function collectReferences(store, filmId) {
-  const refs = []
+  return collect(store, filmId, [])
+}
+
+export async function collectLockState(store, filmId, refs = []) {
+  const state = { assets: [], pending_cards: [], confirmed_stills: [] }
+  await collect(store, filmId, refs, state)
+  return state
+}
+
+async function collect(store, filmId, refs, state) {
   if (!filmId) return refs
+  const hashes = new Map()
+  const hash = path => {
+    if (!hashes.has(path)) hashes.set(path, digest(path))
+    return hashes.get(path)
+  }
+  async function add(source, about, path) {
+    refs.push({ about, path })
+    if (state && source) state.confirmed_stills.push({ source, about, path, sha256: await hash(path) })
+  }
   // Use the sent note as the source of truth, not the board's current selection.
-  const notes = (await store.readNotes(filmId)).map(sentSelection).filter(Boolean)
+  const all = await store.readNotes(filmId)
+  const notes = all.map(sentSelection).filter(Boolean)
   const sent = new Set(notes.map(n => n.id))
   // 1. Locked cards.
   const cards = await readCards(store, filmId)
   for (const card of cards) {
     const lock = [...(card?.lockHistory || []), card?.locked].reverse().find(l => l?.noteId && sent.has(l.noteId))
+    const { id, name, kind } = card
+    if (state) {
+      const current = card.locked
+      if (!lock || lock !== current || lock.round !== card.round) {
+        const draft = !!current && !sent.has(current.noteId) && all.some(n => n.id === current.noteId && n.state === 'draft')
+        state.pending_cards.push({ id, name, kind, state: current ? 'locked' : 'open', draft })
+      }
+      // Deny-list only. Never reveal which private candidate was picked in a draft.
+      for (const { media, original } of card.privateMedia || []) {
+        const path = absMedia(store, filmId, media)
+        if (path) (state.private_files ??= []).push({ path, original, sha256: await hash(path) })
+      }
+    }
     if (!lock) continue
     const path = absMedia(store, filmId, lock.media)
     if (!path) continue
-    refs.push({
-      about: `认定卡「${card.name}」（${cardKindLabel(card.kind)}）`,
-      path,
-    })
+    await add('card', `认定卡「${card.name}」（${cardKindLabel(card.kind)}）`, path)
+    if (state) state.assets.push({ id, name, kind, path, sha256: await hash(path), round: lock.round,
+      noteId: lock.noteId, rev: lock.rev ?? null, traits: lock.traits || [], private: !!lock.private })
   }
   // 2. Picked sample-wall items.
   const samples = await readSamples(store, filmId)
@@ -68,10 +109,7 @@ export async function collectReferences(store, filmId) {
       if (!item) continue
       const path = absMedia(store, filmId, item.media)
       if (!path) continue
-      refs.push({
-        about: `小样：镜头 ${wall.shot}（${wall.version}）· ${wall.kind}「${item.label}」`,
-        path,
-      })
+      await add(item.type === 'image' && 'sample', `小样：镜头 ${wall.shot}（${wall.version}）· ${wall.kind}「${item.label}」`, path)
     }
   }
   // 3. Selected option of answered questions.
@@ -107,10 +145,7 @@ export async function collectReferences(store, filmId) {
         }
       }
       if (!imagePath) continue
-      refs.push({
-        about: `你定了「${original.q}」→「${option.label}」`,
-        path: imagePath,
-      })
+      await add(option.image && 'decision', `你定了「${original.q}」→「${option.label}」`, imagePath)
     }
   }
   return refs

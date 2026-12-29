@@ -58,6 +58,24 @@ class Price(unittest.TestCase):
         self.assertAlmostEqual(got['cny'], 90000 * 46 / 1e6, places=3)
 
 
+class Capabilities(unittest.TestCase):
+    def test_mopass_seedance_480p_is_not_draft(self):
+        cat = json.loads((Path(budget.__file__).with_name('capabilities.json')).read_text(encoding='utf-8'))
+        ad = cat['providers']['mopass']['adapters']['mopass:seedance']
+        self.assertEqual(ad['model'], 'doubao-seedance-2.0')
+        self.assertNotIn('draft', (ad.get('subcaps') or {}).get('vid.i2v', []))
+        for word in ('480p', '不能无损升正片', 'draft=true', 'from_draft', '仅 2.5'):
+            self.assertIn(word, ad['note'])
+        profile = cat['seedance_models']['profiles']['2.0']
+        self.assertFalse(profile['draft'])
+        self.assertFalse(profile['from_draft'])
+        self.assertIn('480p', profile['resolutions'])
+        # ark:seedance 默认型号是 2.5，草稿档是真的，不该跟着删
+        ark = cat['providers']['ark']['adapters']['ark:seedance']
+        self.assertEqual(ark['model'], 'doubao-seedance-2-5-260628')
+        self.assertIn('draft', ark['subcaps']['vid.i2v'])
+
+
 class Gate(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -218,6 +236,36 @@ class Gate(unittest.TestCase):
         self.assertTrue(any('镜头1' in line and '7 秒' in line for line in got['lines']), got)
         self.assertGreater(got['share'], .5)
 
+    def test_happywan_1080p_reminds_half_price_with_input_seconds(self):
+        j = {'kind': 'vid.t2v', 'provider': 'mopass:happywan', 'reference_task_type': 'reference',
+             'ref_videos': ['clay.mp4'], 'duration': 4, 'resolution': '1080p', 'need': 4.0}
+        with patch.object(budget, 'video_seconds', return_value=4.0):
+            cost = budget.estimate(j, 'mopass:happywan', 'HappyWan', self.root)
+            batch = [{'name': 'clay', 'job': j, 'cap': 'vid.t2v', 'aid': 'mopass:happywan', 'model': 'HappyWan', 'cost': cost}]
+            self.assertAlmostEqual(cost['cny'], 9.6)
+            got = budget.savings(self.root, batch)
+            line = next((x for x in got['lines'] if 'HappyWan 1080p' in x), '')
+            self.assertIn('参考视频输入 4 秒', line)
+            self.assertIn('720p', line)
+            self.assertIn('¥4.8', line)
+            self.assertAlmostEqual(got['saved'], 4.8)
+            self.assertAlmostEqual(got['share'], .5)
+            # 换 720p 省一半，超过 WASTE 就先停；有理由照 1080p 拍可以 --as-is
+            self.cap(100)
+            with self.assertRaises(budget.Stop) as ctx:
+                budget.gate(self.root, batch)
+            self.assertIn('参考视频输入 4 秒', str(ctx.exception))
+            self.assertEqual(budget.gate(self.root, batch, '白模重拍优先保画质')['cap'], 100)
+
+    def test_720p_happywan_is_not_nagged_again(self):
+        j = {'kind': 'vid.t2v', 'provider': 'mopass:happywan', 'reference_task_type': 'reference',
+             'ref_videos': ['clay.mp4'], 'duration': 4, 'resolution': '720p', 'need': 4.0}
+        with patch.object(budget, 'video_seconds', return_value=4.0):
+            batch = [{'name': 'clay', 'job': j, 'cap': 'vid.t2v', 'aid': 'mopass:happywan', 'model': 'HappyWan',
+                      'cost': budget.estimate(j, 'mopass:happywan', 'HappyWan', self.root)}]
+            got = budget.savings(self.root, batch)
+        self.assertEqual([x for x in got['lines'] if 'HappyWan 1080p' in x], [])
+
     def test_fourth_take_needs_a_new_way(self):
         self.cap(100)
         for _ in range(3):
@@ -242,6 +290,71 @@ class Gate(unittest.TestCase):
         self.assertEqual((code, self.sent), (0, []))
         self.assertIn('放不下', out)
         self.assertFalse((self.root / budget.ASK).exists() or (self.root / 'gen').exists() or (self.root / budget.SPEND).exists())
+
+
+class Preflight(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / 'film'
+        self.root.mkdir()
+
+    def batch(self, jobs):
+        return [{'name': name, 'job': j, 'cap': 'vid.i2v', 'aid': SEED, 'model': M20,
+                 'cost': budget.estimate(j, SEED, M20, self.root)} for name, j in jobs.items()]
+
+    def test_short_film_first_batch_advice_and_per_used_sec(self):
+        batch = self.batch({n: job(4, need=3) for n in 'abc'})
+        report = budget.preflight(self.root, batch)
+        self.assertEqual([t['name'] for t in report['tasks']], ['a', 'b', 'c'])
+        t = report['tasks'][0]
+        self.assertEqual((t['need'], t['cny_per_used_sec'], t['reference_seconds'], t['resolution']), (3.0, 1.34, 0.0, '720p'))
+        self.assertAlmostEqual(t['cny'], 4.0158, places=4)
+        self.assertEqual((report['total_need'], report['total_cny'], report['paid_video_shots']), (9.0, 12.05, 3))
+        self.assertEqual((report['first_shoot'], report['short_film']), (True, True))
+        self.assertEqual(report['advisories'], [budget.ADVICE_SHORT])
+        # 已经拍成过一条视频：不再是首次开拍，不再提醒
+        (self.root / 'gen').mkdir()
+        (self.root / 'gen' / 'calls.jsonl').write_text(json.dumps(
+            {'call_id': 'c1', 'task': 'old', 'cap': 'vid.t2v', 'adapter': SEED, 'status': 'ok',
+             'cost': {'cny': 4.02, 'tokens': 87300, 'basis': 'returned'}}) + '\n', encoding='utf-8')
+        report = budget.preflight(self.root, batch)
+        self.assertEqual((report['first_shoot'], report['advisories']), (False, []))
+
+    def test_short_film_needs_three_paid_shots_with_known_need_at_most_20s(self):
+        self.assertTrue(budget.preflight(self.root, self.batch({n: job(4, need=5) for n in 'abcd'}))['advisories'])
+        self.assertEqual(budget.preflight(self.root, self.batch({n: job(4, need=7) for n in 'abc'}))['advisories'], [])
+        self.assertEqual(budget.preflight(self.root, self.batch({n: job(4, need=3) for n in 'ab'}))['advisories'], [])
+        mixed = self.batch({n: job(4, need=3) for n in 'abc'})
+        mixed[2]['job'] = job(4)
+        self.assertEqual(budget.preflight(self.root, mixed)['advisories'], [])
+
+    def test_reference_input_seconds_are_counted_in_cost_per_used_second(self):
+        j = {'kind': 'vid.t2v', 'provider': 'mopass:happywan', 'reference_task_type': 'reference',
+             'ref_videos': ['clay.mp4'], 'duration': 4, 'resolution': '1080p', 'need': 4.0}
+        with patch.object(budget, 'video_seconds', return_value=4.0):
+            batch = [{'name': 'walk', 'job': j, 'cap': 'vid.t2v', 'aid': 'mopass:happywan', 'model': 'HappyWan',
+                      'cost': budget.estimate(j, 'mopass:happywan', 'HappyWan', self.root)}]
+            report = budget.preflight(self.root, batch)
+        t = report['tasks'][0]
+        self.assertEqual((t['cny'], t['need'], t['cny_per_used_sec'], t['reference_seconds']), (9.6, 4.0, 2.4, 4.0))
+
+    def test_cli_json_lists_tasks_and_advisory(self):
+        path = self.root.parent / 'jobs.json'
+        path.write_text(json.dumps({n: job(4, need=3) for n in 'abc'}), encoding='utf-8')
+        cfg = self.root.parent / 'config.json'
+        cfg.write_text('{"routes": {}}', encoding='utf-8')
+        out = io.StringIO()
+        with patch.object(sys, 'argv', ['budget.py', 'preflight', str(self.root), str(path), '--json', '--config', str(cfg)]), \
+                patch.dict(os.environ, {'MOPASS_API_KEY': 'k' * 24, 'MOPASS_BASE_URL': 'https://gw.example'}), \
+                contextlib.redirect_stdout(out):
+            code = budget.main()
+        self.assertEqual(code, 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual((report['total_need'], report['paid_video_shots'], report['short_film'], report['first_shoot']),
+                         (9.0, 3, True, True))
+        self.assertEqual(report['advisories'], [budget.ADVICE_SHORT])
+        self.assertEqual(report['tasks'][0]['cny_per_used_sec'], 1.34)
 
 
 if __name__ == '__main__':

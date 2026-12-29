@@ -15,10 +15,10 @@
 |---|---|---|---|
 | `img.gen` 文生图 | 底图、候选、首帧 | — | 没有绕法，必配 |
 | `img.ref` 参考图、改图 | 修首帧的结构、统一角色和风格 | — | 重新生成，靠挑 |
-| `vid.i2v` 图生视频 | 生成镜头：人、手、环境、有视差的运镜（锁首帧，形式才守得住） | **草稿档**（Seedance 2.5 的 `draft: true` 480p 样片，用 `from_draft` 升正片） | 没有草稿档就直接出正片档 |
+| `vid.i2v` 图生视频 | 生成镜头：人、手、环境、有视差的运镜（锁首帧，形式才守得住） | **草稿档**（只有 Seedance 2.5 的 `draft: true` 480p 样片，用 `from_draft` 升正片） | 没有草稿档就直接出正片档；Seedance 2.0 可普通 `resolution=480p` 出低分辨率成片，但不能草稿升正片 |
 | `vid.flf` 首尾帧 | 生成镜头和代码镜头的接力（见 blend.md 第 2 节第 4 条；首尾帧只用贴真内容之前的干净底图，录屏帧不发） | — | 只锁首帧，尾帧取生成视频的最后一帧给代码镜头接 |
 | `vid.t2v` 文生视频 | 少用：没锁首帧，形式容易漂；也接参考视频 / 编辑 / 延长 / 样片转正 | — | 先图后视频 |
-| `vid.edit` 改视频 | 他圈了一处，只改那一处（circle.md）；`circle_edit.py plan` 会写好任务 | 直接收本地视频（现在只有 `mopass:happywan` 接好） | 整镜重拍 |
+| `vid.edit` 改视频 | 他圈了一处，只改那一处（circle.md）；`circle_edit.py plan` 会写好任务 | HappyWan（Mopass / 百炼直连）、BACH（本地素材先上传） | 整镜重拍 |
 | `aud.music` 配乐 | 见 music.md | **可控来源**（独奏、单击、分轨）vs **整轨**（一整段，配器不可控） | 只有整轨时走 music.md 的 A 法式，但只能在配器上碰运气 |
 | `aud.sfx` 音效 | 打击、环境声 | — | 手动下 Freesound CC0 实录 |
 | `aud.tts` 配音 | 口播片 | — | 口播片必配 |
@@ -41,13 +41,41 @@
 
 片型可以组合，例如 `--film promo,3d`。
 
-## Seedance 2.5：参考视频 / 编辑 / 延长 / 样片转正
+## 选视频模型和接入兼容服务
+
+`routes` 选适配器，`models` 按适配器 ID 选型号。优先级：任务 `model` > 项目 `ctv.json` 的 `models` > 本机 `~/.config/codetovideo/config.json` 的 `models` > 适配器默认型号。`doctor.py --json -` 看本机生效型号；项目以 `gen.py … --dry-run` 请求体为准。预设 ID 见 `scripts/capabilities.json` 各适配器的 `presets`，不是白名单。
+
+```json
+{
+  "routes": {"vid.i2v": ["ark:seedance"], "vid.edit": ["dashscope:happywan"], "vid.t2v": ["studio:video"]},
+  "models": {"ark:seedance": "doubao-seedance-2-6-261215", "bach:video": "Bach-1.0-Pro-Ads"},
+  "custom_adapters": {
+    "studio:video": {
+      "protocol": "ark", "model": "my-video-id", "presets": ["my-video-id"],
+      "base_url": "https://gateway.example.org/api/v3", "env": ["STUDIO_VIDEO_KEY"],
+      "caps": ["vid.t2v", "vid.i2v"], "label": "工作室视频", "outdir": "studio-video"
+    }
+  }
+}
+```
+
+**只在本机配置或明确指定的可信 `--config` 里定义 `custom_adapters`**。自动读取的项目 `ctv.json` 可选路线、写 `models`，也可只改已有自定义适配器的 `model`，不可新设适配器、地址或密钥变量。`env` 只列变量名，值放进程环境或 `--env-file`；指定公网 HTTPS `base_url` 时必须写 `env`（免密写 `[]`）。地址可含路径前缀，不含账号、查询串或片段。用独立的密钥，不要把另一家服务的变量名指向新地址。
+
+协议 `ark`、`dashscope`、`bach`、`h3` 分别追加 `/contents/generations/tasks`、`/api/v1/services/aigc/video-generation/video-synthesis`、`/video/v2`、`/v2/video_generation`。不写地址和密钥变量时，`ark`、`dashscope`、`h3` 默认走已配置的 Mopass，`bach` 走 BACH 直连。默认能力为 `vid.i2v`、`vid.flf`、`vid.t2v`，`dashscope` 和 `bach` 另有 `vid.edit`。请按服务实际支持范围缩减 `caps`。没列人民币价格的型号或自定义适配器，预算显示未知，不代表免费。
+
+- **HappyWan**：`mopass:happywan` 或阿里百炼直连 `dashscope:happywan`（`DASHSCOPE_API_KEY`），可选 `HappyWan` / `HappyWan-Prime`。两条路用同一份[协议](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)，直连参考视频优先用 `ref_videos` 公网 URL；Mopass 实测可用本地视频不代表直连也支持。Prime 未列价。
+- **Video Rebirth BACH 1.0**：`bach:video`（`BACH_API_KEY`），可选 `Bach-1.0-Pro`、`Bach-1.0-Pro-Ads`、`Bach-1.0-Pro-Film`。[文生/首尾帧](https://www.bach.art/api/docs/create_task) 5–16 秒；参考生成 4–30 秒，`refs`、`reference_videos`、`reference_audios` 与首尾帧互斥。`vid.edit` 写 `video`，时长、比例跟原片。支持 480p、1080p（默认）、4k，`seed` 为 1–100000，默认带音轨。本地文件真跑时[上传到服务方](https://www.bach.art/api/docs/upload_references)，试跑只列待传文件。[官方美元价](https://www.bach.art/api/docs/pricing)不折算人民币。
+- **MiniMax H3**：`mopass:h3`（`MOPASS_API_KEY`）默认 `MiniMax-H3`；其他 H3 兼容服务用 `protocol: "h3"`。
+
+## Seedance 2.5 / 2.6：参考视频、编辑、延长；2.5 样片转正
+
+`mopass:seedance` 默认 2.0，`ark:seedance` 默认 2.5（`ARK_API_KEY`）。[2.6](https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh) 支持 720p、1080p、4k，参考图最多 30 张；2.6-flash 只支持 720p、1080p，参考图最多 10 张。两者都不支持 480p 或样片转正。
 
 同一个 `gen.py` 入口，在任务文件里加字段（用法、例子、文档未写项见 `references/reference-video.md`）：
 
 - `reference_videos: [{path|url, role?}]`：公网 URL 直接发；本地路径真跑时必须先经 `upload_cmd`（配置项或任务参数，stdout 回公网地址）变公网地址，没配就拒；不许 data URL。`--dry-run` 不执行上传，地址先写 `<上传后填：路径>` 并列出待上传文件。
 - `task: "reference" | "edit" | "extend"` 发成 `omni_reference_task_type`；`target_video` 标被编辑/延长的视频；`edit` 要求目标时长 4–30 秒（ffprobe）、`duration=-1`、`ratio=adaptive`；`extend` 要求 `ratio=adaptive`。
-- `draft: true`（仅 480p）出样片；`from_draft: "<样片任务号>"` 在 `content` 里放 `draft_task.id` 把样片升成正片。样片任务号 2026-10-28 10:00（UTC+8）起创建的有效期 14 天。
+- `draft: true`（仅 480p）出样片；`from_draft: "<样片任务号>"` 在 `content` 里放 `draft_task.id` 把样片升成正片。**只有 Seedance 2.5 支持 `draft`/`from_draft`**；Seedance 2.0 可以用普通的 `resolution: "480p"` 出低分辨率成片（按 480p 计价，仍是正片，不能无损升更高分辨率）。样片任务号 2026-10-28 10:00（UTC+8）起创建的有效期 14 天。
 - `seed`：请求带 `seed`，接口返回的实际种子记进 `calls.jsonl`。
 - `region: {box, frames?, say}`：文档快照**没有区域参数**（文档未写），翻成提示词位置描述并保留原话。
 - `camera_lock: true`：提示词末尾加固定锁机位句（`providers/common.py` 的 `CAMERA_LOCK_TEXT` 是唯一定义）。
@@ -57,10 +85,16 @@
 
 | 型号 | 参考视频每段 / 合计 / 段数 | 输出时长 | `edit` 目标时长 | `task` | `draft` / `from_draft` |
 |---|---|---|---|---|---|
+| Seedance-2.6（`doubao-seedance-2-6-261215`） | 2–30s / ≤30s / ≤10 段 | 4–30s 或 -1 | 4–30s | reference/edit/extend | 不支持 |
+| Seedance-2.6-flash（`doubao-seedance-2-6-flash-261215`） | 2–30s / ≤30s / ≤5 段 | 4–30s 或 -1 | 4–30s | reference/edit/extend | 不支持 |
 | Seedance-2.5（`doubao-seedance-2-5-260628`、`doubao-seedance-2.5`） | 2–30s / ≤30s / ≤10 段 | 4–30s 或 -1 | 4–30s | reference/edit/extend | 支持（draft 480p） |
 | Seedance-2.5-flash | 2–30s / ≤30s / ≤5 段 | 4–30s 或 -1 | 4–30s | reference/edit/extend | 文档只写标准版，未写 flash（按不支持） |
-| Seedance-2.0 / 2.0-fast / 2.0-mini | 2–15s / ≤15s / ≤3 段 | 4–15s 或 -1 | — | 不支持（文档：`omni_reference_task_type` 仅 2.5 系列） | 不支持 |
-| 其它型号 | 拒 | — | — | — | — |
+| Seedance-2.0 / 2.0-fast / 2.0-mini | 2–15s / ≤15s / ≤3 段 | 4–15s 或 -1 | — | 不支持 | 不支持 |
+| 已明确配置的未知型号（本地保护范围，服务方是否支持需另查） | 1–60s / ≤60s / ≤10 段 | 1–60s 或 -1 | 1–60s | reference/edit/extend | 不支持 |
+
+陌生型号通过 `models`、自定义适配器的 `model` 或单次任务 `custom_model: true` 明确启用；只在任务里写陌生 `model` 会拦下，避免拼错即发单。可按目录的 `profiles` 结构在配置 `seedance_models` 里补型号限制，优先于内置规则。
+
+Seedance 2.0 / 2.0-fast / 2.0-mini 的 `resolutions` 含 `480p`、`720p`，可用普通 `resolution: "480p"` 出低分辨率成片；它们只是不支持 `draft: true` / `from_draft`（样片转正只有 2.5 支持）。
 
 互斥：`first_frame` / `last_frame`（图生视频-首帧 / 首尾帧）和全模态参考（`refs` / `reference_videos`）不可混用。不认识 / 不支持的字段直接拒，不悄悄丢。`--dry-run` 打印完整请求体、地址里的令牌打码，不执行 `upload_cmd`（本机视频写占位并列出待上传文件）；`calls.jsonl` 记完整提示词、全部参考摘要（本地路径 + sha256 + 作用、地址脱敏）、请求和返回的种子、任务号、样片号、型号、时长、是否样片。
 
@@ -75,7 +109,7 @@
 
 先在 `<proj>/gen/calls.jsonl` 核对上一次调用的 `task`、`adapter` 和 `task_id`。用变量拼命令时先判空：`[ -n "${tid:-}" ] && python3 "$scripts/gen.py" "$proj" "$jobs" "$name" --resume "$tid"`。没有有效任务号就停，不能去掉 `--resume` 重跑：上次可能已扣费，找不到号要先问用户是否重新生成。同一条命令里每个任务名只写一次，重复会整批拒绝。
 
-`gen.py … <任务名> --resume <task_id>` 只按任务号查询并取回旧任务，不创建新任务；create 一返回任务号就立刻写进 `<proj>/gen/calls.jsonl`，超时报错里带完整的续等命令。能续等：Seedance（`mopass:seedance`）、H3（`mopass:h3`）、HappyWan（`mopass:happywan`）、方舟视频（`ark:seedance`）。不能续等（一次性返回，没有任务状态可查；带 `--resume` 会在发出任何请求前报错退出）：图片（`mopass:image`、`openai:image`、`codex-cli`、`ark:seedream`）、音乐/音效（`openrouter:lyria`、`elevenlabs:music`、`elevenlabs:sfx`）。
+`gen.py … <任务名> --resume <task_id>` 只按任务号查询并取回旧任务，不创建新任务；create 一返回任务号就立刻写进 `<proj>/gen/calls.jsonl`，超时报错里带完整的续等命令。能续等：Seedance、H3、HappyWan（含百炼直连）、BACH 和上述四种视频协议的自定义适配器。不能续等（一次性返回，没有任务状态可查；带 `--resume` 会在发出任何请求前报错退出）：图片（`mopass:image`、`openai:image`、`codex-cli`、`ark:seedream`）、音乐/音效（`openrouter:lyria`、`elevenlabs:music`、`elevenlabs:sfx`）。
 
 网关地址在出片途中换了，正在跑的那条会用原来的地址和密钥跑完，不用管它。断了的任务照常用 `--resume` 接着等，会自动用创建它时的地址和密钥；如果提示那边的密钥找不到了，请用户在「模型」里换回原来的地址、填上那边的密钥，再接着等，别重新生成。
 

@@ -4,7 +4,7 @@
 # dependencies = ["numpy", "opencv-python-headless", "pillow", "onnxruntime"]
 # ///
 """照白模只重拍这一镜（references/clay.md）。在片子目录里跑：
-  clay_shot.py plan --cut cuts/cut_v2.json --shot s2 --clay scene.json --look '人、衣服、地方、光' -o study/clay/door
+  clay_shot.py plan --cut cuts/cut_v2.json --shot s2 --clay scene.json --look '人、衣服、地方、光' -o study/clay/door [--resolution 720p] [--scene 门口]
   clay_shot.py apply study/clay/door --edited gen/door.mp4 -o shots/s2_v3.mp4 --cut-out cuts/cut_v3.json
   clay_shot.py check study/clay/door --old out/v2.mp4 --new out/v3.mp4 --timeline out/timeline_v3.json
 退出码 3：不能用，不写新素材和剪辑表；1：输入、环境或成片核对出错。0 仍要看图。
@@ -149,6 +149,32 @@ def tell(rows):
     return [r for r in rows if r['done'] is not None and r['done'] < .3]
 
 
+def cost_hint(job, work):
+    """这一镜的估价，含白模参考视频输入秒。算不出来就不说，不影响计划。"""
+    try:
+        import budget
+        from providers.common import configured_model, load_catalog, load_config
+        aid = job.get('provider') or 'mopass:happywan'
+        cfg, _, _ = load_config(proj=Path.cwd())
+        model = configured_model(cfg, aid, load_catalog()['adapters'].get(aid), job)
+        cny = budget.estimate(job, aid, model, work).get('cny')
+        if cny is None:
+            return ''
+        res = str(job.get('resolution') or '').lower()
+        parts = [f"{job.get('resolution')}，含白模参考视频"]
+        if res == '1080p':
+            alt = budget.estimate({**job, 'resolution': '720p'}, aid, model, work).get('cny')
+            if alt is not None:
+                parts.append(f'要省一半可换 --resolution 720p，约 ¥{alt:.2f}')
+        elif res == '720p':
+            alt = budget.estimate({**job, 'resolution': '480p'}, aid, model, work).get('cny')
+            if alt is not None:
+                parts.append(f'要更省可换 --resolution 480p，约 ¥{alt:.2f}')
+        return f'估价约 ¥{cny:.2f}（{"；".join(parts)}）。'
+    except Exception:  # noqa: BLE001 - 估价只是提示，失败不挡 plan
+        return ''
+
+
 def plan(a):
     work, scene = Path(a.out).resolve(), Path(a.clay).resolve()
     run('node', CLAY, 'check', scene)
@@ -157,6 +183,8 @@ def plan(a):
     hits = [s for s in cut['shots'] if str(s.get('id')) == a.shot]
     if len(hits) != 1 or hits[0].get('ui'):
         raise CtvError('镜号应在剪辑表里出现一次，且不能拿界面录屏当参考。')
+    hit = hits[0]
+    scene_name = (a.scene or '').strip() or str(hit.get('scene') or '').strip()
     p = shot_in_cut(a.cut, None, a.shot)
     n, fps, (w, h) = p['n'], p['fps'], p['size']
     if n != clay['frames'] or fps != clay['fps']:
@@ -201,17 +229,21 @@ def plan(a):
     more = '' if not refs else f'{"图2" if len(refs) == 1 else f"图2到图{len(refs) + 1}"}只补长相和材质的细节，不照它的站位、大小和背景。'
     his = sorted((m for m in json.loads(run('node', CLAY, 'set', work / 'scene.json')) if m['says']), key=lambda m: m['f'])
     his = '；'.join(f'{when(m, fps, n)}，{m["says"]}' for m in his)
-    job = dict(kind='vid.t2v', provider='mopass:happywan', reference_task_type='reference', resolution='1080p',
+    job = dict(kind='vid.t2v', provider='mopass:happywan', reference_task_type='reference', resolution=a.resolution,
                ref_videos=[str(video)], refs=[str(image), *refs], duration=duration, ratio=canvas,
-               return_last_frame=False, generate_audio=False, prompt=PROMPT.format(more=more, look=a.look.strip().rstrip('。'),
+               return_last_frame=False, generate_audio=False, need=round(n / fps, 2), shot=a.shot,
+               prompt=PROMPT.format(more=more, look=a.look.strip().rstrip('。'),
                                     # 放在最前面还要说重：同一镜试过，只写在末尾，前面一句「右手搭在门把上」就能把它盖过去。
                                     first=his and f'这一镜最要紧的动作：{his}，在那里停一下，看得清清楚楚；原来的姿势作废。',
                                     his=his and f'动作必须做到，和前面的话不一样时照这里：{his}。'))
+    if scene_name:
+        job['scene'] = scene_name
     save(work / 'plan.json', {**p, 'original': cut, 'ref_frame': k, 'clay': str(scene)})
     save(work / 'job.json', {name: job})
+    hint = cost_hint(job, work)
     print(f'看 {work / "look.jpg"}（上白模、下原镜）。原镜里会变、白模里没画的（门从关到开、灯亮起来），写进 --look 再拍。先确认参考图里没有真实界面和客户内容。\n'
           + (f'他摆的动作已经写进提示词：{his}。--look 里别写和它相反的话（原来的手势、站姿），有就换个目录重写。\n' if his else '') +
-          f'试跑：gen.py . {work / "job.json"} {name} --dry-run')
+          f'试跑：gen.py . {work / "job.json"} {name} --dry-run' + (f'\n{hint}' if hint else ''))
 
 
 def borders(frames):
@@ -473,6 +505,8 @@ def main(argv=None):
         p.add_argument('--' + key, required=True)
     p.add_argument('--ref', action='extend', nargs='+', default=[], help='额外的干净参考图，可重复')
     p.add_argument('--ref-frame', type=int, help='镜内帧，从 0 开始，默认中间')
+    p.add_argument('--resolution', choices=('480p', '720p', '1080p'), default='1080p', help='出片分辨率，默认 1080p')
+    p.add_argument('--scene', help='同一处、同一批人的名字，用于同场合拍；不写就用剪辑表这一镜的 scene')
     p.add_argument('-o', '--out', required=True)
     p.set_defaults(fn=plan)
     p = sub.add_parser('apply', help='对照白模，只换这一镜')

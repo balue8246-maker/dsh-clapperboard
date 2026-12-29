@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .openai import multipart
-from .common import (GenError, SEEDANCE_NEW_FIELDS, append_seedance_new_body_fields, data_url, display_body,
+from .common import (GenError, SEEDANCE_NEW_FIELDS, append_seedance_new_body_fields, bearer_headers, data_url, display_body,
                      download, format_failure, format_failure_detail, http, jloads,
                      load_catalog, load_config, local_path, mopass_base, next_step_hint, prepare_seedance,
                      response_reason, seedance_content, short, upload_plan_lines)
@@ -115,7 +115,7 @@ def video_content(job, proj: Path) -> list:
 
 # ------------------------------------------------------------------ mopass:image
 def _image_request(job, ctx):
-    body = dict(model=job.get('model') or 'gpt-image-2', prompt=job['prompt'].strip(), n=1,
+    body = dict(model=ctx.model(job) or 'gpt-image-2', prompt=job['prompt'].strip(), n=1,
                 size=str(job.get('size', '1536x1024')), quality=str(job.get('quality', 'medium')),
                 output_format='png')
     if ctx.cap == 'img.ref':
@@ -161,7 +161,7 @@ def _seedance_direct_ctx(job: dict, proj: Path):
 
 
 def _seedance_payload_and_prep(job, proj: Path, ctx):
-    prep = prepare_seedance(job, ctx, "mopass:seedance")
+    prep = prepare_seedance(job, ctx, ctx.adapter.get('id') or 'mopass:seedance')
     body = {"model": prep["model"], "content": seedance_content(prep, job, proj),
             "ratio": prep["ratio"], "duration": prep["duration"],
             "generate_audio": prep["generate_audio"], "watermark": prep["watermark"]}
@@ -179,7 +179,7 @@ def seedance_payload(job, proj: Path, ctx=None) -> dict:
 
 def _seedance_request(job, ctx):
     body, prep = _seedance_payload_and_prep(job, ctx.proj, ctx)
-    if not (job.get('first_frame') or job.get('last_frame') or job.get('refs') or job.get('resolution')
+    if not (prep['profile_name'] == 'custom' or job.get('first_frame') or job.get('last_frame') or job.get('refs') or job.get('resolution')
             or any(k in job for k in SEEDANCE_NEW_FIELDS)):
         # 旧纯文字命令的校验、字段顺序；原生 payload 分支允许 adaptive 和 -1。
         if not re.fullmatch(r'\d{1,2}:\d{1,2}', str(body['ratio'])) or not 1 <= body['duration'] <= 30:
@@ -286,32 +286,41 @@ def resume_seedance(job, ctx) -> dict:
 
 
 # ------------------------------------------------------------------ mopass:h3
-def h3_payload(job, proj: Path) -> dict:
+def h3_payload(job, proj: Path, ctx=None) -> dict:
     bad = [k for k in SEEDANCE_NEW_FIELDS + ("upload_cmd",) if k in job]
     if bad:
         raise GenError(f"mopass:h3 不支持字段 {', '.join(bad)}（只有 Seedance 适配器支持这些字段；不支持的不悄悄丢掉）。")
-    body = {"model": job.get("model", "MiniMax-H3"), "content": video_content(job, proj)}
+    model = ctx.model(job) if ctx is not None else job.get('model')
+    body = {"model": model or "MiniMax-H3", "content": video_content(job, proj)}
     for k in ("duration", "resolution", "ratio"):
         if job.get(k) is not None:
             body[k] = job[k]
     return body
 
 
-def h3_req(method, path, key, body=None, timeout=120):
-    s, b = http(method, mopass_base() + path, {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+def _h3_base(ctx):
+    return (ctx.adapter.get('base_url') or mopass_base()).rstrip('/')
+
+
+def h3_req(method, path, ctx, body=None, timeout=120):
+    s, b = http(method, _h3_base(ctx) + path, {**bearer_headers(ctx), "Content-Type": "application/json"},
                 json.dumps(body).encode() if body else None, timeout)
+    if ctx.adapter.get('provider') == 'mopass':
+        check_auth(s, b, 'vid.t2v')
+    elif s != 200:
+        raise GenError(format_failure('H3 请求失败', s, b), sent=True)
     return s, jloads(b), b
 
 
 def plan_h3(job, ctx) -> list[str]:
-    return [f"请求：POST {mopass_base()}/v2/video_generation  Authorization: Bearer ***",
-            "body：" + json.dumps(short(h3_payload(job, ctx.proj)), ensure_ascii=False),
-            f"轮询：GET {mopass_base()}/v2/query/video_generation/<task_id>（每 10s，最多 {ctx.timeout:.0f}s）→ 下载 task.content.url → {ctx.out}"]
+    return [f"请求：POST {_h3_base(ctx)}/v2/video_generation  Authorization: Bearer ***",
+            "body：" + json.dumps(short(h3_payload(job, ctx.proj, ctx)), ensure_ascii=False),
+            f"轮询：GET {_h3_base(ctx)}/v2/query/video_generation/<task_id>（每 10s，最多 {ctx.timeout:.0f}s）→ 下载 task.content.url → {ctx.out}"]
 
 
 def plan_resume_h3(job, ctx) -> list[str]:
     return [f"续等 H3 任务 {ctx.resume}（只查询，不创建）：",
-            f"  查询：GET {mopass_base()}/v2/query/video_generation/{ctx.resume}  Authorization: Bearer ***"
+            f"  查询：GET {_h3_base(ctx)}/v2/query/video_generation/{ctx.resume}  Authorization: Bearer ***"
             f"（每 10s，最多 {ctx.timeout:.0f}s）→ 下载 task.content.url → {ctx.out}"]
 
 
@@ -319,8 +328,7 @@ def _h3_wait(tid: str, ctx) -> dict:
     t0 = time.time()
     while time.time() - t0 < ctx.timeout:
         time.sleep(10)
-        s, r, raw = h3_req("GET", f"/v2/query/video_generation/{tid}", ctx.key)
-        check_auth(s, raw, 'vid.t2v')
+        s, r, raw = h3_req("GET", f"/v2/query/video_generation/{tid}", ctx)
         if s != 200:
             continue
         t = r.get("task", r)
@@ -344,8 +352,7 @@ def _h3_wait(tid: str, ctx) -> dict:
 
 
 def run_h3(job, ctx) -> dict:
-    s, r, raw = h3_req("POST", "/v2/video_generation", ctx.key, h3_payload(job, ctx.proj))
-    check_auth(s, raw, 'vid.t2v')
+    s, r, raw = h3_req("POST", "/v2/video_generation", ctx, h3_payload(job, ctx.proj, ctx))
     tid = r.get("task_id") or (r.get("task") or {}).get("id") or r.get("id")
     if not tid:
         raise GenError(format_failure("H3 创建失败", s, raw), sent=True)

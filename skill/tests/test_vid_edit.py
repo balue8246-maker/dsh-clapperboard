@@ -26,8 +26,11 @@ class VidEdit(unittest.TestCase):
                 gen.validate("x", {"kind": "vid.edit", **job}, "vid.edit", Path("/nonexistent"), False)
 
     def test_only_what_is_wired_says_it_can(self):
+        from providers import REGISTRY
         can = [k for k, a in load_catalog()["adapters"].items() if "vid.edit" in a.get("caps", [])]
-        self.assertEqual(can, ["mopass:happywan"])
+        self.assertEqual(can, ["mopass:happywan", "dashscope:happywan", "bach:video"])
+        for aid in can:
+            self.assertIn(aid, REGISTRY)
 
 
 if __name__ == "__main__":
