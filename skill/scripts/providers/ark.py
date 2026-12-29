@@ -17,17 +17,23 @@ from __future__ import annotations
 import json
 import time
 
-from .common import (GenError, append_seedance_new_body_fields, data_url, display_body, download,
+from .common import (GenError, append_seedance_new_body_fields, bearer_headers, data_url, display_body, download, mopass_base,
                      format_failure, http, jloads, local_path, next_step_hint, prepare_seedance,
-                     response_reason, seedance_content, short, upload_plan_lines)
+                     response_reason, seedance_content, seedance_model_spec, short, upload_plan_lines)
 
 BASE = "https://ark.cn-beijing.volces.com/api/v3"
 IMAGE_MODEL = "doubao-seedream-5-0-pro-260628"
 VIDEO_MODEL = "doubao-seedance-2-5-260628"
 
 
-def _call(method, path, key, body=None, timeout=300):
-    s, raw = http(method, BASE + path, {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+def _base(ctx):
+    if ctx.adapter.get('base_url'):
+        return ctx.adapter['base_url'].rstrip('/')
+    return mopass_base() + '/api/v3' if ctx.adapter.get('provider') == 'mopass' else BASE
+
+
+def _call(method, path, ctx, body=None, timeout=300):
+    s, raw = http(method, _base(ctx) + path, {**bearer_headers(ctx), "Content-Type": "application/json"},
                   None if body is None else json.dumps(body).encode(), timeout)
     if s in (401, 403):
         raise GenError(format_failure('方舟', s, raw), sent=True)
@@ -48,13 +54,13 @@ def image_body(job, ctx) -> dict:
 
 
 def plan_image(job, ctx):
-    return [f"请求：POST {BASE}/images/generations  Authorization: Bearer ***",
+    return [f"请求：POST {_base(ctx)}/images/generations  Authorization: Bearer ***",
             "body：" + json.dumps(short(image_body(job, ctx)), ensure_ascii=False), f"→ 下载 data[0].url 到 {ctx.out}"]
 
 
 def run_image(job, ctx):
     body = image_body(job, ctx)
-    s, r, raw = _call("POST", "/images/generations", ctx.key, body, ctx.timeout)
+    s, r, raw = _call("POST", "/images/generations", ctx, body, ctx.timeout)
     if s != 200 or not r.get("data"):
         raise GenError(format_failure("Seedream 创建失败", s, raw), sent=True)
     download(r["data"][0]["url"], ctx.out)
@@ -62,12 +68,18 @@ def run_image(job, ctx):
 
 
 # ------------------------------------------------------------------ 视频
+def default_resolution(model, catalog, config):
+    _, profile = seedance_model_spec(model, catalog, config, configured=True)
+    resolutions = profile.get('resolutions')
+    return '720p' if resolutions and '1080p' not in resolutions else '1080p'
+
+
 def _video_body_and_prep(job, ctx):
     if not ctx.model(job):
         ctx.adapter = {**ctx.adapter, "model": VIDEO_MODEL}
-    prep = prepare_seedance(job, ctx, "ark:seedance")
+    prep = prepare_seedance(job, ctx, ctx.adapter.get('id') or 'ark:seedance')
     body = dict(model=prep["model"], content=seedance_content(prep, job, ctx.proj))
-    body["resolution"] = prep["resolution"] or "1080p"
+    body["resolution"] = prep["resolution"] or default_resolution(prep['model'], ctx.catalog, ctx.config)
     body["ratio"] = prep["ratio"]
     body["duration"] = prep["duration"]
     body["generate_audio"] = prep["generate_audio"]
@@ -82,15 +94,15 @@ def video_body(job, ctx) -> dict:
 
 def plan_video(job, ctx):
     body, prep = _video_body_and_prep(job, ctx)
-    lines = [f"请求：POST {BASE}/contents/generations/tasks  Authorization: Bearer ***",
+    lines = [f"请求：POST {_base(ctx)}/contents/generations/tasks  Authorization: Bearer ***",
              "body：" + json.dumps(display_body(body), ensure_ascii=False),
-             f"轮询：GET {BASE}/contents/generations/tasks/<id>（每 10s，最多 {ctx.timeout:.0f}s）→ 下载 content.video_url → {ctx.out}"]
+             f"轮询：GET {_base(ctx)}/contents/generations/tasks/<id>（每 10s，最多 {ctx.timeout:.0f}s）→ 下载 content.video_url → {ctx.out}"]
     return lines + upload_plan_lines(prep)
 
 
 def plan_resume_video(job, ctx):
     return [f"续等方舟任务 {ctx.resume}（只查询，不创建）：",
-            f"  查询：GET {BASE}/contents/generations/tasks/{ctx.resume}  Authorization: Bearer ***"
+            f"  查询：GET {_base(ctx)}/contents/generations/tasks/{ctx.resume}  Authorization: Bearer ***"
             f"（每 10s，最多 {ctx.timeout:.0f}s）→ 下载 content.video_url → {ctx.out}"]
 
 
@@ -98,7 +110,7 @@ def _wait_video(tid: str, ctx, model: str | None = None, initial_seed=None) -> d
     t0 = time.time()
     while time.time() - t0 < ctx.timeout:
         time.sleep(10)
-        s, r, raw = _call("GET", f"/contents/generations/tasks/{tid}", ctx.key, None, 60)
+        s, r, raw = _call("GET", f"/contents/generations/tasks/{tid}", ctx, None, 60)
         if s != 200:
             continue
         st = r.get("status")
@@ -122,7 +134,7 @@ def _wait_video(tid: str, ctx, model: str | None = None, initial_seed=None) -> d
 
 def run_video(job, ctx):
     body = video_body(job, ctx)
-    s, r, raw = _call("POST", "/contents/generations/tasks", ctx.key, body, 120)
+    s, r, raw = _call("POST", "/contents/generations/tasks", ctx, body, 120)
     tid = r.get("id")
     if not tid:
         raise GenError(format_failure("Seedance(方舟) 创建失败", s, raw), sent=True)

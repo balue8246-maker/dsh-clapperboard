@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = []
+# dependencies = ["pillow"]
 # ///
 """gen.py — 生成调用统一入口：任务按能力写，按本机配置的路由选供应商。必须点名任务。
 
@@ -59,11 +59,12 @@ sys.path.insert(0, str(HERE))
 from _env import (KEY_HELP, add_env_file_argument, child_env, load_env, note_task, resolve_env_files,  # noqa: E402
                   use_task_pair, withheld)
 import budget  # noqa: E402
+import precheck  # noqa: E402
 import progress  # noqa: E402
-from providers import REGISTRY, RESUME  # noqa: E402
+from providers import REGISTRY, RESUME, resolve_handler, resolve_resume  # noqa: E402
 from providers.mopass import AccessError, access_tag  # noqa: E402
 from providers.common import (RUNNABLE, UNKNOWN_RECEIPT, Ctx, GenError, alternatives, append_verified, effective_status,  # noqa: E402
-                              env_status, expand_target, key_for, label, load_catalog, load_config,
+                              apply_custom_adapters, configured_model, env_status, expand_target, key_for, label, load_catalog, load_config,
                               local_path, missing_paths, mopass_origin, parse_route, plan_edit_window, probe_video_duration, read_verified,
                               sanitize_record_value, summarize_references, route_entries, verified_path,
                               valid_task_id, verified_record)
@@ -143,7 +144,7 @@ def resolve_kind(job, cfg) -> tuple[str, str | None, str | None]:
     raise GenError(f"kind={k!r} 不认识。按能力写：{', '.join(GEN_CAPS)}（旧名 image/codex-image/seedance/h3 也认）。")
 
 
-def validate(name: str, job: dict, cap: str, proj: Path, dry: bool) -> list[str]:
+def validate(name: str, job: dict, cap: str, proj: Path, dry: bool, ad=None) -> list[str]:
     """本地校验；返回提醒（dry-run 时把"真跑会停"的问题降为提醒）。"""
     prompt = (job.get("prompt") or "").strip()
     if not prompt:
@@ -157,15 +158,21 @@ def validate(name: str, job: dict, cap: str, proj: Path, dry: bool) -> list[str]
         raise GenError(f"{name}: vid.i2v 要 first_frame（没有首帧用 vid.t2v）。")
     if cap == "vid.flf" and not (job.get("first_frame") and job.get("last_frame")):
         raise GenError(f"{name}: vid.flf 要 first_frame 和 last_frame。")
-    if cap == "vid.edit" and not job.get("video"):
+    bach = (ad or {}).get('protocol') == 'bach' or (ad or {}).get('id') == 'bach:video'
+    if cap == "vid.edit" and not job.get("video") and not (bach and (job.get('reference_videos') or job.get('ref_videos'))):
         raise GenError(f"{name}: vid.edit 要 video（要改的那一镜，本地 mp4）。")
     if cap == "img.ref" and not (job.get("refs") or job.get("image")):
         raise GenError(f"{name}: img.ref 要 refs[]（参考图）。没有参考图用 img.gen。")
+    def missing(value):
+        if bach and (isinstance(value, dict) or str(value).startswith(('https://', 'http://'))):
+            return False  # BACH checks path/url entries and uploads local media itself.
+        return not local_path(proj, value).exists()
+
     for key in ("first_frame", "last_frame", "video"):
-        if job.get(key) and not local_path(proj, job[key]).exists():
+        if job.get(key) and missing(job[key]):
             warns.append(f"{name}: {key} 不存在 {local_path(proj, job[key])}")
     for r in (job.get("refs") or []) + ([job["image"]] if job.get("image") else []):
-        if not local_path(proj, r).exists():
+        if missing(r):
             warns.append(f"{name}: 参考图不存在 {local_path(proj, r)}")
     if warns and not dry:
         raise GenError("；".join(warns) + "。改好再跑。")
@@ -203,7 +210,7 @@ def usable(cat, cfg, env, aid: str, host: str | None, cap: str, codex_check=None
         return False, f"目录里没有 {aid}"
     if cap not in ad["caps"]:
         return False, f"{aid} 不覆盖 {cap}（它管 {', '.join(ad['caps'])}）"
-    if ad["status"] == "catalog" or aid not in REGISTRY:
+    if ad["status"] == "catalog" or not resolve_handler(aid, ad):
         if ad["status"] in ("local", "manual"):
             return False, f"{aid} 是{'本地工具' if ad['status'] == 'local' else '人工渠道'}，gen.py 不经手：{ad.get('note', '')}"
         doc = ad.get("doc") or (cat["providers"][ad["provider"]].get("docs") or ["（目录里没有文档链接）"])[0]
@@ -245,7 +252,8 @@ def describe(cat, aid, verified, cap) -> str:
 
 
 def runnable(cat, aid) -> bool:
-    return aid in cat["adapters"] and cat["adapters"][aid]["status"] in RUNNABLE and aid in REGISTRY
+    ad = cat['adapters'].get(aid)
+    return bool(ad and ad['status'] in RUNNABLE and resolve_handler(aid, ad))
 
 
 def usable_now(cat, cfg, env, cap) -> list[str]:
@@ -437,7 +445,11 @@ def main() -> int:
             print(f"错误：配置 {cfg_path} 应为 JSON 对象。", file=sys.stderr)
             return 2
         cfg, cfg_src = {'routes': {}}, ['未设本机配置，使用默认路由']
-    cat = load_catalog()
+    try:
+        cat = apply_custom_adapters(load_catalog(), cfg)
+    except GenError as e:
+        print(f'错误：{e}', file=sys.stderr)
+        return 2
     verified = read_verified(verified_path(cfg_path))
     held = {}
     env, files = load_env(cfg, a.env_file, held=held)
@@ -449,7 +461,24 @@ def main() -> int:
     missing_files = [f for f, ok in files if not ok]
     print(f"配置：{' + '.join(cfg_src)}" + (f"；env 文件不存在：{', '.join(missing_files)}" if missing_files else ""))
     root = budget.root_of(proj)
+    lock_root = precheck.root_of(proj, root)
     batch = price_with({n: jobs[n] for n in a.names}, cat, cfg, env, verified, proj)
+    if not resuming:
+        for b in batch:
+            b['proj'] = proj                # 首帧相对任务目录；确认记录在片目录
+        if a.dry_run:
+            for line in precheck.summary(lock_root, batch):
+                print('  拍前检查：' + line)
+        else:
+            try:
+                precheck.gate(lock_root, batch, as_is=a.as_is)  # --together 子进程也复核，尚未占预算
+            except precheck.Stop as e:
+                print(f'  没有提交：{e}', file=sys.stderr)
+                return 1
+        if any(b['job'] != jobs[b['name']] for b in batch):
+            # 补进参考图后，出图能力/路由可能变化。按真正要提交的任务计价和占位。
+            jobs.update({b['name']: b['job'] for b in batch})
+            batch = price_with({n: jobs[n] for n in a.names}, cat, cfg, env, verified, proj)
     costs, ids = {b["name"]: b["cost"] for b in batch}, {n: uuid.uuid4().hex for n in a.names}
     if a.reserved:
         ids = {a.names[0]: a.reserved}
@@ -470,7 +499,7 @@ def main() -> int:
     try:
         if a.together and len(a.names) > 1 and not a.dry_run and not resuming:
             return run_together(a, proj, ids)
-        return run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified, resuming, missing_id, costs, ids)
+        return run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified, resuming, missing_id, costs, ids, lock_root)
     finally:
         if not a.dry_run:
             release(proj, ids)
@@ -485,8 +514,14 @@ def price_with(jobs: dict, cat, cfg, env, verified, proj: Path) -> list[dict]:
         try:
             cap, alias, _ = resolve_kind(job, cfg)
             aid, _, _ = pick(cat, cfg, env, cap, job.get("provider") or alias, verified)
-            model = job.get("model") or cat["adapters"][aid].get("model")
-            cost = budget.estimate(job, aid, model, proj)
+            ad = cat['adapters'][aid]
+            model = configured_model(cfg, aid, ad, job)
+            estimate_job = job
+            if aid == 'ark:seedance' and not job.get('resolution') and not job.get('draft'):
+                # Ark explicitly sends a resolution; unlike Mopass it does not use the catalog's 720p price default.
+                from providers.ark import default_resolution
+                estimate_job = dict(job, resolution=default_resolution(model, cat, cfg))
+            cost = budget.estimate(estimate_job, aid, model, proj)
         except GenError:
             cost = {"cny": None, "tokens": None, "basis": "unknown"}
         short = None
@@ -504,7 +539,7 @@ def price_batch(proj: Path, jobs: dict, config: str | None = None) -> list[dict]
     cfg, cfg_path, _ = load_config(config, proj)
     cfg = cfg if cfg is not None else {'routes': {}}
     env, _ = load_env(cfg, None, held={})
-    return price_with(jobs, load_catalog(), cfg, env, read_verified(verified_path(cfg_path)), proj)
+    return price_with(jobs, apply_custom_adapters(load_catalog(), cfg), cfg, env, read_verified(verified_path(cfg_path)), proj)
 
 
 def release(proj: Path, ids: dict):
@@ -568,7 +603,7 @@ def strips(proj: Path, clips: list) -> list:
     return out
 
 
-def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified, resuming, missing_id, costs, ids) -> int:
+def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified, resuming, missing_id, costs, ids, lock_root) -> int:
     rc = 0
     for name in a.names:
         job = jobs[name]
@@ -579,14 +614,13 @@ def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified
         ctx = None
         params = {k: (v if k == "prompt" else sanitize_record_value(v))
                   for k, v in job.items() if k != "kind"}
-        job = {k: v for k, v in job.items() if k not in budget.PLAN_FIELDS}       # 计划字段只记账，不发给供应商
+        deps = job.get('built_from_assets')
+        job = {k: v for k, v in job.items() if k not in budget.PLAN_FIELDS and k not in precheck.PLAN_FIELDS}
         print(f"== {name}（{job.get('kind')}）{'[dry-run]' if a.dry_run else ''}")
         try:
             cap, alias_provider, alias = resolve_kind(job, cfg)
             if alias:
                 print(f"  旧 kind={alias} → 能力 {cap}，供应商 {alias_provider}")
-            for w in validate(name, job, cap, proj, a.dry_run):
-                print(f"  提醒：{w}（dry-run 继续；真跑会停）")
             forced = job.get("provider") or alias_provider
             try:
                 aid, host, why = pick(cat, cfg, env, cap, forced, verified)
@@ -598,12 +632,15 @@ def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified
                 print("  路由不到（真跑会停）：" + str(e).replace("\n", "\n  "))
                 continue
             ad = cat["adapters"][aid]
+            for w in validate(name, job, cap, proj, a.dry_run, ad):
+                print(f"  提醒：{w}（dry-run 继续；真跑会停）")
             print(f"  供应商：{label(aid, host)}　理由：{why}")
             keyname, key = key_for(ad, env)
             if resuming and not valid_task_id(a.resume, key):
                 print(missing_id, file=sys.stderr)
                 return 2
-            if resuming and aid not in RESUME:
+            handler = resolve_resume(aid, ad) if resuming else resolve_handler(aid, ad)
+            if resuming and not handler:
                 raise GenError(unsupported_resume_msg(cat, ad, a.resume))
             if keyname:
                 print(f"  key：{keyname}=***（已找到，不打印）")
@@ -612,7 +649,7 @@ def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified
             if aid == "mopass:image" and cap != 'img.ref' and (job.get("refs") or job.get("image")):
                 raise GenError(f"{name}: 要带参考图，请把 kind 改为 img.ref。")
             out = next_out(proj, ad.get("outdir", aid.replace(":", "-")), name, EXT[cap.split(".")[0]], create=not a.dry_run)
-            model = job.get("model") or ad.get("model")
+            model = configured_model(cfg, aid, ad, job)
 
             def record_created(tid):
                 meta = dict(getattr(ctx, "meta", {}) or {}) if ctx is not None else {}
@@ -644,17 +681,23 @@ def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified
                       env_files=[str(Path(f).expanduser().resolve()) for f in resolve_env_files(cfg, a.env_file)],
                       task_id=a.resume, config=cfg,
                       on_task_id=record_created)
-            plan_fn, run_fn = RESUME[aid] if resuming else REGISTRY[aid]
+            plan_fn, run_fn = handler
             for line in plan_fn(job, ctx):
                 print("  " + line)
             if a.dry_run:
                 status = "dry-run"
                 continue
             progress.start(proj, cap, a.timeout)                                    # 板子上的「刚才：在出一段视频」
-            if aid == "mopass:image" and not a.dry_run:
-                with mopass_image_lock(cfg_path):
-                    res = run_fn(job, ctx) or {}
-            else:
+            with mopass_image_lock(cfg_path) if aid == 'mopass:image' else contextlib.nullcontext():
+                # 同批前一镜和跨进程排队可能耗时很久；外发前再确认没有换卡、改图或新增私密标记。
+                if not resuming:
+                    check = dict(name=name, job=jobs[name], cap=cap, cost=cost, proj=proj)
+                    try:
+                        precheck.gate(lock_root, [check], as_is=a.as_is)
+                    except precheck.Stop as e:
+                        raise GenError(f'没有提交：{e}') from e
+                    if check['job'] != jobs[name]:
+                        raise GenError('排队时定稿信息变了，请重新核对后再拍。')
                 res = run_fn(job, ctx) or {}
             ctx.result = res
             out = Path(res.get("output") or out)
@@ -664,6 +707,12 @@ def run_names(a, proj, jobs_path, jobs, cfg, cfg_path, cat, env, pairs, verified
                 raise GenError(f"调用成功但没有产物 {out}", sent=True)
             status = "ok"
             print(f"  产物：{out}")
+            if cap.startswith('img.') and deps and not resuming:
+                try:
+                    precheck.record_still(lock_root, out, deps)
+                except (OSError, precheck.Stop) as e:
+                    rc = 1  # 付费产物仍成功入账；不能让后续步骤以为已经登记成功。
+                    print(f'  图片已保存，别重发。首帧来源登记失败，请先核对：{e}', file=sys.stderr)
             if ad['provider'] == 'mopass':
                 record_access(ctx, aid, False)
             try:

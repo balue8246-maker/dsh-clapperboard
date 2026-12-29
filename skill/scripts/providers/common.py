@@ -92,6 +92,85 @@ def load_catalog(path: Path = CATALOG_PATH) -> dict:
     return cat
 
 
+def configured_model(cfg: dict | None, aid: str | None, ad: dict | None, job: dict | None = None) -> str | None:
+    models = (cfg or {}).get('models') or {}
+    if not isinstance(models, dict):
+        raise GenError('models 必须是适配器 ID 到型号的对象。')
+    for value in ((job or {}).get('model'), models.get(aid)):
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return (ad or {}).get('model')
+
+
+VIDEO_PROTOCOLS = {'ark': 'ark:seedance', 'dashscope': 'dashscope:happywan', 'bach': 'bach:video', 'h3': 'mopass:h3'}
+
+
+def _custom_base(url, aid):
+    # Check the raw text too: urlsplit strips some controls and drops empty queries/fragments.
+    try:
+        if not isinstance(url, str) or not re.fullmatch(
+                r'https://(?:[A-Za-z0-9.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~-]+)*/?', url):
+            raise ValueError
+        parts = urlsplit(url)
+        if parts.port == 0 or any(seg in ('.', '..') for seg in parts.path.split('/')):
+            raise ValueError
+        _check_media_url(url)
+    except (ValueError, OSError, GenError):
+        raise GenError(f'custom_adapters.{aid}.base_url 需要公网 HTTPS 地址或路径前缀，不可含账号、参数或片段。') from None
+    return url.rstrip('/')
+
+
+def apply_custom_adapters(cat: dict, cfg: dict | None) -> dict:
+    """Only register data, never import code or install a new probe from config."""
+    if not isinstance((cfg or {}).get('models', {}), dict):
+        raise GenError('models 必须是适配器 ID 到型号的对象。')
+    entries = (cfg or {}).get('custom_adapters', {})
+    if not isinstance(entries, dict):
+        raise GenError('custom_adapters 必须是适配器 ID 到配置的对象。')
+    for aid, spec in entries.items():
+        if not isinstance(aid, str) or not re.fullmatch(r'[A-Za-z0-9._:-]+', aid):
+            raise GenError('custom_adapters 的 ID 只接受字母、数字、点、下划线、冒号和连字符。')
+        prefix = f'custom_adapters.{aid}'
+        if aid in cat['adapters'] or aid in cat['providers']:
+            raise GenError(f'{prefix} 与已有适配器或供应商 ID 冲突。')
+        if not isinstance(spec, dict) or spec.get('protocol') not in tuple(VIDEO_PROTOCOLS):
+            raise GenError(f'{prefix}.protocol 必须是 ark、dashscope、bach 或 h3。')
+        protocol = spec['protocol']
+        template = cat['adapters'][VIDEO_PROTOCOLS[protocol]]
+        base = _custom_base(spec['base_url'], aid) if 'base_url' in spec else None
+        if base and 'env' not in spec:
+            raise GenError(f'{prefix} 指定 base_url 时必须指定 env；免密服务写 []。')
+        env = spec.get('env', ['BACH_API_KEY'] if protocol == 'bach' else ['MOPASS_VIDEO_AUTH', 'MOPASS_API_KEY'])
+        if not isinstance(env, list) or not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', n) for n in env):
+            raise GenError(f'{prefix}.env 必须是环境变量名列表。')
+        mopass = not base and any(n.startswith('MOPASS_') for n in env)
+        if protocol == 'h3' and not (base or mopass):
+            raise GenError(f'{prefix} 非 Mopass H3 需要 base_url。')
+        pid = 'mopass' if mopass else 'custom:' + aid
+        allowed = ['vid.i2v', 'vid.flf', 'vid.t2v'] + (['vid.edit'] if protocol in ('dashscope', 'bach') else [])
+        caps = spec.get('caps', allowed)
+        if not isinstance(caps, list) or not caps or not all(c in allowed and c in cat['capabilities'] for c in caps):
+            raise GenError(f'{prefix}.caps 需要从 {", ".join(allowed)} 中选择。')
+        model = spec.get('model', template['model'])
+        presets = spec.get('presets', [])
+        name = spec.get('label') or spec.get('name') or aid
+        if not isinstance(presets, list) or not all(isinstance(s, str) and s.strip() for s in [name, model, *presets]):
+            raise GenError(f'{prefix} 的 label、model 和 presets 列表项必须是非空字符串。')
+        folder = spec.get('outdir', aid.replace(':', '-'))
+        if not isinstance(folder, str) or not re.fullmatch(r'[A-Za-z0-9._-]+', folder) or folder in ('.', '..'):
+            raise GenError(f'{prefix}.outdir 必须是单个安全的目录名。')
+        ad = dict(id=aid, provider=pid, protocol=protocol, custom=True, status='implemented',
+                  model=model.strip(), presets=presets, label=name, caps=caps, env=env, outdir=folder)
+        if base:
+            ad['base_url'] = base
+        if not mopass:
+            cat['providers'][pid] = dict(name=name, short=name, probe=None, adapters={},
+                                         base=base or cat['providers'][template['provider']].get('base'))
+        cat['providers'][pid]['adapters'][aid] = ad
+        cat['adapters'][aid] = ad
+    return cat
+
+
 def probe_whitelist(cat: dict) -> set[str]:
     urls = {p['probe']['url'] for pid, p in cat['providers'].items() if pid != 'mopass' and p.get('probe')}
     if (base := mopass_origin()) and cat['providers'].get('mopass', {}).get('probe'):
@@ -150,11 +229,22 @@ def load_config(path: str | Path | None = None, proj: Path | None = None) -> tup
         except json.JSONDecodeError as e:
             raise SystemExit(f"配置 {p} 不是合法 JSON：{e}")
         src.append(str(p))
-    if proj is not None and (proj / "ctv.json").exists():
+    if proj is not None and (proj / "ctv.json").exists() and (proj / 'ctv.json').resolve() != p.resolve():
         try:
             over = json.loads((proj / "ctv.json").read_text())
         except json.JSONDecodeError as e:
             raise SystemExit(f"项目配置 {proj / 'ctv.json'} 不是合法 JSON：{e}")
+        # A received film can select a model, never decide where a machine credential goes.
+        if 'custom_adapters' in over:
+            pinned = (cfg or {}).get('custom_adapters') or {}
+            changes = over['custom_adapters']
+            if not isinstance(changes, dict) or not isinstance(pinned, dict):
+                raise SystemExit('custom_adapters 必须是对象。')
+            for aid, change in changes.items():
+                if not isinstance(pinned.get(aid), dict) or not isinstance(change, dict) or set(change) - {'model'}:
+                    raise SystemExit('项目 ctv.json 只能更改本机已配置的 custom_adapters 的 model。'
+                                     '请在本机 config.json 或显式指定的可信 --config 中设置协议、地址和密钥变量名。')
+                changes[aid] = {**pinned[aid], **change}
         cfg = _merge(cfg or {}, over)
         src.append(str(proj / "ctv.json"))
     return cfg, p, src
@@ -183,6 +273,10 @@ def key_for(ad: dict, env: dict) -> tuple[str | None, str | None]:
         if env.get(n, "").strip():
             return n, env[n].strip()
     return None, None
+
+
+def bearer_headers(ctx) -> dict:
+    return {'Authorization': 'Bearer ' + ctx.key.strip()} if ctx.key else {}
 
 
 def missing_paths(ad: dict) -> list[str]:
@@ -426,7 +520,7 @@ SEEDANCE_ALLOWED_FIELDS = {
     "kind", "prompt", "provider", "model", "first_frame", "last_frame", "refs",
     "resolution", "ratio", "duration", "generate_audio", "watermark",
     "reference_videos", "task", "target_video", "draft", "from_draft", "seed",
-    "region", "camera_lock", "upload_cmd",
+    "region", "camera_lock", "upload_cmd", "custom_model",
 }
 
 
@@ -434,17 +528,41 @@ class SeedanceError(GenError):
     """Seedance 任务文件校验不通过（在发任何请求前抛出）。"""
 
 
-def seedance_model_spec(model: str, catalog: dict) -> tuple[str, dict]:
-    """按 capabilities.json 的 seedance_models 找型号限制；不认识的型号直接拒。"""
+CUSTOM_SEEDANCE_PROFILE = {
+    'duration': {'min_seconds': 1, 'max_seconds': 60, 'allow_minus_one': True},
+    'reference_video': {'min_seconds': 1, 'max_seconds': 60, 'total_max_seconds': 60, 'max_count': 10},
+    'reference_image_max_count': 30, 'edit_target_seconds': {'min_seconds': 1, 'max_seconds': 60},
+    'task_types': ['reference', 'edit', 'extend'], 'draft': False, 'from_draft': False,
+    'resolutions': None, 'ratios': None,
+}
+
+
+def seedance_model_spec(model: str, catalog: dict, config=None, configured=False) -> tuple[str, dict]:
+    """用户规则优先；陌生型号必须明确配置，避免拼错型号就发单。"""
     specs = (catalog or {}).get("seedance_models", {}).get("profiles") or {}
+    overrides = (config or {}).get('seedance_models') or {}
+    if isinstance(overrides, dict):
+        overrides = overrides.get('profiles', overrides)
+    if not isinstance(overrides, dict):
+        raise SeedanceError('seedance_models 必须是型号规则对象。')
     norm = re.sub(r"[^a-z0-9]", "", str(model or "").lower())
-    for name, prof in specs.items():
+    rules = {}
+    for name, prof in overrides.items():
         if name.startswith("_"):
+            continue
+        if not isinstance(prof, dict):
+            raise SeedanceError(f'seedance_models.{name} 必须是规则对象。')
+        base = specs.get(name, dict(CUSTOM_SEEDANCE_PROFILE, name=name, match=[name]))
+        rules[name] = _merge(base, prof)
+    for name, prof in [*rules.items(), *specs.items()]:
+        if name.startswith('_'):
             continue
         matches = [re.sub(r"[^a-z0-9]", "", str(m).lower()) for m in prof.get("match") or []]
         excludes = [re.sub(r"[^a-z0-9]", "", str(x).lower()) for x in prof.get("exclude") or []]
         if any(m and m in norm for m in matches) and not any(x and x in norm for x in excludes):
             return name, prof
+    if configured:
+        return 'custom', dict(CUSTOM_SEEDANCE_PROFILE, name=str(model))
     known = []
     for name, prof in specs.items():
         if name.startswith("_"):
@@ -454,7 +572,7 @@ def seedance_model_spec(model: str, catalog: dict) -> tuple[str, dict]:
                      f"合计 ≤{rv.get('total_max_seconds')} 秒、最多 {rv.get('max_count')} 段）")
     raise SeedanceError(
         f"model={model!r} 不是文档快照里支持的 Seedance 型号。支持的型号：{'；'.join(known)}。"
-        "文档没写的型号不猜。"
+        "自定义型号请在 config.json 的 models 里按适配器 ID 配置。"
     )
 
 
@@ -671,10 +789,13 @@ def _region_text(region: dict) -> str:
 def prepare_seedance(job: dict, ctx, adapter_id: str) -> dict:
     """两条 Seedance 适配器共用：校验型号 / 新字段 / 参考视频，做 upload 和提示词变换。"""
     _seedance_allowed_fields_check(job, adapter_id)
-    model = job.get("model") or ((getattr(ctx, "adapter", None) or {}).get("model"))
+    cfg = getattr(ctx, 'config', None) or {}
+    model = configured_model(cfg, adapter_id, ctx.adapter, job)
     if not model:
         raise SeedanceError(f"{adapter_id}: 没有 model，也不知道默认型号。")
-    profile_name, profile = seedance_model_spec(model, ctx.catalog)
+    configured = (bool(job.get('custom_model')) or model == configured_model(cfg, adapter_id, None)
+                  or (ctx.adapter.get('custom') and model == ctx.adapter.get('model')))
+    profile_name, profile = seedance_model_spec(model, ctx.catalog, cfg, configured)
     meta = getattr(ctx, "meta", None)
     if isinstance(meta, dict):
         meta["model"] = model
@@ -698,7 +819,7 @@ def prepare_seedance(job: dict, ctx, adapter_id: str) -> dict:
             rv = profile.get("reference_video") or {}
             raise SeedanceError(
                 f"字段 task={task!r} 在型号 {model}（{pname}）不支持：文档里 omni_reference_task_type 只支持 "
-                f"Seedance-2.5 系列，且 edit 的目标视频必须 4–30 秒。{pname} 的参考视频限制是每段 "
+                f"Seedance-2.5 / 2.6 系列，且 edit 的目标视频必须 4–30 秒。{pname} 的参考视频限制是每段 "
                 f"{rv.get('min_seconds')}–{rv.get('max_seconds')} 秒、合计 ≤{rv.get('total_max_seconds')} 秒、"
                 f"最多 {rv.get('max_count')} 段。"
             )
@@ -766,6 +887,9 @@ def prepare_seedance(job: dict, ctx, adapter_id: str) -> dict:
             raise SeedanceError("字段 draft: true 和 from_draft 互斥：一个出样片，一个把样片升成正片。")
 
     resolution = job.get("resolution")
+    allowed = profile.get('resolutions')
+    if 'resolution' in job and allowed and str(resolution).lower() not in [r.lower() for r in allowed]:
+        raise SeedanceError(f'字段 resolution={resolution!r} 在型号 {model} 不支持，只能是 {", ".join(allowed)}。')
     if draft_flag:
         if resolution is not None and str(resolution).lower() != "480p":
             raise SeedanceError(
@@ -1527,4 +1651,4 @@ class Ctx:
         return shlex.join(parts)
 
     def model(self, job: dict) -> str | None:
-        return job.get("model") or self.adapter.get("model")
+        return configured_model(self.config, self.adapter.get('id'), self.adapter, job)

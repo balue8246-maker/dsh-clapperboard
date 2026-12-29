@@ -9,10 +9,12 @@ import { failedFilmIds } from './migrate.js'
 import { ownerWords, plainReminder, versionWords } from './plain.js'
 import { publishDelivery } from './publish.js'
 import { collectTaste, reactionsTextForVersion } from './reactions.js'
-import { collectReferences } from './references.js'
+import { collectLockState } from './references.js'
+import { syncLocks } from './locks.js'
+import { transferLines } from './study-plan.js'
 import { sentView } from './sent.js'
 import { directorPlan } from './series.js'
-import { directorStudy, studyParameters } from './study.js'
+import { currentStudy, directorStudy, studyParameters } from './study.js'
 import { expandHome, filmNames, isId, nowIso, storageKey, textNoteWords } from './store.js'
 import { readCut } from './cut.js'
 import { readShelf } from './shelf.js'
@@ -393,13 +395,24 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         if (abilities) lines.push(abilities)
         if (extras) lines.push(await extras.forDirector())
         await reconcileFilm(store, getController(), bound.id)
-        const refs = await collectReferences(store, bound.id)
+        const refs = []
+        const snapshot = await syncLocks(store, bound.id, refs).catch(() => {
+          refs.length = 0
+          lines.push('定稿信息未能同步到片目录，先不要外发素材或提交任务。')
+        })
+        const { assets } = snapshot || await collectLockState(store, bound.id, refs)
         lines.push('', '认可过的画面（后面每一镜都拿这些当参考）：')
         if (refs.length) {
-          for (const ref of refs) lines.push(`- ${ref.about}：${ref.path}`)
+          for (const ref of refs) {
+            const asset = assets.find(a => a.path === ref.path)
+            const traits = asset?.traits?.length ? `（特征：${asset.traits.join('、')}）` : ''
+            lines.push(`- ${ref.about}：${ref.path}${traits}${asset?.private ? '（私密图，仅限本地，不可外发）' : ''}`)
+          }
         } else {
           lines.push('- （还没有）')
         }
+        const transfer = snapshot ? snapshot.transfer : (await currentStudy(store, bound.id).catch(() => null))?.director?.transfer
+        if (transfer) lines.push(...transferLines({ director: { transfer } }))
         const marked = await collectTaste(store)
         lines.push('', '他的口味（最近的多来点、少来点，各最多 20 条）：')
         const formatTaste = (entries, label) => {
@@ -465,6 +478,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
           const updated = await store.updateFilm(existing.id, patch)
           if (updated?.error === 'session_taken') return { text: sessionTakenMessage(updated.owner) }
           if (!updated || updated.error) return { text: '片子已变化，请先刷新片库再登记。' }
+          if (patch.dir) await syncLocks(store, updated.id).catch(() => {})
           const director = updated.session ? `（导演 ${updated.session.title || updated.session.id}）` : '（未绑定导演）'
           return { text: `已更新片子 ${updated.id}：${updated.title}${director}。` }
         }
@@ -791,6 +805,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
         return { text: `没交成小样：${message}` }
       }
       const wall = result.wall
+      await syncLocks(store, bound.id).catch(() => {})
       return { text: `已交小样 ${wall.id}：镜头 ${wall.shot}（${wall.version}）· ${wall.kind} · ${wall.items.length} 个（${wall.items.map((item) => item.label).join('、')}），负责人在板子上挑。` }
     },
   }
@@ -838,6 +853,8 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
       properties: {
         name: { type: 'string', description: 'Who or what this card is about, e.g. 小林 or 红色盒子.' },
         kind: { type: 'string', enum: ['person', 'thing', 'place', 'look'], description: 'What kind of thing to recognize.' },
+        traits: { type: 'array', maxItems: 8, items: { type: 'string', minLength: 1, maxLength: 80 }, description: 'Short identifying details to preserve.' },
+        private: { type: 'boolean', description: 'Client image or real screen. Keep local; never send to a generation API.' },
         options: {
           type: 'array',
           minItems: 2,
@@ -865,6 +882,7 @@ export function createTools({ store, getController, ready = Promise.resolve(), m
       const result = await addCards(store, bound.id, a)
       if (result.error) return { text: `没发起成：${result.message || result.error}` }
       const card = result.card
+      await syncLocks(store, bound.id).catch(() => {})
       return { text: `已发起认一认卡片 ${card.id}：${card.name}（${card.kind}）· 第 ${card.round} 轮 · ${card.options.length} 张图，负责人在板子上挑。` }
     },
   }

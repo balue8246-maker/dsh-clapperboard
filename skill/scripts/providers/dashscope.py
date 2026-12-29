@@ -19,14 +19,18 @@ import base64
 import json
 import time
 
-from .common import (GenError, data_url, display_body, download, format_failure, http, jloads, local_path,
+from .common import (GenError, bearer_headers, data_url, display_body, download, format_failure, http, jloads, local_path,
                      mopass_base, next_step_hint, response_reason)
 
 CREATE = "/api/v1/services/aigc/video-generation/video-synthesis"
 PENDING_MAX = 4 * 3600
 
 
-def payload(job, proj) -> dict:
+def _base(ctx):
+    return (ctx.adapter.get('base_url') or ctx.catalog['providers'][ctx.adapter['provider']].get('base') or mopass_base()).rstrip('/')
+
+
+def payload(job, proj, ctx=None) -> dict:
     media = []
     ff, lf = job.get("first_frame"), job.get("last_frame")
     refs, rvids = job.get("refs") or [], job.get("ref_videos") or []
@@ -62,28 +66,32 @@ def payload(job, proj) -> dict:
            "return_last_frame": bool(job.get("return_last_frame", True))}
     if edit:                                             # 文档：改视频时画幅和时长只能跟着原片；24 帧、帧数 4 的倍数加 1 的才一帧不少地回来
         par.update(reference_task_type="edit", ratio="adaptive", duration=-1, audio=False, return_last_frame=False)
-    return {"model": job.get("model", "HappyWan"), "input": inp, "parameters": par}
+    model = ctx.model(job) if ctx is not None else job.get('model', 'HappyWan')
+    return {"model": model, "input": inp, "parameters": par}
 
 
-def _req(method, path, key, body=None, timeout=120):
+def _req(method, path, ctx, body=None, timeout=120):
     from .mopass import check_auth
-    h = {"Authorization": "Bearer " + key}
+    h = bearer_headers(ctx)
     if body is not None:
         h.update({"Content-Type": "application/json", "X-DashScope-Async": "enable"})
-    s, b = http(method, mopass_base() + path, h, json.dumps(body).encode() if body is not None else None, timeout)
-    check_auth(s, b, 'vid.t2v')
+    s, b = http(method, _base(ctx) + path, h, json.dumps(body).encode() if body is not None else None, timeout)
+    if ctx.adapter.get('provider') == 'mopass':
+        check_auth(s, b, 'vid.t2v')
+    elif s != 200:
+        raise GenError(format_failure('HappyWan 请求失败', s, b), sent=True)
     return s, jloads(b), b
 
 
 def plan(job, ctx) -> list[str]:
-    base = mopass_base()
+    base = _base(ctx)
     return [f"请求：POST {base}{CREATE}  Authorization: Bearer ***  X-DashScope-Async: enable",
-            "body：" + json.dumps(display_body(payload(job, ctx.proj)), ensure_ascii=False),
+            "body：" + json.dumps(display_body(payload(job, ctx.proj, ctx)), ensure_ascii=False),
             f"轮询：GET {base}/api/v1/tasks/<task_id>（每 15s，最多 {ctx.timeout:.0f}s）→ 下载 output.video_url → {ctx.out}"]
 
 
 def plan_resume(job, ctx) -> list[str]:
-    base = mopass_base()
+    base = _base(ctx)
     return [f"续等 HappyWan 任务 {ctx.resume}（只查询，不创建）：",
             f"  查询：GET {base}/api/v1/tasks/{ctx.resume}  Authorization: Bearer ***"
             f"（每 15s，最多 {ctx.timeout:.0f}s）→ 下载 output.video_url → {ctx.out}"]
@@ -95,7 +103,7 @@ def _wait(tid: str, ctx) -> dict:
     t_run = None
     while (time.time() - (t_run or t0)) < (ctx.timeout if t_run else PENDING_MAX):
         time.sleep(15)
-        s, r, raw = _req("GET", f"/api/v1/tasks/{tid}", ctx.key)
+        s, r, raw = _req("GET", f"/api/v1/tasks/{tid}", ctx)
         if s != 200:
             continue
         o = r.get("output") or {}
@@ -124,7 +132,7 @@ def _wait(tid: str, ctx) -> dict:
 
 
 def run(job, ctx) -> dict:
-    s, r, raw = _req("POST", CREATE, ctx.key, payload(job, ctx.proj))
+    s, r, raw = _req("POST", CREATE, ctx, payload(job, ctx.proj, ctx))
     tid = (r.get("output") or {}).get("task_id")
     if not tid:
         raise GenError(format_failure("HappyWan 创建失败", s, raw), sent=s == 200)
@@ -139,5 +147,5 @@ def resume(job, ctx) -> dict:
     return _wait(tid, ctx)
 
 
-ADAPTERS = {"mopass:happywan": (plan, run)}
-RESUME = {"mopass:happywan": (plan_resume, resume)}
+ADAPTERS = {"mopass:happywan": (plan, run), "dashscope:happywan": (plan, run)}
+RESUME = {"mopass:happywan": (plan_resume, resume), "dashscope:happywan": (plan_resume, resume)}

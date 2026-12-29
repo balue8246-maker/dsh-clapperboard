@@ -58,7 +58,7 @@ from _env import (KEY_HELP, add_env_file_argument, child_env, config_env_files, 
 from providers.common import GenError, _check_media_url, key_for, mopass_origin, mopass_setup  # noqa: E402
 from providers.mopass import access_tag  # noqa: E402
 from providers.common import (RUNNABLE, STATUS_RANK, alternatives, effective_status,  # noqa: E402
-                              env_status, expand_film, free_get, label, load_catalog, load_config,
+                              apply_custom_adapters, configured_model, env_status, expand_film, free_get, label, load_catalog, load_config,
                               missing_paths, parse_route, read_verified, route_entries, verified_path,
                               verified_record)
 
@@ -765,8 +765,9 @@ def main() -> int:
     films = [f for f in a.film.split(",") if f]
     need = [n for n in a.need.split(",") if n]
     try:
+        apply_custom_adapters(cat, cfg)
         level, manual = expand_film(cat, films, need)
-    except SystemExit as e:
+    except (GenError, SystemExit) as e:
         print(f"错误：{e}", file=sys.stderr)
         return 1
 
@@ -862,7 +863,8 @@ def main() -> int:
                               caps=[dict(cap=r['cap'], state=r['state'], level=r['level'],
                                          limited=r.get('limited'), alternative=r.get('alternative'),
                                          gaps=[{k: g[k] for k in ('step', 'provider', 'name', 'host', 'need', 'say', 'fix')} for g in r.get('gaps') or []],
-                                         adapter=next((a['id'] for a in r.get('usable', [])), None),
+                                          adapter=(aid := next((a['id'] for a in r.get('usable', [])), None)),
+                                          model=configured_model(cfg, aid, cat['adapters'].get(aid)) if aid else None,
                                          via=next((a['provider'] for a in r.get('usable', [])), None))
                                     for r in rows])))
         return 0

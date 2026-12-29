@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // 白模的命令：check 查写法，render 出视频，still 出一张，over 叠在画面上看对没对准，points 报人手脚和东西在画面上的位置，
 // grid 给画面画上坐标格好读点，
-// aim 从几个点反算镜头，where 把画面上的点换成房间里的位置，who 从头和手在画面上的点算出一个人怎么站。
+// aim 从几个点反算镜头，where 把画面上的点换成房间里的位置，who 从头和手在画面上的点算出一个人怎么站，
+// previs 在开拍前逐帧复核：左机位右顶拍，挡脸/遮挡/出画/太小，还能给不挡脸的挪机位建议。
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
@@ -13,6 +14,7 @@ import { problems, lost, nameOf, called, stands, handles, project, cameraAt, thi
 import { drawFrame, png, sizeOf } from './render.mjs'
 import { aim, between, where, who } from './aim.mjs'
 import { fitPeople, marks, rightSize, standBack } from './fit.mjs'
+import { analyzeFrame, compareShifts, defaultFrames, defaultShifts, dualLayout, renderDualSheet } from './previs.mjs'
 
 const HELP = `用法：
   node clay.mjs check  <白模.json> [--his <他摆过的那份.json>]
@@ -24,7 +26,9 @@ const HELP = `用法：
   node clay.mjs grid   <片子或图> [-f <帧>] [--crop 横,竖,宽,高] [--light 2] [--size 1920x1080] -o grid.png
   node clay.mjs aim    <点.json> [--into <白模.json>]
   node clay.mjs where  <白模.json> -f <镜内帧> --px "620,815 679,860" [--z 0.75 | --y 2 | --x 1 | --long 0.18（给一样东西的两头和它的真实长度，算中间那点）]
-  node clay.mjs who    <白模.json> -f <镜内帧> --head "头顶横,竖 下巴横,竖" [--to "面朝哪一点的x,y" | --turn 度] [--lean 度] [--height 1.7] [--lh "横,竖[,离地几米]"] [--rh "横,竖[,离地几米]"]`
+  node clay.mjs who    <白模.json> -f <镜内帧> --head "头顶横,竖 下巴横,竖" [--to "面朝哪一点的x,y" | --turn 度] [--lean 度] [--height 1.7] [--lh "横,竖[,离地几米]"] [--rh "横,竖[,离地几米]"]
+  node clay.mjs previs <白模.json> [-f 0,24,48] [--focus id1,id2] [--width 640] [-o previs.png] [--json report.json] [--suggest] [--strict]
+    previs 拍前复核：左机位、右顶拍（--width 是整张拼图宽）；--json 写完整报告，--suggest 附候选机位得分，--strict 严重挡脸/遮挡/出画返回 3`
 const ffmpeg = process.env.FFMPEG || 'ffmpeg'
 const die = (text, code = 1) => { console.error(text); process.exit(code) }
 // While it is being built the camera and the room come first: nobody in it yet is no reason to refuse a look.
@@ -177,13 +181,99 @@ function doPeople(scene, path, opt) {
   console.log('名字先照左右写的，换成片子里的叫法（老板、客人）。手里拿的东西还没放')
 }
 
+// ---------------------------------------------------------------- previs: will this shot read before anything is filmed?
+const pct = (x) => { const v = Math.max(0, Math.min(1, x)), p = v * 100; return p > 0 && p < 10 ? p.toFixed(1) + '%' : Math.round(p) + '%' }
+function previsFrames(scene, opt) {
+  if (opt.f == null) return defaultFrames(scene)
+  const fs = String(opt.f).split(',').map((x) => x.trim()).filter((x) => x !== '').map(Number)
+  if (!fs.length || fs.some((x) => !Number.isInteger(x) || x < 0 || x >= scene.frames)) die(`-f 写镜内帧，用逗号隔开，每帧在 0 到 ${scene.frames - 1} 之间`, 2)
+  return [...new Set(fs)]
+}
+function previsFocus(scene, opt) {
+  if (opt.focus == null) return null
+  const known = [...Object.keys(scene.people || {}), ...Object.keys(scene.things || {})], ids = [...new Set(String(opt.focus).split(',').map((x) => x.trim()).filter(Boolean))]
+  const bad = ids.filter((id) => !known.includes(id))
+  if (!ids.length || bad.length) die(`--focus 写人或东西的 id，用逗号隔开${bad.length ? `；没有：${bad.join('、')}` : ''}（可用的：${known.join('、') || '这个白模里还没有'}）`, 2)
+  return ids
+}
+// Prints the plain-Chinese review, writes the two-view PNG and the structured report, and returns the exit code:
+// 3 with --strict when a face is badly blocked (>= 40%), a focus object is badly hidden (>= 50%) or anything asked for
+// is out of the picture at all; 0 otherwise. Bad arguments and unreadable scenes have already exited 2 / 1.
+function doPrevis(scene, file, opt, width) {
+  const frames = previsFrames(scene, opt), focus = previsFocus(scene, opt)
+  const aw = Math.max(160, Math.min(400, Math.round(width / 2))), cw = Math.max(160, Math.min(240, Math.round(width / 2)))
+  const analyses = frames.map((f) => analyzeFrame(scene, f, { width: aw, focus }))
+  const suggest = opt.suggest ? frames.map((f) => compareShifts(scene, f, defaultShifts(), { focus, width: cw })) : null
+  const focusIds = analyses[0]?.focus || [], nameOf = (id) => scene.people?.[id]?.name || scene.things?.[id]?.name || id
+  const L = dualLayout(scene, frames.length, width)
+  const report = {
+    tool: 'clay-previs', version: 1,
+    scene: { file: resolve(file), frames: scene.frames, fps: scene.fps, size: scene.size || [1920, 1080] },
+    settings: { sheetWidth: L.width, analysisWidth: aw, suggestWidth: opt.suggest ? cw : null },
+    sheet: {
+      width: L.width, height: L.height, panelWidth: L.panelW, panelHeight: L.panelH, gap: L.gap,
+      frames: frames.map((f, i) => ({ f, left: { x: 0, y: i * (L.panelH + L.gap), width: L.panelW, height: L.panelH }, right: { x: L.panelW + L.gap, y: i * (L.panelH + L.gap), width: L.panelW, height: L.panelH } })),
+    },
+    focus: focusIds, focusExplicit: !!focus,
+    frames: analyses.map((a, i) => (suggest ? { ...a, suggest: suggest[i] } : a)),
+    ...(suggest ? { suggest } : {}),
+    warnings: analyses.flatMap((a) => a.warnings),
+    strict: { fail: analyses.some((a) => a.strict.fail), issues: analyses.flatMap((a) => a.strict.issues.map((x) => ({ f: a.f, ...x }))) },
+  }
+  const lines = []
+  lines.push(`拍前复核：${resolve(file)} · ${frames.length} 帧（${frames.join('、')}）· 焦点：${focusIds.length ? focusIds.map(nameOf).join('、') : '无'}${focus ? '' : '（没指定，按全部物品看）'}`)
+  for (const a of analyses) {
+    const show = focusIds.length ? focusIds.map((id) => a.objects[id]).filter(Boolean) : Object.values(a.objects).filter((o) => o.kind === 'person')
+    const parts = show.map((o) => o.kind === 'person'
+      ? `${o.name}：画面占比 ${pct(o.frameShare)}，遮挡 ${pct(o.occluded)}，脸遮挡 ${pct(o.headOccluded)}${o.headBlockedBy.length ? `（${o.headBlockedBy.map((b) => b.name).join('、')}）` : ''}`
+      : `${o.name}：画面占比 ${pct(o.frameShare)}，遮挡 ${pct(o.occluded)}${o.blockedBy.length ? `（${o.blockedBy.slice(0, 2).map((b) => b.name).join('、')}）` : ''}`)
+    lines.push(`第 ${a.f} 帧：${parts.join('；') || '没有可看的对象'}`)
+    if (a.warnings.length) for (const w of a.warnings) lines.push(`  ！${w}`)
+    else lines.push('  没有挡脸、遮挡、出画或太小告警')
+  }
+  const pairs0 = analyses[0]?.pairs || []
+  if (pairs0.length) {
+    lines.push('人-物距离（胸口到物品中心，米）：')
+    for (const p of pairs0) {
+      const ds = analyses.map((a) => a.pairs.find((x) => x.person === p.person && x.thing === p.thing)?.distance).filter((x) => x != null)
+      const delta = ds.length > 1 ? ds[ds.length - 1] - ds[0] : 0
+      const tail = ds.length > 1 ? `（${delta < -0.005 ? '缩短 ' + Math.abs(delta).toFixed(2) : delta > 0.005 ? '拉长 ' + delta.toFixed(2) : '基本没变'}）` : ''
+      lines.push(`  ${p.personName} ↔ ${p.thingName}：${ds.map((x) => x.toFixed(2)).join(' → ')}${tail}`)
+    }
+  }
+  if (suggest) {
+    lines.push('挪机位建议（得分越低越好）：')
+    for (const sg of suggest) {
+      if (!sg.ranked.length) continue
+      const orig = sg.original || sg.ranked[0], best = sg.best || sg.ranked[0], share = (x) => (x == null ? '—' : pct(x))
+      const face = (x) => `${pct(x.faceOccluded)}${x.faceOut > 0 ? `、出画 ${pct(x.faceOut)}` : ''}`
+      lines.push(`  第 ${sg.frame} 帧候选：${sg.ranked.map((x) => `${x.label} ${x.score.toFixed(1)}`).join(' ＜ ')}`)
+      if (sg.improved) lines.push(`    推荐「${best.label}」：脸遮挡 ${face(orig)} → ${face(best)}，最重遮挡 ${pct(orig.focusOccluded)} → ${pct(best.focusOccluded)}，最小画面占比 ${share(orig.minFocusShare)} → ${share(best.minFocusShare)}`)
+      else lines.push(`    原机位已经够好，不值得为这点差别挪（脸遮挡 ${face(orig)}，最重遮挡 ${pct(orig.focusOccluded)}）`)
+    }
+  }
+  if (opt.strict) {
+    if (report.strict.fail) {
+      lines.push(`严格检查没通过：${report.strict.issues.length} 处严重问题（脸部遮挡 ≥ 40%、焦点遮挡 ≥ 50% 或完全出画）`)
+      for (const x of report.strict.issues) lines.push(`  × 第 ${x.f} 帧：${x.name}${x.reason === 'headOccluded' ? `的脸被挡住 ${pct(x.value)}` : x.reason === 'occluded' ? `被挡住 ${pct(x.value)}` : '完全出了画面'}`)
+    } else lines.push('严格检查通过：没有严重挡脸、严重遮挡或完全出画')
+  }
+  console.log(lines.join('\n'))
+  if (opt.o || opt.out) out(opt.o || opt.out, renderDualSheet(scene, frames, { width }))
+  if (opt.json) out(opt.json, JSON.stringify(report, null, 1) + '\n')
+  return opt.strict && report.strict.fail ? 3 : 0
+}
+
 if (!isMainThread) {
   const { scene, w, h } = workerData
   parentPort.on('message', (f) => { const rgb = drawFrame(scene, f, w, h); parentPort.postMessage({ f, rgb }, [rgb.buffer]) })
 } else {
-  const [cmd, file, ...rest] = process.argv.slice(2), opt = {}
-  for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^-+/, '')] = rest[i + 1]
-  if (!file || !['check', 'render', 'still', 'over', 'points', 'set', 'grid', 'aim', 'where', 'who', 'people'].includes(cmd)) die(HELP, 2)
+  const [cmd, file, ...rest] = process.argv.slice(2), opt = {}, BOOL = new Set(['suggest', 'strict'])
+  for (let i = 0; i < rest.length;) {
+    const key = rest[i].replace(/^-+/, '')
+    if (BOOL.has(key)) { opt[key] = true; i++ } else { opt[key] = rest[i + 1]; i += 2 }
+  }
+  if (!file || !['check', 'render', 'still', 'over', 'points', 'set', 'grid', 'aim', 'where', 'who', 'people', 'previs'].includes(cmd)) die(HELP, 2)
   if (cmd === 'grid') {
     const n = +(opt.f ?? 0)
     if (!Number.isInteger(n) || n < 0) die('-f 写第几帧，从 0 数', 2)
@@ -191,8 +281,10 @@ if (!isMainThread) {
     out(opt.o || opt.out, grid(file, n, opt)); process.exit(0)
   }
   if (cmd === 'aim') { doAim(file, opt.into); process.exit(0) }
-  const scene = load(file, ['still', 'over', 'points', 'where', 'who', 'people'].includes(cmd)), width = +(opt.width || 1280), f = +(opt.f ?? 0)
+  const scene = load(file, ['still', 'over', 'points', 'where', 'who', 'people', 'previs'].includes(cmd)), width = +(opt.width || (cmd === 'previs' ? 640 : 1280))
   if (!(width >= 64)) die('--width 要是 64 以上的数', 2)
+  if (cmd === 'previs') { if (width > 2048) die('--width 太大了，整张拼图最多 2048 宽', 2); process.exit(doPrevis(scene, file, opt, width)) }
+  const f = +(opt.f ?? 0)
   if (!Number.isInteger(f) || f < 0 || f >= scene.frames) die(`-f 要在 0 到 ${scene.frames - 1} 之间`, 2)
   if ((cmd === 'render' || cmd === 'still' || cmd === 'over') && !(opt.o || opt.out)) die('要写 -o 存到哪', 2)
   if (cmd === 'check') {

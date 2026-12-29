@@ -2143,11 +2143,22 @@ window.__ModuleLoader__.load({
         no_provider:'没找到这一家，刷新页面后再试。',
         route_changed:'这台电脑的配置刚变过，已经重新查了一遍。',
         bad_route:'现在改不了，刷新页面后再试。',
+        bad_video_adapter:'找不到这个视频服务，请刷新后重新选择。',
+        bad_video_model:'型号名限 160 个字符，只能用英文字母、数字和 . _ : @ / -。',
+        video_failed:'视频模型没存好，请检查这台电脑的配置后再试。',
         route_failed:'没改成，过一会儿再试。'
       })[code]||'没成功，过一会儿再试。'
     }
     // </pure:models>
     for(const [key,value] of Object.entries({
+      [modelsSay('bad_video_adapter')]:'Video service not found. Refresh and choose another one.',
+      [modelsSay('bad_video_model')]:'Use up to 160 characters: letters A–Z or a–z, numbers and . _ : @ / - only.',
+      [modelsSay('video_failed')]:'Could not save the video model. Check this computer’s configuration and try again.',
+      '视频模型':'Video model','拍视频用哪家':'Video service','具体型号':'Model ID','需填密钥':'Key needed','去填密钥':'Add key',
+      '恢复默认':'Restore default','已保存':'Saved','请在这台电脑上配置自定义服务的密钥。':'Set up the custom service key on this computer.',
+      '已保存，当前仍在用 {p}。':'Saved. Still using {p}.',
+      '输入型号名，如 doubao-seedance-2-6-261215、HappyWan、Bach-1.0-Pro':'Enter a model ID, e.g. doubao-seedance-2-6-261215, HappyWan or Bach-1.0-Pro',
+      '切换后立即对新镜头生效，不用重启；也可以直接填新发布的型号名。':'Changes apply to new shots immediately, without restarting. You can also enter a newly released model ID.',
       [modelsSay('no_endpoint')]:'Add the gateway address first, then the key.',
       [modelsSay('gateway_https')]:'Only addresses that start with https are taken.',
       [modelsSay('gateway_path')]:'Stop at the domain: leave out what comes after it.',
@@ -2176,6 +2187,7 @@ window.__ModuleLoader__.load({
     const modelsWords={'可以出片了':'Ready to make films','都填好了，还没确认能不能用':'All filled in, not confirmed to work yet','{p} 的密钥没通过，先换一把':'{p} did not accept the key. Replace it first','要 AI 导演出画面，还差 1 样':'The AI director still needs 1 thing','要 AI 导演出画面，还差 {n} 样':'The AI director still needs {n} things',
       // The services by name: the host sends them as the catalog has them (skill/scripts/capabilities.json).
       '火山方舟':'Volcengine Ark','MiniMax 官方':'MiniMax','可灵 Kling':'Kling','系统 TTS':'System voice',
+      '阿里百炼':'Alibaba DashScope','火山方舟 · Seedance':'Volcengine Ark · Seedance','阿里百炼 · HappyWan':'Alibaba DashScope · HappyWan',
       // Which step is missing, and how to take it: 「gaps」 of the same file, word for word.
       '{p} 的密钥已经有了，还差网关地址':'The {p} key is there; only the gateway address is missing','在板子的「模型」里填上网关地址，填好马上能用':'Add the gateway address in Models; it works right away',
       '启动应用时给 {p} 设的网关地址不能用':'The gateway address set for {p} when the app started is not valid','改好或去掉启动环境里的 MOPASS_BASE_URL，再重开应用':'Correct or remove MOPASS_BASE_URL in the environment that starts the app, then reopen it',
@@ -2469,6 +2481,51 @@ window.__ModuleLoader__.load({
           testing?div('cb-models-test',span('cb-models-wait',t('正在问对方，可能要等半分钟')),span('cb-grow'),btn(t('不等了'),()=>{testing.abort();run(null)},'cb-models-act')):
             (has&&!onRow||why)&&div('cb-models-test',has&&!onRow&&tryIt,why&&h('span',{className:'cb-models-said '+(hard?'no':'soft'),role:'status'},modelsWord(said.say)))))
     }
+    // The header always reports the engine in use. Trying a preset only edits
+    // the draft below it; the host decides which route can run after a save.
+    function ModelsVideo({video,fill}){
+      const [open,show]=useState(false),[draft,set]=useState(null),[busy,work]=useState(false),[issue,fail]=useState(''),[saved,done]=useState(false)
+      const opt=video.options.find(o=>o.adapter===draft?.adapter)||video.options.find(o=>o.adapter===video.adapter)
+      if(!opt)return null
+      const value=draft?.adapter===opt.adapter?draft.model:opt.model
+      const changed=!saved&&(opt.adapter!==video.adapter||value.trim()!==opt.model)
+      const current=[modelsWord(video.label),video.model].filter(Boolean).join(' · ')
+      const edit=(o,model)=>{set({adapter:o.adapter,model});fail('');done(false)}
+      async function save(reset=false){
+        if(busy||!reset&&(!changed||!value.trim()))return
+        work(true);fail('');done(false)
+        try{
+          const data=await post('models.video',{adapter:opt.adapter,model:reset?'':value.trim()})
+          // A fallback can still be active while the new service needs a key.
+          // Keep the saved choice and its key shortcut in view in that case.
+          modelsPut(data);set(data.video?.adapter===opt.adapter?null:{adapter:opt.adapter,model:reset?opt.defaultModel:value.trim()});done(true)
+        }catch(e){if(e.code==='route_changed')await modelsLoad();fail(modelsSay(e.code))}
+        work(false)
+      }
+      return div('cb-models-group'+(open?' open':''),
+        btn(group(h('b',null,t('视频模型')),h('span',{className:'cb-models-video-current',title:current},current),icon(open?'down':'next')),
+          ()=>show(!open),'cb-models-head',{'aria-expanded':open}),
+        open&&div('cb-models-body cb-models-video',
+          div('cb-models-key',span('cb-models-keyname',t('拍视频用哪家')),
+            video.options.map(o=>btn(group(span('',modelsWord(o.label)),o.ready?h('i',{className:'cb-models-status ok','aria-hidden':true}):span('cb-models-aside',t('需填密钥'))),
+              ()=>{if(o!==opt)edit(o,o.model)},'cb-models-choice',{key:o.adapter,'aria-pressed':o===opt,disabled:busy})),
+            !opt.ready&&(opt.provider.startsWith('custom:')?span('cb-models-tells',t('请在这台电脑上配置自定义服务的密钥。')):
+              btn(t('去填密钥'),()=>fill(opt.provider),'cb-models-apart',{disabled:busy}))),
+          div('cb-models-key',span('cb-models-keyname',t('具体型号')),
+            opt.presets.map(id=>btn(id,()=>edit(opt,id),'cb-models-choice',{key:id,'aria-pressed':value.trim()===id,disabled:busy}))),
+          div('cb-models-key',
+            h('input',{type:'text',className:'cb-models-input',value,disabled:busy,autoComplete:'off',spellCheck:false,autoCapitalize:'off',autoCorrect:'off',
+              'aria-label':t('具体型号'),placeholder:t('输入型号名，如 doubao-seedance-2-6-261215、HappyWan、Bach-1.0-Pro'),onChange:e=>edit(opt,e.target.value),
+              onKeyDown:e=>{
+                if(e.key!=='Escape'){e.stopPropagation();if(e.key==='Enter'&&!e.nativeEvent?.isComposing)save();return}
+                if(value){e.stopPropagation();edit(opt,'')}
+              }}),
+            btn(t(busy?'正在存':'保存'),()=>save(),'cb-models-act cb-models-video-save',{disabled:busy||!changed||!value.trim()}),
+            opt.custom&&btn(t('恢复默认'),()=>save(true),'cb-models-apart',{disabled:busy}),
+            saved&&h('span',{className:'cb-models-tells',role:'status'},opt.adapter===video.adapter?t('已保存'):t('已保存，当前仍在用 {p}。').replace('{p}',current)),
+            issue&&h('span',{className:'cb-models-issue',role:'alert'},modelsWord(issue))),
+          h('p',{className:'cb-models-fine'},t('切换后立即对新镜头生效，不用重启；也可以直接填新发布的型号名。'))))
+    }
     // The panel: a screen of its own over the films and the board (the director's column stays). Esc or × closes it.
     // Top to bottom: the answer; the services (the one to act on open, the rest a row each; what he must be told about
     // keys stands in the open one, where a key is filled); and the whole list of abilities and tools for whoever asks.
@@ -2492,6 +2549,7 @@ window.__ModuleLoader__.load({
             h(ModelsVerdict,{list,focus,fill:id=>seek({id})}),
             h('h3',{className:'cb-models-label'},t('模型服务')),
             div('cb-models-group',data.providers.map(p=>h(ModelsProvider,{key:p.id,p,focus:p.id===focus,sought:sought?.id===p.id?sought:null,denied:abilities.filter(r=>r.via===p.id&&r.state==='denied')}))),
+            data.video&&h(ModelsVideo,{video:data.video,fill:id=>seek({id})}),
             h(Extras),
             div('cb-models-group'+(all?' open':''),
               btn(group(h('b',null,t('全部能力和工具')),span('cb-grow'),icon(all?'down':'next')),()=>more(!all),'cb-models-head',{'aria-expanded':all}),
@@ -2538,6 +2596,13 @@ window.__ModuleLoader__.load({
  .cb-models .cb-models-apart{align-self:flex-start;min-height:44px;margin-left:-6px;padding:0 6px;gap:2px;color:var(--sub);font-size:13px;font-weight:500}
  .cb-models .cb-models-apart:hover{background-color:transparent;color:var(--ink)}
  .cb-models-apart svg{width:15px;height:15px}
+ .cb-models-video-current{flex:1;text-align:right;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .cb-models-video .cb-models-key{gap:8px}
+ .cb-models-video .cb-models-choice{min-height:44px;max-width:100%;border-radius:999px;background:var(--raise-2);color:var(--sub);font-size:13px;overflow-wrap:anywhere;white-space:normal}
+ .cb-models-video .cb-models-choice[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--focus);color:var(--ink)}
+ .cb-models-video .cb-models-aside{white-space:nowrap}
+ .cb-models-video .cb-models-act.cb-models-video-save{min-width:90px}
+ .cb-models:not(:has(.cb-models-input:not(:placeholder-shown)+.cb-models-save,.cb-models-yes)) .cb-models-video-save:enabled{background:var(--ink);color:var(--stage)}
  /* the gateway's address, and the question before it is saved */
  .cb-models-held{flex:1 1 100%;color:var(--sub);font-size:13px;line-height:20px}
  .cb-models-tells{flex:1 1 100%;color:var(--sub);font-size:13px;line-height:20px;overflow-wrap:anywhere;user-select:text}
@@ -2562,7 +2627,7 @@ window.__ModuleLoader__.load({
  /* the one main button of the panel: 保存, once there is something to save */
  .cb-models .cb-models-input:not(:placeholder-shown)+.cb-models-save,.cb-models .cb-models-input:not(:placeholder-shown)+.cb-models-save:hover{background:var(--ink);color:var(--stage)}
  .cb-models .cb-models-go,.cb-models .cb-models-go:not(:disabled):hover{background:var(--ink);color:var(--stage)}
- .cb-models:has(.cb-models-input:not(:placeholder-shown)) .cb-models-go,.cb-models:has(.cb-models-input:not(:placeholder-shown)) .cb-models-go:not(:disabled):hover{background:var(--raise-2);color:var(--ink)}
+ .cb-models:has(.cb-models-input:not(:placeholder-shown)+.cb-models-save,.cb-models-video-save:enabled) .cb-models-go{background:var(--raise-2);color:var(--ink)}
  .cb-models .cb-models-yes,.cb-models .cb-models-yes:not(:disabled):hover{background:var(--ink);color:var(--stage)}
  .cb-models:has(.cb-models-yes) .cb-models-go,.cb-models:has(.cb-models-yes) .cb-models-go:not(:disabled):hover{background:var(--raise-2);color:var(--ink)}
  .cb-models .cb-models-danger{color:var(--pink)}

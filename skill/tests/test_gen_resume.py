@@ -33,11 +33,13 @@ ALL_ENV = {
     "MOPASS_API_KEY": "test-mopass",
     "MOPASS_IMAGE_AUTH": "test-image-auth",
     "ARK_API_KEY": "test-ark",
+    "DASHSCOPE_API_KEY": "test-dashscope",
+    "BACH_API_KEY": "test-bach",
     "OPENAI_API_KEY": "test-openai",
     "OPENROUTER_API_KEY": "test-openrouter",
     "ELEVENLABS_API_KEY": "test-eleven",
 }
-RESUMABLE = {"mopass:seedance", "mopass:h3", "mopass:happywan", "ark:seedance"}
+RESUMABLE = {"mopass:seedance", "mopass:h3", "mopass:happywan", "dashscope:happywan", "ark:seedance", "bach:video"}
 
 
 class _Out(io.StringIO):
@@ -98,6 +100,8 @@ class GenResumeTest(unittest.TestCase):
                 body = {"id": "NEW-ARK"}
             elif "video-synthesis" in url:
                 body = {"output": {"task_id": "NEW-HW"}}
+            elif url.endswith("/video/v2"):
+                body = {"code": 200, "data": {"task_id": "NEW-BACH"}}
             elif "openrouter.ai" in url:
                 return _FakeResp(b"data: [DONE]\n", 200)
             elif "/images/generations" in url or "/images/edits" in url:
@@ -111,6 +115,8 @@ class GenResumeTest(unittest.TestCase):
             body = {"status": "succeeded", "content": {"video_url": "https://cdn.example/out.mp4"}, "model": "test-model"}
         elif "/api/v1/tasks/" in url:
             body = {"output": {"task_status": "SUCCEEDED", "video_url": "https://cdn.example/out.mp4"}, "model": "test-model"}
+        elif "/video/v2/" in url:
+            body = {"code": 200, "data": {"status": "TASK_SUCCEEDED", "video_url": "https://cdn.example/out.mp4", "usage": {"video_output": 5}}}
         else:
             body = {"error": "unexpected GET"}
         return _FakeResp(json.dumps(body).encode(), 200)

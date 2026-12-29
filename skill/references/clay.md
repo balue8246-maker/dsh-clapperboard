@@ -8,8 +8,10 @@
 
 ```bash
 uv run --script "$SK/scripts/clay_shot.py" plan --cut cuts/cut_v2.json --shot s2 --clay "$SCENE" \
-  --look '穿蓝外套的短发客人，站在木门旁，窗外的暖光照在脸上' -o study/clay/door
+  --look '穿蓝外套的短发客人，站在木门旁，窗外的暖光照在脸上' [--resolution 720p] [--scene 客厅] -o study/clay/door
 ```
+
+`plan` 会自动填上 `need`（成片用几秒）、`shot` 和 `scene`，并打印含白模参考视频输入秒的估价；需要省一半费用可加 `--resolution 720p`。
 
 看 `study/clay/door/look.jpg`，上排白模，下排原镜。`ref.jpg` 从原镜的 `src` 中间取，不带后叠的层。中间那帧人被挡住，或者脸太小看不清，就换一帧，如 `--ref-frame 12`（镜内从 0 数），挑脸最大、衣服露得最全的。镜头拉得远时，再从原镜裁一张她的近照用 `--ref 图` 加上（可重复），脸和妆才稳。换计划用新目录，任务名跟目录名走，取简短英文名。他亲手摆过的手、脚和头，脚本写成话放进提示词（「第 1.3 秒前后，女孩的右手抬到脸那么高」），`--look` 只写长相、地方、光和门灯这些变化，**别写原来的手势**，写了「右手搭着门把」，手就抬不起来。`--look` 把画面里每样小东西的颜色、材质写明（「琥珀色的香水」，不只写「香水瓶」），漏写的会变样；画面里本来有字的（瓶身、信纸、招牌），把字原样写进去，没写的字会被去掉；原镜里会变、白模没画的也写（「门一开始关着，她推门进来」）；写错、写重也会：对着原镜写，妆淡就写淡，头发直就写直，拿不准的不写。`--look` 只写长相、东西和光，动作交给白模，写进去会和白模打架。原镜里门开没开、东西亮没亮，白模看不出来的也写上。
 
@@ -125,9 +127,10 @@ node "$SK/scripts/clay/clay.mjs" where door.json -f 0 --px "760,520 880,520" --l
 node "$SK/scripts/clay/clay.mjs" who door.json -f 0 --head "1140,215 1140,385" --to "-0.9,0.8" --height 1.75 --lh "1040,520" --rh "980,560,0.94"
 node "$SK/scripts/clay/clay.mjs" check door.json
 node "$SK/scripts/clay/clay.mjs" render door.json -o door.mp4
+node "$SK/scripts/clay/clay.mjs" previs door.json -o study/clay/previs.png --json study/clay/previs.json --suggest
 ```
 
-新片还没有旧剪辑表，不跑 `plan`。用 `door.mp4` 作 `ref_videos`，干净分镜图作 `refs`。视频定位置、动作和时间，图定长相和光。
+新片还没有旧剪辑表，不跑 `plan`。先跑 `previs` 看左侧机位视角、右侧顶拍鸟瞰与挡脸/产品大小提示，零费用把机位挪正（加 `--strict` 在严重遮挡时退出码 3）；确认后再用 `door.mp4` 作 `ref_videos`，干净分镜图作 `refs`。视频定位置、动作和时间，图定长相和光。
 
 ## 他摆过的不能丢
 
